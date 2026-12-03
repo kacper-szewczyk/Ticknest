@@ -117,14 +117,16 @@ export function WorkspaceScreen({ user }: { user: User }) {
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
-  const [catalog, setCatalog] = useState<Catalog>(EMPTY_CATALOG)
+  // The latest catalog snapshot, tagged with the workspace it belongs to.
+  const [loadedCatalog, setLoadedCatalog] = useState<{ workspaceId: string; catalog: Catalog } | null>(null)
   // False until the active workspace's catalog has loaded, so an empty catalog really means "nothing added yet".
-  const [catalogReady, setCatalogReady] = useState(false)
+  const catalogReady = !!activeId && loadedCatalog?.workspaceId === activeId
+  const catalog = catalogReady ? loadedCatalog.catalog : EMPTY_CATALOG
   // The workspace whose guided setup is showing, if any.
   const [setupWorkspaceId, setSetupWorkspaceId] = useState<string | null>(null)
   const [setupStartStep, setSetupStartStep] = useState<SetupStep>('client')
-  // The active workspace's member and invitation counts, for owners; undefined until loaded.
-  const [team, setTeam] = useState<TeamSize | undefined>()
+  // The latest member and invitation counts, tagged with the workspace they belong to.
+  const [loadedTeam, setLoadedTeam] = useState<{ workspaceId: string; team: TeamSize } | null>(null)
   const [dismissedReminders, setDismissedReminders] = useState<string[]>([])
   const [view, setView] = useState<WorkspaceView>(() => viewFromHash() ?? (inviteLink ? 'settings' : DEFAULT_VIEW))
   // Bumped on every navigation (not on first load), which moves focus to the new view's heading.
@@ -143,15 +145,10 @@ export function WorkspaceScreen({ user }: { user: User }) {
   }, [])
 
   useEffect(() => {
-    setCatalog(EMPTY_CATALOG)
-    setCatalogReady(false)
     if (!activeId) return
     return subscribeToCatalog(
       activeId,
-      (next) => {
-        setCatalog(next)
-        setCatalogReady(true)
-      },
+      (next) => setLoadedCatalog({ workspaceId: activeId, catalog: next }),
       (loadError) => setError(readableError(loadError)),
     )
   }, [activeId])
@@ -177,6 +174,8 @@ export function WorkspaceScreen({ user }: { user: User }) {
   }, [activeId, user.uid])
 
   useEffect(() => {
+    // refreshWorkspaces awaits the load before it sets any state, so nothing here renders synchronously.
+    // oxlint-disable-next-line react/set-state-in-effect
     void refreshWorkspaces().catch((loadError: unknown) => {
       setError(readableError(loadError))
       setWorkspaces((current) => current ?? [])
@@ -264,10 +263,15 @@ export function WorkspaceScreen({ user }: { user: User }) {
   const isOwner = activeWorkspace?.role === 'owner'
 
   useEffect(() => {
-    setTeam(undefined)
     if (!activeId || !isOwner) return
-    return subscribeToTeamSize(activeId, setTeam, (loadError) => setError(readableError(loadError)))
+    return subscribeToTeamSize(
+      activeId,
+      (next) => setLoadedTeam({ workspaceId: activeId, team: next }),
+      (loadError) => setError(readableError(loadError)),
+    )
   }, [activeId, isOwner])
+  // The active workspace's member and invitation counts, for owners; undefined until loaded.
+  const team = isOwner && loadedTeam?.workspaceId === activeId ? loadedTeam.team : undefined
   const seesAllEntries = canSeeAllEntries(activeWorkspace?.role)
   const budgetsEnabled = isFeatureEnabled('budgets')
   const timeOffEnabled = isFeatureEnabled('timeOff')
