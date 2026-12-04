@@ -4,17 +4,19 @@ import Button from '@mui/material/Button'
 import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import type { User } from 'firebase/auth'
+import { type User, signOut } from 'firebase/auth'
 import { useEffect, useState } from 'react'
 import { useTranslation } from './i18n'
-import { signOutUser } from './lib/auth'
+import { MCP_NAMESPACE } from './i18n/mcpNamespace'
+// Not lib/auth: it would pull invite-link helpers into a chunk shared with the initial load.
+import { auth } from './lib/firebase'
 import {
   approveMcpAuthorization,
   denyMcpAuthorization,
   getMcpAuthorizationRequest,
   type McpAuthorizationRequest,
 } from './lib/mcp'
-import { withoutMcpAuthRequest } from './lib/mcpLink'
+import { isMcpAuthRequestId, withoutMcpAuthRequest } from './lib/mcpLink'
 import { Brand } from './Brand'
 import { FormMessage, LoadingState, SectionCard } from './ui'
 
@@ -39,10 +41,13 @@ function leaveTo(url: string): void {
  * server. Allowing it sends the browser back to the app with a single-use code; the app then acts as this user.
  */
 export function McpConsentScreen({ user, requestId }: { user: User; requestId: string }) {
-  const { t } = useTranslation()
-  const [state, setState] = useState<ConsentState>({ kind: 'loading' })
+  const { t } = useTranslation(MCP_NAMESPACE)
+  const [state, setState] = useState<ConsentState>(() =>
+    isMcpAuthRequestId(requestId) ? { kind: 'loading' } : { kind: 'expired' },
+  )
 
   useEffect(() => {
+    if (!isMcpAuthRequestId(requestId)) return
     let active = true
     getMcpAuthorizationRequest(requestId)
       .then((request) => {
@@ -66,13 +71,13 @@ export function McpConsentScreen({ user, requestId }: { user: User; requestId: s
       leaveTo(redirectUrl)
     } catch (error) {
       if (isNotFound(error)) setState({ kind: 'expired' })
-      else setState({ kind: 'ready', request, busy: false, error: t('mcp.consent.failed') })
+      else setState({ kind: 'ready', request, busy: false, error: t('consent.failed') })
     }
   }
 
   const continueToApp = (
     <Button variant="outlined" onClick={() => leaveTo(withoutMcpAuthRequest(window.location.href))}>
-      {t('mcp.consent.continue')}
+      {t('consent.continue')}
     </Button>
   )
 
@@ -83,51 +88,51 @@ export function McpConsentScreen({ user, requestId }: { user: User; requestId: s
       </Box>
       <SectionCard labelledBy="mcp-consent-kicker" sx={{ maxWidth: 560 }}>
         <Typography variant="overline" component="p" id="mcp-consent-kicker">
-          {t('mcp.consent.kicker')}
+          {t('consent.kicker')}
         </Typography>
-        {state.kind === 'loading' && <LoadingState label={t('mcp.consent.loading')} sx={{ py: 4 }} />}
+        {state.kind === 'loading' && <LoadingState label={t('consent.loading')} sx={{ py: 4 }} />}
         {(state.kind === 'expired' || state.kind === 'failed') && (
           <>
             <Typography variant="h2" component="h1" sx={{ mb: 1.5 }}>
-              {t('mcp.consent.problemTitle')}
+              {t('consent.problemTitle')}
             </Typography>
             <FormMessage severity="error">
-              {state.kind === 'expired' ? t('mcp.consent.expired') : t('mcp.consent.failed')}
+              {state.kind === 'expired' ? t('consent.expired') : t('consent.failed')}
             </FormMessage>
             {continueToApp}
           </>
         )}
         {state.kind === 'redirecting' && (
-          <LoadingState label={t('mcp.consent.redirecting', { host: state.host })} sx={{ py: 4 }} />
+          <LoadingState label={t('consent.redirecting', { host: state.host })} sx={{ py: 4 }} />
         )}
         {state.kind === 'ready' && (
           <>
             <Typography variant="h2" component="h1" sx={{ my: 1, overflowWrap: 'anywhere' }}>
-              {t('mcp.consent.title', { name: state.request.clientName })}
+              {t('consent.title', { name: state.request.clientName })}
             </Typography>
             <Typography variant="body2" sx={{ lineHeight: 1.6 }}>
-              {t('mcp.consent.body', { name: state.request.clientName })}
+              {t('consent.body', { name: state.request.clientName })}
             </Typography>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 1.5, overflowWrap: 'anywhere' }}>
-              {t('mcp.consent.redirect', { host: state.request.redirectHost })}
+              {t('consent.redirect', { host: state.request.redirectHost })}
             </Typography>
             {/* Static advice, not a live alert: it should not be announced on its own when the page opens. */}
             <Alert severity="warning" role="note" sx={{ mt: 2 }}>
-              {t('mcp.consent.warning')}
+              {t('consent.warning')}
             </Alert>
             {state.error && <FormMessage severity="error">{state.error}</FormMessage>}
             <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25} sx={{ mt: 2.5 }}>
               <Button variant="contained" disabled={state.busy} onClick={() => void decide(true)}>
-                {t('mcp.consent.allow')}
+                {t('consent.allow')}
               </Button>
               <Button variant="outlined" disabled={state.busy} onClick={() => void decide(false)}>
-                {t('mcp.consent.deny')}
+                {t('consent.deny')}
               </Button>
             </Stack>
             <Typography variant="body2" color="text.secondary" sx={{ mt: 2.5 }}>
-              {t('mcp.consent.signedInAs', { email: user.email ?? '' })}{' '}
-              <Link component="button" type="button" onClick={() => void signOutUser()}>
-                {t('mcp.consent.signOut')}
+              {t('consent.signedInAs', { email: user.email ?? '' })}{' '}
+              <Link component="button" type="button" onClick={() => void signOut(auth)}>
+                {t('consent.signOut')}
               </Link>
             </Typography>
           </>

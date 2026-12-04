@@ -97,6 +97,16 @@ describe('McpConsentScreen', () => {
     expect(assign).toHaveBeenCalledWith('https://app.example/')
   })
 
+  it('treats a malformed request like an expired one, without asking the server', async () => {
+    render(
+      <ThemeProvider theme={createAppTheme(PALETTES.forest)}>
+        <McpConsentScreen user={{ email: 'ada@example.com' } as User} requestId="not-a-request" />
+      </ThemeProvider>,
+    )
+    expect(await screen.findByText(/has expired or was already used/)).toBeTruthy()
+    expect(mcp.getMcpAuthorizationRequest).not.toHaveBeenCalled()
+  })
+
   it('keeps the choice open when approving fails for another reason', async () => {
     mcp.approveMcpAuthorization.mockRejectedValue(new Error('internal'))
     renderScreen()

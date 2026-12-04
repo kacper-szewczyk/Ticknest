@@ -918,44 +918,5 @@
     "loading": "Wczytywanie członków…",
     "pastMembers": "Byli członkowie",
     "removedMember": "{{email}} · Usunięto"
-  },
-  "mcp": {
-    "consent": {
-      "kicker": "POŁĄCZ APLIKACJĘ AI",
-      "title": "Pozwolić aplikacji {{name}} działać w Tickness w Twoim imieniu?",
-      "loading": "Wczytywanie prośby o połączenie…",
-      "body": "{{name}} będzie widzieć i zmieniać to samo co Ty w Tickness, we wszystkich Twoich obszarach roboczych i z Twoją rolą w każdym z nich. Działa w Twoim imieniu, dopóki nie odłączysz jej w Ustawieniach.",
-      "redirect": "Po zezwoleniu wrócisz do {{host}}.",
-      "warning": "Zezwalaj tylko aplikacjom, które sam(a) zaczynasz łączyć.",
-      "signedInAs": "Zalogowano jako {{email}}.",
-      "allow": "Zezwól",
-      "deny": "Odmów",
-      "signOut": "To nie Ty? Wyloguj się",
-      "expired": "Ta prośba o połączenie wygasła lub została już użyta. Zacznij łączyć ponownie w aplikacji AI.",
-      "failed": "Nie udało się dokończyć łączenia. Spróbuj ponownie w aplikacji AI.",
-      "continue": "Przejdź do Tickness",
-      "redirecting": "Powrót do {{host}}…",
-      "problemTitle": "Nie dokończono połączenia"
-    },
-    "connectedApps": {
-      "kicker": "AGENCI AI",
-      "title": "Połączone aplikacje",
-      "description": "Aplikacje AI, takie jak Claude, ChatGPT czy Cursor, mogą pracować z Twoim czasem przez serwer MCP Tickness. Każda połączona aplikacja działa w Twoim imieniu, z Twoją rolą w każdym obszarze roboczym.",
-      "serverUrl": "Adres URL serwera MCP",
-      "copyUrl": "Kopiuj URL",
-      "urlCopied": "Skopiowano adres URL serwera MCP.",
-      "copyManually": "Zaznacz adres URL i skopiuj go ręcznie.",
-      "loading": "Wczytywanie połączonych aplikacji…",
-      "empty": "Brak połączonych aplikacji. Dodaj powyższy adres URL jako konektor w aplikacji AI i zaloguj się, gdy o to poprosi.",
-      "connectedOn": "Połączono {{date}}",
-      "lastUsed": "Ostatnio używana {{date}}",
-      "disconnect": "Odłącz",
-      "disconnectLabel": "Odłącz {{name}}",
-      "disconnectTitle": "Odłączyć {{name}}?",
-      "disconnectBody": "Od razu przestanie mieć dostęp do Twoich danych w Tickness. Możesz połączyć ją ponownie później.",
-      "disconnected": "Odłączono {{name}}.",
-      "loadFailed": "Nie udało się wczytać połączonych aplikacji. Spróbuj ponownie później.",
-      "disconnectFailed": "Nie udało się odłączyć {{name}}. Spróbuj ponownie."
-    }
   }
 }

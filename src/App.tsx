@@ -3,7 +3,6 @@ import Typography from '@mui/material/Typography'
 import { type User, onAuthStateChanged } from 'firebase/auth'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { auth } from './lib/firebase'
-import { mcpAuthRequestId } from './lib/mcpLink'
 import { changeAppLanguage, currentLanguage, useAppLanguage, useTranslation } from './i18n'
 import { subscribeToUserPreferences } from './lib/userPreferences'
 import { AuthScreen } from './AuthScreen'
@@ -19,7 +18,8 @@ function App() {
   const [user, setUser] = useState<User | null>(auth.currentUser)
   const [authReady, setAuthReady] = useState(false)
   // An AI app sent the user here to approve a connection: after sign-in they see that instead of the workspace.
-  const [mcpRequestId] = useState(() => mcpAuthRequestId(window.location.href))
+  // The consent screen validates the value, so the initial bundle only reads it.
+  const [mcpRequestId] = useState(() => new URLSearchParams(window.location.search).get('mcpAuthRequest'))
   const { applyPalette } = usePalette()
   const { t } = useTranslation()
   const language = useAppLanguage()
