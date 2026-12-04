@@ -8,6 +8,7 @@ import {
   zonedDateTime,
   zonedDay,
   zonedDayStart,
+  zonedInstant,
   zonedRange,
 } from '../../shared/zonedDates'
 
@@ -83,5 +84,29 @@ describe('zonedDayStart', () => {
     const start = zonedDayStart('2026-11-03', 'Europe/Warsaw')
     expect(zonedDay(start, 'Europe/Warsaw')).toBe('2026-11-03')
     expect(zonedDay(start - 1, 'Europe/Warsaw')).toBe('2026-11-02')
+  })
+})
+
+describe('zonedInstant', () => {
+  it('reads wall-clock time in the zone', () => {
+    expect(zonedInstant('2026-11-04', '09:30', 'Europe/Warsaw')).toBe(Date.parse('2026-11-04T08:30:00Z'))
+    expect(zonedInstant('2026-07-04', '09:30', 'Europe/Warsaw')).toBe(Date.parse('2026-07-04T07:30:00Z'))
+    expect(zonedInstant('2026-11-04', '00:00', 'America/New_York')).toBe(Date.parse('2026-11-04T05:00:00Z'))
+    expect(zonedInstant('2026-11-04', '23:59', 'UTC')).toBe(Date.parse('2026-11-04T23:59:00Z'))
+  })
+
+  it('handles the days DST changes', () => {
+    // Clocks in Warsaw go from 02:00 to 03:00 on 29 March 2026, so 02:30 never happens.
+    expect(zonedInstant('2026-03-29', '02:30', 'Europe/Warsaw')).toBeNull()
+    expect(zonedInstant('2026-03-29', '03:30', 'Europe/Warsaw')).toBe(Date.parse('2026-03-29T01:30:00Z'))
+    // 02:30 happens twice on 25 October 2026; either instant shows it.
+    const repeated = zonedInstant('2026-10-25', '02:30', 'Europe/Warsaw')
+    expect([Date.parse('2026-10-25T00:30:00Z'), Date.parse('2026-10-25T01:30:00Z')]).toContain(repeated)
+  })
+
+  it('rejects times and days that are not valid', () => {
+    expect(zonedInstant('2026-11-04', '24:00', 'UTC')).toBeNull()
+    expect(zonedInstant('2026-11-04', '9:30', 'UTC')).toBeNull()
+    expect(zonedInstant('2026-02-30', '09:30', 'UTC')).toBeNull()
   })
 })

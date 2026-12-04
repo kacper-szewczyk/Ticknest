@@ -1,112 +1,13 @@
 // Emulator test for the MCP read tools: catalog, members, time entries and hour totals, for each role. Run with
 // `npm run test:emulators` from the repository root; functions/.env.demo-ticknest turns the MCP server on.
 import assert from 'node:assert/strict'
-import { createHash, randomBytes, randomUUID } from 'node:crypto'
 import { after, before, test } from 'node:test'
 import { deleteApp, initializeApp } from 'firebase-admin/app'
 import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
-
-const PROJECT_ID = 'demo-ticknest'
-const REGION = 'europe-west1'
-const REDIRECT_URI = 'http://127.0.0.1:33418/callback'
-
-if (!process.env.FIREBASE_EMULATOR_HUB || !process.env.FIRESTORE_EMULATOR_HOST) {
-  throw new Error('Run this test through the Firebase emulators: npm run test:emulators')
-}
-
-const emulators = await (await fetch(`http://${process.env.FIREBASE_EMULATOR_HUB}/emulators`)).json()
-const AUTH_URL = `http://${emulators.auth.host}:${emulators.auth.port}`
-const FUNCTIONS_URL = `http://127.0.0.1:${emulators.functions.port}`
-const MCP_URL = `${FUNCTIONS_URL}/${PROJECT_ID}/${REGION}/mcp`
+import { connect, PROJECT_ID, rpc, signUp, tool } from './mcpClient.mjs'
 
 const app = initializeApp({ projectId: PROJECT_ID }, 'mcp-read-tools-test')
 const db = getFirestore(app)
-
-async function signUp() {
-  const response = await fetch(`${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ email: `${randomUUID()}@example.test`, password: 'test-password', returnSecureToken: true }),
-  })
-  const body = await response.json()
-  assert.equal(response.status, 200, JSON.stringify(body))
-  return { uid: body.localId, idToken: body.idToken }
-}
-
-async function callable(user, name, data) {
-  const response = await fetch(`${FUNCTIONS_URL}/${PROJECT_ID}/${REGION}/${name}`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.idToken}` },
-    body: JSON.stringify({ data }),
-  })
-  const body = await response.json()
-  assert.equal(body.error, undefined, JSON.stringify(body.error))
-  return body.result
-}
-
-/** Registers a client and runs the OAuth flow for `user`, returning an access token. */
-async function connect(user) {
-  const registered = await fetch(`${MCP_URL}/register`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      client_name: 'Read tools test',
-      redirect_uris: [REDIRECT_URI],
-      token_endpoint_auth_method: 'none',
-      grant_types: ['authorization_code', 'refresh_token'],
-      response_types: ['code'],
-    }),
-  })
-  const client = await registered.json()
-  const verifier = randomBytes(32).toString('base64url')
-  const authorize = new URL(`${MCP_URL}/authorize`)
-  authorize.search = new URLSearchParams({
-    response_type: 'code',
-    client_id: client.client_id,
-    redirect_uri: REDIRECT_URI,
-    code_challenge: createHash('sha256').update(verifier).digest('base64url'),
-    code_challenge_method: 'S256',
-    state: 'state',
-    resource: MCP_URL,
-  }).toString()
-  const redirect = await fetch(authorize, { redirect: 'manual' })
-  const requestId = new URL(redirect.headers.get('location')).searchParams.get('mcpAuthRequest')
-  const { redirectUrl } = await callable(user, 'approveMcpAuthorization', { requestId })
-  const response = await fetch(`${MCP_URL}/token`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      grant_type: 'authorization_code',
-      code: new URL(redirectUrl).searchParams.get('code'),
-      code_verifier: verifier,
-      client_id: client.client_id,
-      redirect_uri: REDIRECT_URI,
-    }).toString(),
-  })
-  const tokens = await response.json()
-  assert.equal(response.status, 200, JSON.stringify(tokens))
-  return tokens.access_token
-}
-
-async function rpc(accessToken, method, params) {
-  const response = await fetch(MCP_URL, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      Accept: 'application/json, text/event-stream',
-      Authorization: `Bearer ${accessToken}`,
-    },
-    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
-  })
-  assert.equal(response.status, 200)
-  return (await response.json()).result
-}
-
-/** Calls a tool and returns its structured result, or `{ error }` with the text of an error result. */
-async function tool(accessToken, name, args) {
-  const result = await rpc(accessToken, 'tools/call', { name, arguments: args })
-  return result.isError ? { error: result.content[0].text } : result.structuredContent
-}
 
 let owner
 let member
@@ -234,13 +135,22 @@ after(async () => {
   await deleteApp(app)
 })
 
-test('lists the read tools', async () => {
+const READ_TOOLS = [
+  'list_workspaces',
+  'list_members',
+  'list_catalog',
+  'list_time_entries',
+  'summarize_time',
+  'get_timer',
+]
+
+test('lists the read tools as read-only', async () => {
   const { tools } = await rpc(ownerToken, 'tools/list', {})
-  const names = tools.map((item) => item.name)
-  for (const name of ['list_workspaces', 'list_members', 'list_catalog', 'list_time_entries', 'summarize_time']) {
-    assert.ok(names.includes(name), `${name} is listed`)
+  for (const name of READ_TOOLS) {
+    const listed = tools.find((item) => item.name === name)
+    assert.ok(listed, `${name} is listed`)
+    assert.equal(listed.annotations?.readOnlyHint, true, `${name} is read-only`)
   }
-  for (const item of tools) assert.equal(item.annotations?.readOnlyHint, true, `${item.name} is read-only`)
 })
 
 test('lists the catalog, with archived items only on request', async () => {
