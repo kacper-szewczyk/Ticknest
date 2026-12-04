@@ -11,7 +11,7 @@ const run = promisify(execFile)
  * Call it from `test.beforeAll` in every spec file, so each file starts from the same data.
  */
 export async function reseedEmulators(): Promise<void> {
-  await run(process.execPath, ['functions/lib/demo/seed-emulators.js'], { env: process.env })
+  await run(process.execPath, ['functions/lib/functions/src/demo/seed-emulators.js'], { env: process.env })
 }
 
 /** The first seeded demo account with `role`. */
