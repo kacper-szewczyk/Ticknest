@@ -80,6 +80,9 @@ const TimeOffApprovalsPanel = lazy(() =>
 const ClockifyImportPanel = lazy(() =>
   import('./ClockifyImportPanel').then((module) => ({ default: module.ClockifyImportPanel })),
 )
+const ConnectedAppsPanel = lazy(() =>
+  import('./ConnectedAppsPanel').then((module) => ({ default: module.ConnectedAppsPanel })),
+)
 const LeaveTypesPanel = lazy(() => import('./LeaveTypesPanel').then((module) => ({ default: module.LeaveTypesPanel })))
 // Setup runs once per workspace, right after it is created.
 const SetupWizard = lazy(() => import('./SetupWizard').then((module) => ({ default: module.SetupWizard })))
@@ -275,6 +278,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
   const seesAllEntries = canSeeAllEntries(activeWorkspace?.role)
   const budgetsEnabled = isFeatureEnabled('budgets')
   const timeOffEnabled = isFeatureEnabled('timeOff')
+  const mcpEnabled = isFeatureEnabled('mcp')
   const viewAccess = { isOwner, seesAllEntries, budgetsEnabled, timeOffEnabled }
   // Requests the signed-in owner or manager can decide, for the badge on Time-off approvals.
   const pendingLeaveCount = usePendingLeaveCount(
@@ -880,6 +884,11 @@ export function WorkspaceScreen({ user }: { user: User }) {
                 )}
                 <AppearancePanel user={user} />
                 <LanguagePanel user={user} />
+                {mcpEnabled && (
+                  <Suspense fallback={null}>
+                    <ConnectedAppsPanel />
+                  </Suspense>
+                )}
                 {joinWorkspaceForm}
                 <Stack
                   direction={{ xs: 'column', sm: 'row' }}

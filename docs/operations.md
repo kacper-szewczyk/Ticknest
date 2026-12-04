@@ -127,6 +127,7 @@ The project must be on the Blaze plan, as for a manual deploy.
 | `FUNCTIONS_REGION`                                                   | Optional. The [Functions region](#functions-region), used for both the Functions and the web app.                                                                                                                                                |
 | `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`                                 | Optional. See [App Check](#app-check-optional).                                                                                                                                                                                                  |
 | `ENFORCE_APP_CHECK`                                                  | Optional. `true` to enforce App Check on the callable Functions.                                                                                                                                                                                 |
+| `ENABLE_MCP`, `APP_URL`                                              | Optional. `true` turns on the [MCP server](#mcp-server-for-ai-agents-optional) and its Connected apps card. `APP_URL` defaults to `FIREBASE_SITE_URL`.                                                                                           |
 | `VITE_DEMO_MODE`, `VITE_DEMO_PAUSED`, `DEMO_MODE`, `DEMO_PROJECT_ID` | Optional. See [Demo mode](#demo-mode-optional).                                                                                                                                                                                                  |
 | `VITE_FEATURE_BUDGETS_ENABLED`                                       | Optional. See [Feature flags](#feature-flags-optional).                                                                                                                                                                                          |
 | `FIREBASE_DEPLOY_ONLY`                                               | Optional. What `deploy.yml` deploys; defaults to `hosting,firestore:rules,firestore:indexes,functions`. Set it to `firestore:rules,firestore:indexes,functions` when the web app is [hosted on Vercel](#hosting-the-web-app-on-vercel-optional). |
@@ -256,8 +257,43 @@ Feature flags hide whole features from the web app. Each has a default: budgets 
 | ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `VITE_FEATURE_BUDGETS_ENABLED`  | Budgets. `false` hides the My budgets, Budget progress and Budgets pages, and budget mentions in the role and settings copy.                                                                                                                                            |
 | `VITE_FEATURE_TIME_OFF_ENABLED` | Time off. Only `true` shows the Time off page (requests and balances), the Time-off approvals and Team time off pages for owners and managers, and the Leave types card in the owner's settings. With it on, approved leave also lowers budget targets. Off by default. |
+| `VITE_FEATURE_MCP_ENABLED`      | Connected apps. Only `true` shows the Connected apps card in Settings: the [MCP server](#mcp-server-for-ai-agents-optional) URL and the user's connected AI apps. Turn it on together with `ENABLE_MCP`. Off by default.                                                |
 
 A flag only hides the feature in the web app. It does not delete data or change Firestore rules or Functions: existing budgets and time off stay in Firestore and come back when the flag is turned on again. The time-off rules and callables deploy with the rest, whatever the flag says. In code, read flags through `isFeatureEnabled` in `src/lib/featureFlags.ts`.
+
+### MCP server for AI agents (optional)
+
+The MCP server lets people connect an AI app, such as Claude, ChatGPT, Claude Code or Cursor, to Tickness and work with their time through it. It runs as the `mcp` HTTP function in your own Firebase project, next to the callable Functions. It is off by default: unless `ENABLE_MCP=true`, the function and its callables are not exported, so nothing is deployed.
+
+**How it works.** The function is an MCP server (stateless Streamable HTTP) and a small OAuth 2.1 authorization server. An AI app registers itself (dynamic client registration), then sends the user to your web app, which asks them to sign in and approve the connection. The app gets an access token, valid for an hour, and a refresh token. Every refresh extends the connection, and one unused for 30 days expires. The server acts as the signed-in user: it signs in to Firestore as them, so `firestore.rules` decide what each tool can read and write, exactly as in the web app. A member removed from a workspace loses it in their AI apps too. Tokens are random and stored only as SHA-256 hashes in the server-only `mcpGrants` collection; users see and disconnect their apps under **Settings → Connected apps**, which revokes them at once. Expired requests, codes and connections are deleted by Firestore TTL policies (`firestore.indexes.json`). The MCP endpoint cannot require App Check, because AI apps call it directly; each OAuth endpoint has a per-caller rate limit.
+
+To turn it on:
+
+1. Add to `functions/.env`:
+
+   ```sh
+   ENABLE_MCP=true
+   # The web app's URL; the consent page is served there.
+   APP_URL=https://tickness.example.com
+   # The Web app's API key and app ID, as VITE_FIREBASE_API_KEY and VITE_FIREBASE_APP_ID.
+   WEB_API_KEY=...
+   # Only needed when App Check is enforced on Firestore: the server then attaches App Check tokens itself.
+   WEB_APP_ID=...
+   ```
+
+2. Let the Functions service account create tokens for itself: it signs a custom token to sign in as each user (and an App Check token when `WEB_APP_ID` is set). Functions use the Compute Engine default service account unless you changed it:
+
+   ```sh
+   gcloud iam service-accounts add-iam-policy-binding <project-number>-compute@developer.gserviceaccount.com \
+     --member=serviceAccount:<project-number>-compute@developer.gserviceaccount.com \
+     --role=roles/iam.serviceAccountTokenCreator --project <project-id>
+   ```
+
+3. Set `VITE_FEATURE_MCP_ENABLED=true` for the web app, then deploy the indexes (for the TTL policies), Functions and the web app: `npx firebase deploy --only firestore:indexes,functions` plus your usual web deploy. With [GitHub Actions](#deploy-from-github-actions-optional), set the `ENABLE_MCP` variable to `true` instead; the workflow writes these params and the flag.
+
+People then copy the server URL from **Settings → Connected apps** (`https://<region>-<project-id>.cloudfunctions.net/mcp`) and add it as a custom connector in their AI app. If an app cannot find the sign-in page at that address, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
+
+**Cost.** Each MCP call is one Functions invocation and one Firestore read to check the token, plus the reads of the tool itself. A team's normal use stays within the free quotas; the function scales to zero when unused.
 
 ### Functions region
 
@@ -324,6 +360,8 @@ npm run emulators
 In a second terminal run `npm run dev`. The app is at <http://127.0.0.1:5173>, Emulator Suite UI at <http://127.0.0.1:4000>, and Hosting emulator at <http://127.0.0.1:5000>.
 
 To try the app with sample data, run `npm run demo:seed` while the emulators are running. It clears the local Auth and Firestore emulators, then seeds the demo workspace: an owner, a manager, and three members (all with the password `ticknest-demo`, listed in `functions/src/demo/accounts.ts`), clients, projects, tasks, a pending invitation, about three months of weekday time entries ending now, budgets for every account, and holiday and sick leave requests with a few allowances. It only connects to emulators on `127.0.0.1` or `localhost` under the `demo-ticknest` project.
+
+The emulators run with the MCP server on (`functions/.env.demo-ticknest`), at <http://127.0.0.1:5001/demo-ticknest/europe-west1/mcp>, and send its consent page to the dev server. Set `VITE_FEATURE_MCP_ENABLED=true` in `.env.local` to see Connected apps in Settings.
 
 Run `npm run test:emulators` to build the functions, start the Auth, Firestore, and Functions emulators, and run the emulator tests in `functions/test`. Stop `npm run emulators` first, since both use the same ports.
 

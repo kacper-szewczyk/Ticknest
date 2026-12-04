@@ -1,7 +1,7 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import { type User, onAuthStateChanged } from 'firebase/auth'
-import { useEffect, useState } from 'react'
+import { Suspense, lazy, useEffect, useState } from 'react'
 import { auth } from './lib/firebase'
 import { changeAppLanguage, currentLanguage, useAppLanguage, useTranslation } from './i18n'
 import { subscribeToUserPreferences } from './lib/userPreferences'
@@ -10,9 +10,16 @@ import { WorkspaceScreen } from './WorkspaceScreen'
 import { usePalette } from './paletteContext'
 import { LoadingState } from './ui'
 
+const McpConsentScreen = lazy(() =>
+  import('./McpConsentScreen').then((module) => ({ default: module.McpConsentScreen })),
+)
+
 function App() {
   const [user, setUser] = useState<User | null>(auth.currentUser)
   const [authReady, setAuthReady] = useState(false)
+  // An AI app sent the user here to approve a connection: after sign-in they see that instead of the workspace.
+  // The consent screen validates the value, so the initial bundle only reads it.
+  const [mcpRequestId] = useState(() => new URLSearchParams(window.location.search).get('mcpAuthRequest'))
   const { applyPalette } = usePalette()
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -47,6 +54,12 @@ function App() {
       <Box component="main" sx={{ display: 'grid', minHeight: '100vh', placeItems: 'center' }}>
         <LoadingState label={t('app.loadingAccount')} />
       </Box>
+    )
+  if (user && mcpRequestId)
+    return (
+      <Suspense fallback={<LoadingState label={t('common.loading')} sx={{ py: 8 }} />}>
+        <McpConsentScreen user={user} requestId={mcpRequestId} />
+      </Suspense>
     )
   return (
     <>

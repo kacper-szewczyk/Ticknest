@@ -561,6 +561,23 @@ describe('Firestore rules matrix', () => {
   )
 
   matrix('access an unknown top-level collection', DENY_ALL, ({ db }) => getDocs(collection(db, 'admin')))
+
+  describe('MCP OAuth state, written only by Functions', () => {
+    const MCP_COLLECTIONS = ['mcpClients', 'mcpAuthRequests', 'mcpAuthCodes', 'mcpGrants']
+
+    for (const name of MCP_COLLECTIONS) {
+      matrix(`list ${name}`, DENY_ALL, ({ db }) => getDocs(collection(db, name)))
+      matrix(`write ${name}`, DENY_ALL, ({ db, uid }) => setDoc(doc(db, name, `from-${uid}`), { uid }))
+    }
+
+    matrix('read own MCP connection and its token hashes', DENY_ALL, async ({ db, uid }) => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        const admin = context.firestore() as unknown as Firestore
+        await setDoc(doc(admin, 'mcpGrants', `grant-${uid}`), { uid, clientName: 'Agent', accessTokenHash: 'x' })
+      })
+      await getDoc(doc(db, 'mcpGrants', `grant-${uid}`))
+    })
+  })
 })
 
 describe('invitation reads by the invitee', () => {
