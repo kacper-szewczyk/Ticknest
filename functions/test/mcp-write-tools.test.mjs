@@ -146,7 +146,9 @@ test('logs an entry that looks like one saved in the app', async () => {
   const fromMcp = await entryDoc(entry.id)
   const fromApp = await entryDoc(entryId)
   assert.deepEqual(Object.keys(fromMcp).sort(), Object.keys(fromApp).sort())
-  const comparable = ({ startAt, endAt, createdAt, updatedAt, ...rest }) => rest
+  // The two entries cover different days, so only their timestamps differ.
+  const TIMES = new Set(['startAt', 'endAt', 'createdAt', 'updatedAt'])
+  const comparable = (data) => Object.fromEntries(Object.entries(data).filter(([key]) => !TIMES.has(key)))
   assert.deepEqual(comparable(fromMcp), comparable(fromApp))
   assert.equal(fromMcp.userId, member.uid)
 })
