@@ -17,6 +17,8 @@ npm run test:emulators
 
 `npm test` needs no emulators. `npm run test:emulators` builds the Functions, starts the Auth, Firestore, and Functions emulators, runs the emulator tests (including `functions/test`), and stops the emulators. It needs Java and free ports from `firebase.json`, so stop `npm run emulators` first. Both run on every pull request. When you change `firestore.rules` or a callable, add or update a test and keep [the rules test matrix](docs/firestore-rules-test-matrix.md) in step.
 
+Code that both the web app and the Functions use, such as report totals, lives in `shared/`. Keep it pure (no Firebase, i18n or browser APIs), because the Functions compile it as CommonJS. The Functions build puts it in `functions/lib/shared/` and the Functions themselves in `functions/lib/functions/src/`.
+
 ### End-to-end tests
 
 `tests/e2e` holds a small [Playwright](https://playwright.dev) suite that drives the real app in Chromium against the emulators, signing in with the demo account buttons. Install the browser once, then run the suite:

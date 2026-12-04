@@ -1,0 +1,5 @@
+{
+  "//": "Code shared by the web app and Cloud Functions. CommonJS so Functions (a CommonJS package) can require the compiled files; Vite compiles the TypeScript sources as ES modules either way.",
+  "private": true,
+  "type": "commonjs"
+}
