@@ -53,7 +53,7 @@ const EXTRA_ENTRIES = positiveInt(options['extra-entries'], '--extra-entries')
 // The built Functions code: the same accounts and reset as the scheduled resetDemo function.
 // firebase-admin must come from functions/node_modules too: the seed's FieldValue sentinels only work with the
 // Firestore client of the same copy.
-const require = createRequire(new URL('../functions/lib/', import.meta.url))
+const require = createRequire(new URL('../functions/lib/functions/src/', import.meta.url))
 const { DEMO_ACCOUNTS } = require('./demo/accounts.js')
 const { resetDemoProject } = require('./demo/reset.js')
 const admin = {

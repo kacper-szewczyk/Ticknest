@@ -293,7 +293,17 @@ To turn it on:
 
 People then copy the server URL from **Settings → Connected apps** (`https://<region>-<project-id>.cloudfunctions.net/mcp`) and add it as a custom connector in their AI app. If an app cannot find the sign-in page at that address, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
 
-**Cost.** Each MCP call is one Functions invocation and one Firestore read to check the token, plus the reads of the tool itself. A team's normal use stays within the free quotas; the function scales to zero when unused.
+**Tools.** All tools are read-only for now and take a workspace ID from `list_workspaces`:
+
+- `list_workspaces`: the user's workspaces and their role in each.
+- `list_members`: people in a workspace, with their uid and role, including those who left (`active: false`).
+- `list_catalog`: clients, projects and tasks with their IDs; archived ones only with `includeArchived`.
+- `list_time_entries`: completed entries in a date range, newest first, filtered by person, client, project, task or billable. Pages of up to 200 entries, with a cursor for the next page.
+- `summarize_time`: total and billable hours in a date range, with the same filters, optionally grouped by day, week, client (with projects), project (with tasks), task or person. It adds time up with the same code as the Reports page.
+
+Members see only their own time; owners and managers see everyone's, as on the Reports page. Days are counted in the member's time zone in the workspace (or a `timeZone` the agent passes), and weeks start on the workspace's week start. A range covers at most 366 days, and `summarize_time` refuses a range with more than 20,000 matching entries rather than return partial totals.
+
+**Cost.** Each MCP call is one Functions invocation and one Firestore read to check the token, plus the reads of the tool itself. Listing entries reads at most 2,000 entries per page, and a summary reads every entry in its range (up to 50,000), so a year-long summary of a busy team costs a few thousand reads. A team's normal use stays within the free quotas; the function scales to zero when unused.
 
 ### Functions region
 
