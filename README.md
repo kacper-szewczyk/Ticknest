@@ -34,6 +34,7 @@ New here? The **[landing page](https://ticknest-landing.vercel.app/?utm_source=g
 - **Teams**: invite people by link, and give them the Owner, Manager or Member role. Managers see everyone's entries and reports; members see their own.
 - **Budgets** (optional) for projects and people, with progress for members and a team overview for managers.
 - **Workspaces** with their own name and week start, and a setup wizard for the first client, project and task.
+- **AI agents** (optional): connect Claude, ChatGPT, Claude Code or Cursor through the built-in MCP server to ask about your hours, log time and run the timer in plain words. See [Connect an AI agent](#connect-an-ai-agent).
 - **Import from Clockify**: bring your history over from a Clockify Detailed report CSV, with a preview of who gets which entries and what will be created.
 - **Interface in English, Spanish and Polish**, light and dark colour palettes, and a layout that works on phones.
 - **Installable app**: install Tickness from Chrome or Edge ("Install app" in the sidebar or the address bar) or, on iPhone and iPad, with Share › Add to Home Screen. It opens in its own window, loads its shell offline, and asks before switching to a new version.
@@ -51,10 +52,20 @@ Tickness covers the core of a hosted time tracker, with different trade-offs:
 
 For a team of 5 to 25 people tracking time every workday, **usually $0 a month**: the measured usage stays within Firebase's no-cost quotas (5 people use about 6% of the daily Firestore reads, 25 people about 37%). Firebase still needs the Blaze plan and a billing account for Cloud Functions, so [set a budget alert](docs/operations.md#set-a-budget-alert). The [measured estimate](docs/operations.md#what-does-it-cost) gives the assumptions, prices for europe-west1 and us-central1, and the date it was measured. It is an estimate, not a guarantee.
 
+## Connect an AI agent
+
+Tickness includes an optional MCP server, so people can work with their time from an AI app: "How many billable hours did I log for Maple last month?", "Log 9:00 to 11:30 yesterday on the Portal project" or "Stop my timer". The agent acts as the person who connected it, with their role in each workspace, so it sees and changes exactly what they can in the app.
+
+1. Turn it on for your deployment: set `ENABLE_MCP=true` and a few params, then deploy Functions and the web app. [Turn on the MCP server](docs/operations.md#mcp-server-for-ai-agents-optional) lists the steps.
+2. Each person copies the server URL from **Settings → Connected apps** in Tickness.
+3. They add it as a custom connector in their AI app (Claude.ai and Claude Desktop: Settings → Connectors; Claude Code: `claude mcp add --transport http tickness <server URL>`; Cursor: `mcp.json`; ChatGPT: a connector in developer mode), then sign in to Tickness and select **Allow**. [Connect an AI app](docs/operations.md#connect-an-ai-app) has the steps for each.
+
+Connected apps can be disconnected at any time under **Settings → Connected apps**.
+
 ## What Tickness doesn't do (yet)
 
 - No integrations with other tools (calendars, issue trackers, invoicing).
-- No public API.
+- No public REST API. AI agents can use the optional [MCP server](#connect-an-ai-agent) instead.
 - No mobile app or browser extension. The web app works in mobile browsers.
 - No invoicing or billable-rate calculations.
 

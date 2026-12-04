@@ -30,6 +30,7 @@ La documentación completa está en inglés: consulta el [README](README.md) y l
 - **Informes** por día, cliente, proyecto, tarea o persona, con exportación a **CSV** y **PDF**.
 - **Equipos**: invitaciones por enlace y los roles Propietario, Responsable y Miembro.
 - **Presupuestos** (opcionales) para proyectos y personas.
+- **Agentes de IA** (opcional): conecta Claude, ChatGPT, Claude Code o Cursor mediante el servidor MCP integrado para consultar tus horas, registrar tiempo y usar el temporizador con palabras normales. Consulta [Conecta un agente de IA](#conecta-un-agente-de-ia).
 - **Importación desde Clockify**: trae tu historial desde el CSV de un informe detallado, con una vista previa antes de guardar.
 - **Interfaz en inglés, español y polaco**, paletas de colores claras y oscuras, y un diseño que funciona en teléfonos.
 - **Se instala como una app**: desde Chrome o Edge («Instalar la app» en la barra lateral o en la barra de direcciones) o, en iPhone y iPad, con Compartir › Añadir a pantalla de inicio. Se abre en su propia ventana, carga sin conexión y pregunta antes de pasar a una versión nueva.
@@ -45,9 +46,19 @@ La documentación completa está en inglés: consulta el [README](README.md) y l
 
 Para un equipo de 5 a 25 personas que registran su tiempo cada día laborable, **normalmente 0 $ al mes**: el consumo medido cabe en las cuotas gratuitas de Firebase (5 personas usan alrededor del 6 % de las lecturas diarias de Firestore; 25 personas, alrededor del 37 %). Aun así, Cloud Functions exige el plan Blaze y una cuenta de facturación, así que [configura una alerta de presupuesto](docs/operations.md#set-a-budget-alert). La [estimación medida](docs/operations.md#what-does-it-cost) (en inglés) detalla los supuestos, los precios para europe-west1 y us-central1 y la fecha de la medición. Es una estimación, no una garantía.
 
+## Conecta un agente de IA
+
+Tickness incluye un servidor MCP opcional para trabajar con el tiempo desde una app de IA: «¿Cuántas horas facturables registré para Maple el mes pasado?», «Registra ayer de 9:00 a 11:30 en el proyecto Portal» o «Detén mi temporizador». El agente actúa en nombre de quien lo conectó, con su rol en cada espacio de trabajo, así que ve y cambia exactamente lo mismo que esa persona en la aplicación.
+
+1. Actívalo en tu despliegue: define `ENABLE_MCP=true` y algunos parámetros, y despliega Functions y la aplicación web. Los pasos están en la [guía de despliegue](docs/operations.md#mcp-server-for-ai-agents-optional) (en inglés).
+2. Cada persona copia la URL del servidor desde **Configuración → Apps conectadas** en Tickness.
+3. La añade como conector personalizado en su app de IA (Claude.ai y Claude Desktop: Settings → Connectors; Claude Code: `claude mcp add --transport http tickness <URL del servidor>`; Cursor: `mcp.json`; ChatGPT: un conector en modo desarrollador), inicia sesión en Tickness y elige **Permitir**. Los pasos para cada app están en [Connect an AI app](docs/operations.md#connect-an-ai-app).
+
+Las apps conectadas se pueden desconectar en cualquier momento en **Configuración → Apps conectadas**.
+
 ## Lo que (todavía) no hace
 
-- No tiene integraciones con otras herramientas, API pública, aplicación móvil ni extensión de navegador. La aplicación web funciona en navegadores móviles.
+- No tiene integraciones con otras herramientas, API REST pública (los agentes de IA pueden usar el [servidor MCP](#conecta-un-agente-de-ia) opcional), aplicación móvil ni extensión de navegador. La aplicación web funciona en navegadores móviles.
 - No tiene facturación ni tarifas por hora.
 
 ## Despliegue
