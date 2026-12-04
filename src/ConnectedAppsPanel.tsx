@@ -10,8 +10,8 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
 import { useAppLanguage, useTranslation } from './i18n'
-import { mcpServerUrl } from './lib/firebase'
-import { listMcpConnections, revokeMcpConnection, type McpConnection } from './lib/mcp'
+import { MCP_NAMESPACE } from './i18n/mcpNamespace'
+import { listMcpConnections, mcpServerUrl, revokeMcpConnection, type McpConnection } from './lib/mcp'
 import { EmptyText, FormMessage, ListRow, LiveStatus, LoadingState, SectionCard, SectionHeading } from './ui'
 
 /**
@@ -19,7 +19,8 @@ import { EmptyText, FormMessage, ListRow, LiveStatus, LoadingState, SectionCard,
  * which can be disconnected. Shown only when the MCP feature is on.
  */
 export function ConnectedAppsPanel() {
-  const { t } = useTranslation()
+  const { t } = useTranslation(MCP_NAMESPACE)
+  const { t: tCommon } = useTranslation()
   const language = useAppLanguage()
   const [connections, setConnections] = useState<McpConnection[] | null>(null)
   const [loadError, setLoadError] = useState('')
@@ -35,7 +36,7 @@ export function ConnectedAppsPanel() {
         if (active) setConnections(loaded)
       })
       .catch(() => {
-        if (active) setLoadError(t('mcp.connectedApps.loadFailed'))
+        if (active) setLoadError(t('connectedApps.loadFailed'))
       })
     return () => {
       active = false
@@ -48,9 +49,9 @@ export function ConnectedAppsPanel() {
   async function copyUrl() {
     try {
       await navigator.clipboard.writeText(mcpServerUrl)
-      setNotice(t('mcp.connectedApps.urlCopied'))
+      setNotice(t('connectedApps.urlCopied'))
     } catch {
-      setNotice(t('mcp.connectedApps.copyManually'))
+      setNotice(t('connectedApps.copyManually'))
     }
   }
 
@@ -60,10 +61,10 @@ export function ConnectedAppsPanel() {
     try {
       await revokeMcpConnection(connection.id)
       setConnections((current) => current?.filter(({ id }) => id !== connection.id) ?? null)
-      setNotice(t('mcp.connectedApps.disconnected', { name: connection.clientName }))
+      setNotice(t('connectedApps.disconnected', { name: connection.clientName }))
       setPending(null)
     } catch {
-      setError(t('mcp.connectedApps.disconnectFailed', { name: connection.clientName }))
+      setError(t('connectedApps.disconnectFailed', { name: connection.clientName }))
       setPending(null)
     } finally {
       setBusy(false)
@@ -72,13 +73,9 @@ export function ConnectedAppsPanel() {
 
   return (
     <SectionCard labelledBy="connected-apps-heading">
-      <SectionHeading
-        id="connected-apps-heading"
-        kicker={t('mcp.connectedApps.kicker')}
-        title={t('mcp.connectedApps.title')}
-      />
+      <SectionHeading id="connected-apps-heading" kicker={t('connectedApps.kicker')} title={t('connectedApps.title')} />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
-        {t('mcp.connectedApps.description')}
+        {t('connectedApps.description')}
       </Typography>
       <Paper
         variant="outlined"
@@ -93,21 +90,21 @@ export function ConnectedAppsPanel() {
         }}
       >
         <TextField
-          label={t('mcp.connectedApps.serverUrl')}
+          label={t('connectedApps.serverUrl')}
           value={mcpServerUrl}
           onFocus={(event) => event.target.select()}
           slotProps={{ htmlInput: { readOnly: true } }}
         />
         <Button variant="outlined" onClick={() => void copyUrl()} sx={{ flex: '0 0 auto' }}>
-          {t('mcp.connectedApps.copyUrl')}
+          {t('connectedApps.copyUrl')}
         </Button>
       </Paper>
       <LiveStatus>{notice}</LiveStatus>
       {error && <FormMessage severity="error">{error}</FormMessage>}
       {loadError && <FormMessage severity="error">{loadError}</FormMessage>}
       <Box sx={{ mt: 2 }}>
-        {!connections && !loadError && <LoadingState label={t('mcp.connectedApps.loading')} sx={{ py: 3 }} />}
-        {connections?.length === 0 && <EmptyText>{t('mcp.connectedApps.empty')}</EmptyText>}
+        {!connections && !loadError && <LoadingState label={t('connectedApps.loading')} sx={{ py: 3 }} />}
+        {connections?.length === 0 && <EmptyText>{t('connectedApps.empty')}</EmptyText>}
         {connections?.map((connection) => (
           <ListRow key={connection.id}>
             <Box sx={{ minWidth: 0, flex: 1 }}>
@@ -117,9 +114,9 @@ export function ConnectedAppsPanel() {
               <Typography variant="body2" color="text.secondary">
                 {[
                   connection.createdAt !== null &&
-                    t('mcp.connectedApps.connectedOn', { date: formatDate(connection.createdAt) }),
+                    t('connectedApps.connectedOn', { date: formatDate(connection.createdAt) }),
                   connection.lastUsedAt !== null &&
-                    t('mcp.connectedApps.lastUsed', { date: formatDate(connection.lastUsedAt) }),
+                    t('connectedApps.lastUsed', { date: formatDate(connection.lastUsedAt) }),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -128,25 +125,25 @@ export function ConnectedAppsPanel() {
             <Button
               color="error"
               variant="outlined"
-              aria-label={t('mcp.connectedApps.disconnectLabel', { name: connection.clientName })}
+              aria-label={t('connectedApps.disconnectLabel', { name: connection.clientName })}
               onClick={() => setPending(connection)}
             >
-              {t('mcp.connectedApps.disconnect')}
+              {t('connectedApps.disconnect')}
             </Button>
           </ListRow>
         ))}
       </Box>
       <Dialog open={pending !== null} onClose={() => !busy && setPending(null)}>
-        <DialogTitle>{t('mcp.connectedApps.disconnectTitle', { name: pending?.clientName ?? '' })}</DialogTitle>
+        <DialogTitle>{t('connectedApps.disconnectTitle', { name: pending?.clientName ?? '' })}</DialogTitle>
         <DialogContent>
-          <DialogContentText>{t('mcp.connectedApps.disconnectBody')}</DialogContentText>
+          <DialogContentText>{t('connectedApps.disconnectBody')}</DialogContentText>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setPending(null)} disabled={busy}>
-            {t('common.cancel')}
+            {tCommon('common.cancel')}
           </Button>
           <Button color="error" variant="contained" disabled={busy} onClick={() => pending && void disconnect(pending)}>
-            {t('mcp.connectedApps.disconnect')}
+            {t('connectedApps.disconnect')}
           </Button>
         </DialogActions>
       </Dialog>

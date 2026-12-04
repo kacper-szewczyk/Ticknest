@@ -8,12 +8,13 @@ import type { McpConnection } from '../../src/lib/mcp'
 import { PALETTES } from '../../src/palettes'
 import { createAppTheme } from '../../src/theme'
 
-const mcp = vi.hoisted(() => ({ listMcpConnections: vi.fn(), revokeMcpConnection: vi.fn() }))
-
-vi.mock('../../src/lib/mcp', () => mcp)
-vi.mock('../../src/lib/firebase', () => ({
+const mcp = vi.hoisted(() => ({
+  listMcpConnections: vi.fn(),
+  revokeMcpConnection: vi.fn(),
   mcpServerUrl: 'https://europe-west1-acme.cloudfunctions.net/mcp',
 }))
+
+vi.mock('../../src/lib/mcp', () => mcp)
 
 const { ConnectedAppsPanel } = await import('../../src/ConnectedAppsPanel')
 

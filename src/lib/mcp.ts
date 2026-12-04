@@ -1,5 +1,15 @@
 import { callFunction } from './firebase'
 
+const useEmulators = import.meta.env.VITE_USE_FIREBASE_EMULATORS === 'true'
+const projectId = import.meta.env.VITE_FIREBASE_PROJECT_ID || (useEmulators ? 'demo-ticknest' : '')
+// Must match FUNCTIONS_REGION in functions/.env, as in src/lib/firebase.ts.
+const functionsRegion = import.meta.env.VITE_FIREBASE_FUNCTIONS_REGION || 'europe-west1'
+
+/** The MCP server's URL for AI clients: the `mcp` HTTP function of this project, or its emulator. */
+export const mcpServerUrl = useEmulators
+  ? `http://127.0.0.1:5001/${projectId}/${functionsRegion}/mcp`
+  : `https://${functionsRegion}-${projectId}.cloudfunctions.net/mcp`
+
 /** What the consent page shows about the app asking to connect. */
 export type McpAuthorizationRequest = { clientName: string; redirectHost: string }
 
