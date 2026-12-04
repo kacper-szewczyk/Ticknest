@@ -76,6 +76,8 @@ jobs:
           VITE_DEMO_PAUSED: ${{ vars.VITE_DEMO_PAUSED }}
           VITE_FEATURE_BUDGETS_ENABLED: ${{ vars.VITE_FEATURE_BUDGETS_ENABLED }}
           VITE_FEATURE_TIME_OFF_ENABLED: ${{ vars.VITE_FEATURE_TIME_OFF_ENABLED }}
+          # One variable turns on the MCP server (Functions) and its Connected apps card (web app).
+          VITE_FEATURE_MCP_ENABLED: ${{ vars.ENABLE_MCP }}
       # functions/.env is ignored by Git, so write the Functions params from repository variables.
       # Unset variables are left out and the params keep their defaults.
       - name: Write Functions params
@@ -85,8 +87,13 @@ jobs:
           ENFORCE_APP_CHECK: ${{ vars.ENFORCE_APP_CHECK }}
           DEMO_MODE: ${{ vars.DEMO_MODE }}
           DEMO_PROJECT_ID: ${{ vars.DEMO_PROJECT_ID }}
+          ENABLE_MCP: ${{ vars.ENABLE_MCP }}
+          # The MCP consent page lives in the web app; defaults to the site the smoke check fetches.
+          APP_URL: ${{ vars.APP_URL || vars.FIREBASE_SITE_URL || format('https://{0}.web.app', vars.FIREBASE_PROJECT_ID) }}
+          WEB_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          WEB_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: |
-          for name in FUNCTIONS_REGION ENFORCE_APP_CHECK DEMO_MODE DEMO_PROJECT_ID; do
+          for name in FUNCTIONS_REGION ENFORCE_APP_CHECK DEMO_MODE DEMO_PROJECT_ID ENABLE_MCP APP_URL WEB_API_KEY WEB_APP_ID; do
             if [ -n "${!name}" ]; then echo "$name=${!name}" >> functions/.env; fi
           done
       - name: Authenticate to Google Cloud

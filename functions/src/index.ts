@@ -4,7 +4,7 @@ import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { defineBoolean, defineString } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
-import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
+import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { getDemoGuardResult } from './demo/config'
 import { resetDemoProject } from './demo/reset'
@@ -21,6 +21,16 @@ import {
   findProject,
   findTask,
 } from './import/clockifyCsv'
+import {
+  approveAuthorizationRequest,
+  denyAuthorizationRequest,
+  describeAuthorizationRequest,
+  getGrantId,
+  getRequestId,
+  listConnections,
+  revokeConnection,
+} from './mcp/consent'
+import { projectIdFromEnv } from './mcp/baseUrl'
 import { resolveTimeZone, zonedDay } from './timers/midnight'
 import {
   type ApproverCandidate,
@@ -1486,6 +1496,72 @@ export const resetDemo = onSchedule(
     logger.info('Reset the demo project.', result)
   },
 )
+
+// The MCP server that connects AI agents to Tickness. Opt-in: unless functions/.env sets ENABLE_MCP=true, none of the
+// functions below is exported, so nothing is deployed. The Firebase CLI loads functions/.env before it reads the
+// exports, which is why this switch comes from process.env rather than a param.
+const MCP_ENABLED = process.env.ENABLE_MCP === 'true'
+const MCP_APP_URL = MCP_ENABLED
+  ? defineString('APP_URL', {
+      description: 'The web app URL, such as https://tickness.example.com. Hosts the MCP consent page.',
+    })
+  : undefined
+if (MCP_ENABLED) {
+  defineString('WEB_API_KEY', {
+    description: 'The web app API key (VITE_FIREBASE_API_KEY). The MCP server signs in as each connected user with it.',
+  })
+  defineString('WEB_APP_ID', {
+    default: '',
+    description: 'The web app ID (VITE_FIREBASE_APP_ID). Set it when App Check is enforced on Firestore.',
+  })
+}
+
+function mcpCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
+  return MCP_ENABLED ? onCall(FUNCTION_OPTIONS, handler) : undefined
+}
+
+// Called by the consent page in the web app, signed in as the user who is connecting an AI app.
+export const getMcpAuthorizationRequest = mcpCallable(async (request) => {
+  getAuthenticatedUser(request)
+  return describeAuthorizationRequest(db, getRequestId(getData(request.data)))
+})
+
+export const approveMcpAuthorization = mcpCallable(async (request) => {
+  const user = getAuthenticatedUser(request)
+  return approveAuthorizationRequest(db, user.uid, getRequestId(getData(request.data)))
+})
+
+export const denyMcpAuthorization = mcpCallable(async (request) => {
+  getAuthenticatedUser(request)
+  return denyAuthorizationRequest(db, getRequestId(getData(request.data)))
+})
+
+// The Connected apps list in Settings.
+export const listMcpConnections = mcpCallable(async (request) => {
+  const user = getAuthenticatedUser(request)
+  return { connections: await listConnections(db, user.uid) }
+})
+
+export const revokeMcpConnection = mcpCallable(async (request) => {
+  const user = getAuthenticatedUser(request)
+  await revokeConnection(db, user.uid, getGrantId(getData(request.data)))
+  return { revoked: true }
+})
+
+// The MCP endpoint and its OAuth authorization server. AI clients call it directly, so it cannot require App Check;
+// every MCP call carries an OAuth access token and acts as its user under firestore.rules.
+export const mcp = MCP_ENABLED
+  ? onRequest({ region: REGION, maxInstances: 5, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
+      // Loaded on first use, so the MCP SDK does not slow down the cold start of the other functions.
+      const { handleMcpRequest } = await import('./mcp/server.js')
+      handleMcpRequest(req, res, {
+        projectId: projectIdFromEnv(),
+        region: REGION.value(),
+        appUrl: MCP_APP_URL?.value() ?? '',
+        isEmulator: process.env.FUNCTIONS_EMULATOR === 'true',
+      })
+    })
+  : undefined
 
 function matchesTokenHash(token: string, expectedHash: string): boolean {
   if (!/^[a-f0-9]{64}$/i.test(expectedHash)) return false

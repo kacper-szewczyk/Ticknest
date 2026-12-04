@@ -42,3 +42,17 @@ describe('isFeatureEnabled for time off (off by default)', () => {
     expect(isFeatureEnabled('timeOff')).toBe(true)
   })
 })
+
+describe('isFeatureEnabled for the MCP server (off by default)', () => {
+  it('stays off when the flag is unset or not true', () => {
+    vi.stubEnv('VITE_FEATURE_MCP_ENABLED', '')
+    expect(isFeatureEnabled('mcp')).toBe(false)
+    vi.stubEnv('VITE_FEATURE_MCP_ENABLED', '1')
+    expect(isFeatureEnabled('mcp')).toBe(false)
+  })
+
+  it('turns on only for true', () => {
+    vi.stubEnv('VITE_FEATURE_MCP_ENABLED', 'true')
+    expect(isFeatureEnabled('mcp')).toBe(true)
+  })
+})

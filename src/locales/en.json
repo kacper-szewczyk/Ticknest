@@ -870,5 +870,44 @@
     "loading": "Loading members…",
     "pastMembers": "Past members",
     "removedMember": "{{email}} · Removed"
+  },
+  "mcp": {
+    "consent": {
+      "kicker": "CONNECT AN AI APP",
+      "title": "Allow {{name}} to use Tickness as you?",
+      "loading": "Loading the connection request…",
+      "body": "{{name}} will be able to see and change what you can in Tickness, in every workspace you belong to and with your role in each. It acts as you until you disconnect it in Settings.",
+      "redirect": "When you allow it, you return to {{host}}.",
+      "warning": "Only allow apps you started connecting yourself.",
+      "signedInAs": "Signed in as {{email}}.",
+      "allow": "Allow",
+      "deny": "Deny",
+      "signOut": "Not you? Sign out",
+      "expired": "This connection request has expired or was already used. Start connecting again from your AI app.",
+      "failed": "We couldn’t finish connecting. Try again from your AI app.",
+      "continue": "Go to Tickness",
+      "redirecting": "Returning to {{host}}…",
+      "problemTitle": "Connection not completed"
+    },
+    "connectedApps": {
+      "kicker": "AI AGENTS",
+      "title": "Connected apps",
+      "description": "AI apps such as Claude, ChatGPT or Cursor can work with your time through the Tickness MCP server. Each connected app acts as you, with your role in each workspace.",
+      "serverUrl": "MCP server URL",
+      "copyUrl": "Copy URL",
+      "urlCopied": "MCP server URL copied.",
+      "copyManually": "Select the URL and copy it manually.",
+      "loading": "Loading connected apps…",
+      "empty": "No apps are connected. Add the URL above as a connector in your AI app and sign in when it asks.",
+      "connectedOn": "Connected {{date}}",
+      "lastUsed": "Last used {{date}}",
+      "disconnect": "Disconnect",
+      "disconnectLabel": "Disconnect {{name}}",
+      "disconnectTitle": "Disconnect {{name}}?",
+      "disconnectBody": "It stops working with your Tickness data right away. You can connect it again later.",
+      "disconnected": "{{name}} was disconnected.",
+      "loadFailed": "We couldn’t load your connected apps. Try again later.",
+      "disconnectFailed": "We couldn’t disconnect {{name}}. Try again."
+    }
   }
 }

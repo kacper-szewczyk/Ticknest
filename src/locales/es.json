@@ -894,5 +894,44 @@
     "loading": "Cargando miembros…",
     "pastMembers": "Miembros anteriores",
     "removedMember": "{{email}} · Quitado"
+  },
+  "mcp": {
+    "consent": {
+      "kicker": "CONECTAR UNA APP DE IA",
+      "title": "¿Permitir que {{name}} use Tickness en tu nombre?",
+      "loading": "Cargando la solicitud de conexión…",
+      "body": "{{name}} podrá ver y cambiar lo mismo que tú en Tickness, en todos tus espacios de trabajo y con tu rol en cada uno. Actúa en tu nombre hasta que la desconectes en Ajustes.",
+      "redirect": "Al permitirlo, volverás a {{host}}.",
+      "warning": "Permite solo las apps que hayas empezado a conectar tú.",
+      "signedInAs": "Sesión iniciada como {{email}}.",
+      "allow": "Permitir",
+      "deny": "Rechazar",
+      "signOut": "¿No eres tú? Cerrar sesión",
+      "expired": "Esta solicitud de conexión ha caducado o ya se usó. Vuelve a conectar desde tu app de IA.",
+      "failed": "No pudimos completar la conexión. Vuelve a intentarlo desde tu app de IA.",
+      "continue": "Ir a Tickness",
+      "redirecting": "Volviendo a {{host}}…",
+      "problemTitle": "No se completó la conexión"
+    },
+    "connectedApps": {
+      "kicker": "AGENTES DE IA",
+      "title": "Apps conectadas",
+      "description": "Las apps de IA como Claude, ChatGPT o Cursor pueden trabajar con tu tiempo a través del servidor MCP de Tickness. Cada app conectada actúa en tu nombre, con tu rol en cada espacio de trabajo.",
+      "serverUrl": "URL del servidor MCP",
+      "copyUrl": "Copiar URL",
+      "urlCopied": "URL del servidor MCP copiada.",
+      "copyManually": "Selecciona la URL y cópiala manualmente.",
+      "loading": "Cargando apps conectadas…",
+      "empty": "No hay apps conectadas. Añade la URL de arriba como conector en tu app de IA e inicia sesión cuando te lo pida.",
+      "connectedOn": "Conectada el {{date}}",
+      "lastUsed": "Último uso el {{date}}",
+      "disconnect": "Desconectar",
+      "disconnectLabel": "Desconectar {{name}}",
+      "disconnectTitle": "¿Desconectar {{name}}?",
+      "disconnectBody": "Dejará de acceder a tus datos de Tickness de inmediato. Puedes volver a conectarla más tarde.",
+      "disconnected": "Se desconectó {{name}}.",
+      "loadFailed": "No pudimos cargar tus apps conectadas. Inténtalo de nuevo más tarde.",
+      "disconnectFailed": "No pudimos desconectar {{name}}. Inténtalo de nuevo."
+    }
   }
 }

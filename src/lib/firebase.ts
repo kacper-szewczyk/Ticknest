@@ -52,6 +52,11 @@ if (recaptchaSiteKey) {
   }
 }
 
+/** The MCP server's URL for AI clients: the `mcp` HTTP function of this project, or its emulator. */
+export const mcpServerUrl = useEmulators
+  ? `http://127.0.0.1:5001/${projectId}/${functionsRegion}/mcp`
+  : `https://${functionsRegion}-${projectId}.cloudfunctions.net/mcp`
+
 export const auth = getAuth(app)
 export const db = getFirestore(app)
 

@@ -121,6 +121,25 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
+    // The MCP server's OAuth state: registered AI clients, pending consent requests, single-use codes, and connections
+    // with their hashed tokens. Only the Admin SDK in Functions reads or writes it; the web app lists and revokes a
+    // user's connections through the listMcpConnections and revokeMcpConnection callables.
+    match /mcpClients/{clientId} {
+      allow read, write: if false;
+    }
+
+    match /mcpAuthRequests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /mcpAuthCodes/{codeId} {
+      allow read, write: if false;
+    }
+
+    match /mcpGrants/{grantId} {
+      allow read, write: if false;
+    }
+
     // Collection-group query used to discover the current user's workspaces.
     match /{path=**}/members/{memberId} {
       allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
