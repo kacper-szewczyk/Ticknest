@@ -2,32 +2,15 @@ import { i18n } from '../i18n'
 import type { TimeEntry } from './timeEntries'
 import type { WorkspaceMember } from './workspaces'
 import { formatElapsed, localDayBounds } from './dates'
+import { entryUserName, type ReportFilters } from '../../shared/reportSummary'
 
-export type ReportFilters = {
-  startDay: string
-  endDay: string
-  userId: string
-  clientId: string
-  projectId: string
-  taskId: string
-  billable: '' | 'yes' | 'no'
-}
+export { matchesFilters, type ReportFilters } from '../../shared/reportSummary'
 
 /** Returns the start of the first local day and the exclusive end of the last one. */
 export function reportRange(filters: Pick<ReportFilters, 'startDay' | 'endDay'>): [Date, Date] {
   const [start] = localDayBounds(filters.startDay)
   const [, end] = localDayBounds(filters.endDay)
   return [start, end]
-}
-
-// Firestore filters by date and user; these filters are applied after the read.
-export function matchesFilters(entry: TimeEntry, filters: ReportFilters): boolean {
-  return (
-    (!filters.clientId || entry.clientId === filters.clientId) &&
-    (!filters.projectId || entry.projectId === filters.projectId) &&
-    (!filters.taskId || entry.taskId === filters.taskId) &&
-    (!filters.billable || entry.billable === (filters.billable === 'yes'))
-  )
 }
 
 export type ReportMember = Pick<WorkspaceMember, 'uid' | 'displayName' | 'email'>
@@ -45,14 +28,7 @@ export function reportUserName(
   entry: Pick<TimeEntry, 'userId' | 'userDisplayName'>,
   members: readonly ReportMember[],
 ): string {
-  const member = members.find((item) => item.uid === entry.userId)
-  const snapshot = entry.userDisplayName?.trim()
-  return (
-    member?.displayName?.trim() ||
-    member?.email?.trim() ||
-    (snapshot && snapshot !== entry.userId ? snapshot : '') ||
-    unknownUser()
-  )
+  return entryUserName(entry, members, unknownUser())
 }
 
 export function csvField(value: string | number | boolean | null | undefined): string {

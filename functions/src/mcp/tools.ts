@@ -1,6 +1,7 @@
 import { collectionGroup, doc, getDoc, getDocs, query, where, type Firestore } from 'firebase/firestore/lite'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
+import { registerReadTools } from './readTools'
 
 /** Everything a tool needs to act as the connected user. */
 export type ToolContext = {
@@ -59,4 +60,5 @@ export function registerTools(server: McpServer, context: ToolContext): void {
     },
     async () => jsonResult({ workspaces: await listWorkspaces(await context.firestore(), context.uid) }),
   )
+  registerReadTools(server, context)
 }
