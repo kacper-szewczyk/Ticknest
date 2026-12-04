@@ -1,7 +1,6 @@
 // Read-only MCP tools: the catalog, members, time entries and hour totals. Every read runs as the connected user,
 // so firestore.rules decide what each role sees; the role checks here only turn a refused read into a clear message.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { z } from 'zod'
 import {
   entryUserName,
@@ -18,6 +17,7 @@ import {
   zonedDay,
   zonedRange,
 } from '../../../shared/zonedDates'
+import { run } from './results'
 import type { ToolContext } from './tools'
 import {
   loadAccess,
@@ -79,20 +79,6 @@ type RangeInput = {
   taskId?: string
   billable?: boolean
   timeZone?: string
-}
-
-function jsonResult(structuredContent: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(structuredContent) }], structuredContent }
-}
-
-/** Runs a tool, turning a `ToolInputError` into an error result the agent can read and act on. */
-async function run(handler: () => Promise<Record<string, unknown>>): Promise<CallToolResult> {
-  try {
-    return jsonResult(await handler())
-  } catch (error) {
-    if (error instanceof ToolInputError) return { isError: true, content: [{ type: 'text', text: error.message }] }
-    throw error
-  }
 }
 
 const hours = (seconds: number) => Math.round(seconds / 36) / 100

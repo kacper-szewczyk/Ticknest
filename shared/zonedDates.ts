@@ -113,3 +113,23 @@ export function zonedDateTime(instantMs: number, timeZone: string): string {
 export function zonedRange(startDay: string, endDay: string, timeZone: string): [number, number] {
   return [zonedDayStart(startDay, timeZone), zonedDayStart(addDays(endDay, 1), timeZone)]
 }
+
+function wallClockMillis(instantMs: number, timeZone: string): number {
+  const [day, time] = zonedDateTime(instantMs, timeZone).split(' ')
+  const [hours, minutes] = time.split(':').map(Number)
+  return utcDayMillis(day) + (hours * 60 + minutes) * 60_000
+}
+
+/**
+ * The instant at which clocks in `timeZone` show `day` at `time` (HH:mm), or `null` when they never do, as in the
+ * hour skipped when DST starts. A time that happens twice, when DST ends, resolves to one of the two.
+ */
+export function zonedInstant(day: string, time: string, timeZone: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time)
+  if (!match || !isCalendarDay(day)) return null
+  const wall = utcDayMillis(day) + (Number(match[1]) * 60 + Number(match[2])) * 60_000
+  let instant = wall
+  // Two passes settle the offset, including next to a DST change.
+  for (let pass = 0; pass < 2; pass += 1) instant = wall - (wallClockMillis(instant, timeZone) - instant)
+  return wallClockMillis(instant, timeZone) === wall ? instant : null
+}

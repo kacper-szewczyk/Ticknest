@@ -1,7 +1,9 @@
 import { collectionGroup, doc, getDoc, getDocs, query, where, type Firestore } from 'firebase/firestore/lite'
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
-import type { CallToolResult } from '@modelcontextprotocol/sdk/types.js'
 import { registerReadTools } from './readTools'
+import { jsonResult } from './results'
+import { registerCatalogTools } from './catalogTools'
+import { registerEntryTools } from './entryTools'
 
 /** Everything a tool needs to act as the connected user. */
 export type ToolContext = {
@@ -44,10 +46,6 @@ export async function listWorkspaces(firestore: Firestore, uid: string): Promise
     .sort((a, b) => a.name.localeCompare(b.name))
 }
 
-function jsonResult(structuredContent: Record<string, unknown>): CallToolResult {
-  return { content: [{ type: 'text', text: JSON.stringify(structuredContent) }], structuredContent }
-}
-
 export function registerTools(server: McpServer, context: ToolContext): void {
   server.registerTool(
     'list_workspaces',
@@ -61,4 +59,6 @@ export function registerTools(server: McpServer, context: ToolContext): void {
     async () => jsonResult({ workspaces: await listWorkspaces(await context.firestore(), context.uid) }),
   )
   registerReadTools(server, context)
+  registerEntryTools(server, context)
+  registerCatalogTools(server, context)
 }
