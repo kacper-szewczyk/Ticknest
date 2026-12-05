@@ -395,6 +395,8 @@ Firestore rules deny access by default and scope workspace data to active member
 
 The in-app account deletion flow first reauthenticates the user with their linked provider — a Google popup for accounts linked to Google, otherwise their email and password — and only then deletes the signed-in Firebase Authentication identity and its `/users/{uid}` profile document. If reauthentication fails or is cancelled, nothing is deleted. Deleting that identity does not delete workspace documents, memberships, time entries, invitations, or other shared data. Removing a member in the app does not erase their historical time entries.
 
+With the [MCP server](#mcp-server-for-ai-agents-optional) on, deleting an account also revokes its connected AI apps. The server refuses the tokens of a deleted or disabled account on its next request. The 1st-gen Auth trigger `revokeMcpConnectionsOfDeletedUser` then deletes the account's connections from `mcpGrants`. This also happens when you delete the user from the Firebase console or with the Admin SDK. Disabling an account only suspends its connections: they work again if you enable it.
+
 Before removing a user or workspace's data, export a backup. To remove all data in a self-hosted project, an owner can delete the Firebase/Google Cloud project from Firebase project settings. This affects every app and resource in that project, not just Tickness. Review the project and backup first; follow the current [Firebase project deletion guidance](https://firebase.google.com/docs/projects/learn-more). A shared Cloud Billing account can serve multiple projects, so do not close it unless you intend to affect them all.
 
 ## Costs

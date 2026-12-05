@@ -6,6 +6,7 @@ import { defineBoolean, defineString } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
+import { region as regionV1 } from 'firebase-functions/v1'
 import { getDemoGuardResult } from './demo/config'
 import { resetDemoProject } from './demo/reset'
 import { DEMO_RESET_SCHEDULE, DEMO_RESET_TIME_ZONE } from './demo/schedule'
@@ -29,6 +30,7 @@ import {
   getGrantId,
   getRequestId,
   listConnections,
+  revokeAllConnections,
   revokeConnection,
 } from './mcp/consent'
 import { projectIdFromEnv } from './mcp/baseUrl'
@@ -1434,6 +1436,18 @@ export const revokeMcpConnection = mcpCallable(async (request) => {
   await revokeConnection(db, user.uid, getGrantId(getData(request.data)))
   return { revoked: true }
 })
+
+// Deleting an account removes its connections, so an AI app cannot act for it any more. The MCP server also refuses a
+// grant whose user is deleted or disabled; this cleans up the grants, and covers deletion from the console as well as
+// in the app. Auth deletion events only exist as 1st-gen triggers.
+export const revokeMcpConnectionsOfDeletedUser = MCP_ENABLED
+  ? regionV1(REGION)
+      .auth.user()
+      .onDelete(async (user) => {
+        const revoked = await revokeAllConnections(db, user.uid)
+        if (revoked > 0) logger.info('Revoked the MCP connections of a deleted account.', { uid: user.uid, revoked })
+      })
+  : undefined
 
 // The MCP endpoint and its OAuth authorization server. AI clients call it directly, so it cannot require App Check;
 // every MCP call carries an OAuth access token and acts as its user under firestore.rules.

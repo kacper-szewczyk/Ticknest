@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import type { Response } from 'express'
+import { getAuth, type Auth } from 'firebase-admin/auth'
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
 import type { OAuthRegisteredClientsStore } from '@modelcontextprotocol/sdk/server/auth/clients.js'
 import {
@@ -61,6 +62,19 @@ export function clientDisplayName(client: Pick<OAuthClientInformationFull, 'clie
   }
 }
 
+/**
+ * Whether the person a grant acts as can still sign in. A deleted account must not come back through the grant: signing
+ * in with a custom token for a deleted uid creates that Auth user again, so the MCP server checks before acting as it.
+ */
+async function isActiveUser(auth: Auth, uid: string): Promise<boolean> {
+  try {
+    return !(await auth.getUser(uid)).disabled
+  } catch (error) {
+    if ((error as { code?: string }).code === 'auth/user-not-found') return false
+    throw error
+  }
+}
+
 /** Resource indicators (RFC 8707) match when they are the same URL, ignoring a fragment and one trailing slash. */
 function sameResource(a: URL | string, b: URL): boolean {
   const normalize = (value: string) => value.replace(/#.*$/, '').replace(/\/$/, '')
@@ -79,7 +93,8 @@ function withoutUndefined<T>(value: T): T {
 /**
  * The OAuth 2.1 authorization server behind the MCP endpoint, storing clients, pending requests, codes and connections
  * in Firestore. Users sign in and approve on the Tickness web app (see `consent.ts`); tokens are opaque and stored
- * hashed, so deleting a connection revokes it at once.
+ * hashed, so deleting a connection revokes it at once. Every use also checks that the user's account still exists and
+ * is not disabled.
  */
 export class FirestoreOAuthProvider implements OAuthServerProvider {
   readonly clientsStore: OAuthRegisteredClientsStore
@@ -90,6 +105,7 @@ export class FirestoreOAuthProvider implements OAuthServerProvider {
     private readonly baseUrl: URL,
     /** The Tickness web app, which hosts the consent page. */
     private readonly appUrl: string,
+    private readonly auth: Auth = getAuth(),
   ) {
     this.clientsStore = {
       getClient: async (clientId) => {
@@ -192,6 +208,9 @@ export class FirestoreOAuthProvider implements OAuthServerProvider {
         throw new InvalidGrantError('The resource does not match the authorization request.')
       }
       transaction.delete(codeRef)
+      if (!(await isActiveUser(this.auth, code.uid as string))) {
+        throw new InvalidGrantError('The authorization code is invalid or has expired.')
+      }
       const { tokens, hashes } = this.issueTokens(grantRef.id, code.scopes as string[])
       const grant: GrantDocument = {
         uid: code.uid as string,
@@ -222,6 +241,9 @@ export class FirestoreOAuthProvider implements OAuthServerProvider {
       ) {
         throw new InvalidGrantError('The refresh token is invalid or has expired.')
       }
+      if (!(await isActiveUser(this.auth, grant.uid))) {
+        throw new InvalidGrantError('The refresh token is invalid or has expired.')
+      }
       // Refresh tokens rotate: the old one stops working once the new pair is issued.
       const { tokens, hashes } = this.issueTokens(grantRef.id, grant.scopes)
       transaction.update(grantRef, { ...hashes, lastUsedAt: FieldValue.serverTimestamp() })
@@ -235,6 +257,10 @@ export class FirestoreOAuthProvider implements OAuthServerProvider {
     const grantRef = this.db.collection(MCP_GRANTS).doc(parsed.grantId)
     const grant = (await grantRef.get()).data() as GrantDocument | undefined
     if (!grant || !secretMatches(parsed.secret, grant.accessTokenHash) || isExpired(grant.accessExpiresAt)) {
+      throw new InvalidTokenError('The access token is invalid or has expired.')
+    }
+    // Checked on every request, so deleting or disabling the account cuts the connection off at once.
+    if (!(await isActiveUser(this.auth, grant.uid))) {
       throw new InvalidTokenError('The access token is invalid or has expired.')
     }
     const lastUsedAt = grant.lastUsedAt instanceof Timestamp ? grant.lastUsedAt.toMillis() : 0
