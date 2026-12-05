@@ -42,4 +42,10 @@ describe('DEPLOY.md', () => {
     expect(readRepoFile('AGENTS.md')).toContain('(DEPLOY.md)')
     expect(readRepoFile('CLAUDE.md')).toContain('@AGENTS.md')
   })
+
+  it('is what the /deploy-tickness skill follows', () => {
+    const skill = readRepoFile('.claude/skills/deploy-tickness/SKILL.md')
+    expect(skill).toMatch(/^name: deploy-tickness$/m)
+    expect(skill).toContain('(../../../DEPLOY.md)')
+  })
 })

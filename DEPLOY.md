@@ -2,7 +2,7 @@
 
 This file is a runbook for a coding agent (Claude Code, Cursor, Codex and others) that is asked to "deploy Tickness". Follow it from a fresh clone of this repository to a running Tickness in the user's own Firebase project. The web app is served from Firebase Hosting.
 
-People who deploy by hand can run the guided `npm run setup` instead. It does the same steps interactively (see [Guided setup](docs/operations.md#guided-setup)). This file lists the same steps as non-interactive commands, because an agent usually cannot answer the script's prompts.
+In Claude Code, `/deploy-tickness` runs this file as a skill (`.claude/skills/deploy-tickness/SKILL.md`). People who deploy by hand can run the guided `npm run setup` instead. It does the same steps interactively (see [Guided setup](docs/operations.md#guided-setup)). This file lists the same steps as non-interactive commands, because an agent usually cannot answer the script's prompts.
 
 ## Rules for the agent
 
@@ -201,4 +201,4 @@ Then follow [Hosting the web app on Vercel](docs/operations.md#hosting-the-web-a
 
 ## Keeping this file current
 
-`scripts/setup.mjs` and the [setup guide](docs/operations.md) describe the same steps. When you change one of them, change this file too. `tests/unit/deploy-doc.test.ts` fails when this file is missing a deploy target, an env key or a file name that the setup script uses.
+`scripts/setup.mjs` and the [setup guide](docs/operations.md) describe the same steps. When you change one of them, change this file too. The `/deploy-tickness` skill only points here, so it needs no change. `tests/unit/deploy-doc.test.ts` fails when this file is missing a deploy target, an env key or a file name that the setup script uses.
