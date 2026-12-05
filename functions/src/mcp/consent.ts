@@ -120,3 +120,12 @@ export async function revokeConnection(db: Firestore, uid: string, grantId: stri
     transaction.delete(grantRef)
   })
 }
+
+/** Deletes every connection of a user, when their account is deleted; returns how many there were. */
+export async function revokeAllConnections(db: Firestore, uid: string): Promise<number> {
+  const snapshot = await db.collection(MCP_GRANTS).where('uid', '==', uid).get()
+  const writer = db.bulkWriter()
+  for (const grant of snapshot.docs) void writer.delete(grant.ref)
+  await writer.close()
+  return snapshot.size
+}

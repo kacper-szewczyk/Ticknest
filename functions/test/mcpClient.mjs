@@ -39,6 +39,11 @@ export async function callable(user, name, data) {
 
 /** Registers a client and runs the OAuth flow for `user`, returning an access token. */
 export async function connect(user) {
+  return (await authorize(user)).tokens.access_token
+}
+
+/** Registers a client and runs the OAuth flow for `user`, returning the client ID and the token response. */
+export async function authorize(user) {
   const registered = await fetch(`${MCP_URL}/register`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -78,7 +83,36 @@ export async function connect(user) {
   })
   const tokens = await response.json()
   assert.equal(response.status, 200, JSON.stringify(tokens))
-  return tokens.access_token
+  return { clientId: client.client_id, tokens }
+}
+
+/** Exchanges a refresh token, returning the HTTP status and the response body. */
+export async function refresh(clientId, refreshToken) {
+  const response = await fetch(`${MCP_URL}/token`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({
+      grant_type: 'refresh_token',
+      refresh_token: refreshToken,
+      client_id: clientId,
+    }).toString(),
+  })
+  return { status: response.status, body: await response.json() }
+}
+
+/** Sends one JSON-RPC message without asserting the result, returning the HTTP status. */
+export async function rpcStatus(accessToken, method, params) {
+  const response = await fetch(MCP_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/json, text/event-stream',
+      Authorization: `Bearer ${accessToken}`,
+    },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
+  })
+  await response.body?.cancel()
+  return response.status
 }
 
 export async function rpc(accessToken, method, params) {
