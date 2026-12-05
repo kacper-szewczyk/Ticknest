@@ -87,6 +87,8 @@ The shortest path to your own instance: host the web app on Vercel and keep the 
 3. Import the repository into [Vercel](https://vercel.com/new), add the `VITE_FIREBASE_*` values from your Web app as environment variables, and deploy.
 4. Add the Vercel domain to the authorised domains under Authentication → Settings in the Firebase console.
 
+**With an AI agent:** ask Claude Code, Cursor or Codex to "deploy Tickness" in a clone of this repository. It follows [DEPLOY.md](DEPLOY.md), deploys to Firebase Hosting and stops for the steps only you can do, such as signing in and turning on billing.
+
 The **[full setup guide](docs/operations.md)** covers each step in detail, plus deploying entirely to Firebase Hosting, deploying from GitHub Actions, demo mode, App Check, security headers, backups and teardown.
 
 ## Quick start

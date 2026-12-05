@@ -26,6 +26,8 @@ Re-running the script is safe. It reuses the existing project, web app and datab
 
 When it finishes, it prints the site URL and the remaining steps: set a [budget alert](https://console.cloud.google.com/billing/budgets) (it notifies you but does not cap spending), and add your domain to the authorized domains if you host elsewhere. The sections below describe the same setup by hand and the optional features.
 
+To let an AI coding agent do the setup, ask it to deploy Tickness from a clone of the repository. [DEPLOY.md](../DEPLOY.md) gives it the same steps as non-interactive commands and tells it where to stop for you. When you change the steps in `scripts/setup.mjs` or this guide, update `DEPLOY.md` too.
+
 ## Configure your Firebase project
 
 To set up by hand instead of with `npm run setup`:
