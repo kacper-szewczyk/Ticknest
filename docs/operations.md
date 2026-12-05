@@ -291,19 +291,49 @@ To turn it on:
 
 3. Set `VITE_FEATURE_MCP_ENABLED=true` for the web app, then deploy the indexes (for the TTL policies), Functions and the web app: `npx firebase deploy --only firestore:indexes,functions` plus your usual web deploy. With [GitHub Actions](#deploy-from-github-actions-optional), set the `ENABLE_MCP` variable to `true` instead; the workflow writes these params and the flag.
 
-People then copy the server URL from **Settings → Connected apps** (`https://<region>-<project-id>.cloudfunctions.net/mcp`) and add it as a custom connector in their AI app. If an app cannot find the sign-in page at that address, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
+#### Connect an AI app
 
-**Tools.** All tools are read-only for now and take a workspace ID from `list_workspaces`:
+Each person connects their own AI app; nobody shares a connection. Copy the server URL from **Settings → Connected apps** in Tickness (`https://<region>-<project-id>.cloudfunctions.net/mcp`), then add it in the app:
+
+- **Claude (claude.ai and Claude Desktop):** in **Settings → Connectors**, choose **Add custom connector**, paste the URL and select **Connect**. A connector added on claude.ai is also available in Claude Desktop and the mobile apps. On Team and Enterprise plans an organization owner may have to add it first.
+- **Claude Code:** run `claude mcp add --transport http tickness <server URL>`, then type `/mcp` in Claude Code, pick `tickness` and choose to authenticate.
+- **Cursor:** add the server to `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project), then select **Connect** next to `tickness` in Cursor's MCP settings:
+
+  ```json
+  { "mcpServers": { "tickness": { "url": "<server URL>" } } }
+  ```
+
+- **ChatGPT:** custom connectors need developer mode. Turn it on under **Settings → Apps & Connectors → Advanced settings**, then create a connector with the URL and OAuth authentication. In Business and Enterprise workspaces an admin decides who can use developer mode.
+
+The AI app then opens the Tickness sign-in page in a browser. Sign in, check the app's name and select **Allow**. The connection appears under **Settings → Connected apps**, where **Disconnect** revokes it at once. If an app cannot find the sign-in page at the server URL, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
+
+Then ask in plain words, such as "How many billable hours did I log for Maple last month?", "Log 9:00 to 11:30 yesterday on the Portal project" or "Stop my timer". Every tool takes a workspace ID, which the agent gets from `list_workspaces`.
+
+#### Tools
+
+**Read tools** change nothing:
 
 - `list_workspaces`: the user's workspaces and their role in each.
 - `list_members`: people in a workspace, with their uid and role, including those who left (`active: false`).
 - `list_catalog`: clients, projects and tasks with their IDs; archived ones only with `includeArchived`.
 - `list_time_entries`: completed entries in a date range, newest first, filtered by person, client, project, task or billable. Pages of up to 200 entries, with a cursor for the next page.
 - `summarize_time`: total and billable hours in a date range, with the same filters, optionally grouped by day, week, client (with projects), project (with tasks), task or person. It adds time up with the same code as the Reports page.
+- `get_timer`: the user's running timer, if any, and when it stops on its own.
 
 Members see only their own time; owners and managers see everyone's, as on the Reports page. Days are counted in the member's time zone in the workspace (or a `timeZone` the agent passes), and weeks start on the workspace's week start. A range covers at most 366 days, and `summarize_time` refuses a range with more than 20,000 matching entries rather than return partial totals.
 
-**Cost.** Each MCP call is one Functions invocation and one Firestore read to check the token, plus the reads of the tool itself. Listing entries reads at most 2,000 entries per page, and a summary reads every entry in its range (up to 50,000), so a year-long summary of a busy team costs a few thousand reads. A team's normal use stays within the free quotas; the function scales to zero when unused.
+**Write tools** for time entries and the timer:
+
+- `log_time_entry`: adds a completed entry, as the Add time form does.
+- `edit_time_entry`: changes a completed entry; only the fields passed change.
+- `start_timer`, `stop_timer` and `update_timer`: start the timer now, stop it, or change what the running timer is for.
+- `continue_time_entry`: starts the timer again with an earlier entry's description, client, project, task and billable setting.
+
+They follow the app's rules. New entries and timers are always the user's own. Everyone can edit their own completed entries, and the workspace owner can edit anyone's. An entry may not overlap the user's other entries or running timer, and a timer still stops on its own at the end of the day it started. Times are read as `YYYY-MM-DD HH:mm` in the member's time zone (or `timeZone`), or as ISO 8601 with an offset. Picking a task also sets its project and client, and its billable default unless `billable` is passed.
+
+**Write tools** for the catalog, for the workspace owner only, as in the app: `create_client`, `update_client`, `create_project`, `update_project`, `create_task` and `update_task`. There are no delete tools: archive an item with `archived: true` instead, which keeps it on existing entries. New items can only be attached to active clients and projects.
+
+**Cost.** Each MCP call is one Functions invocation and one Firestore read to check the token, plus the reads and writes of the tool itself. Listing entries reads at most 2,000 entries per page, and a summary reads every entry in its range (up to 50,000), so a year-long summary of a busy team costs a few thousand reads. A write tool reads a handful of documents and writes one to three. A team's normal use stays within the free quotas; the function scales to zero when unused.
 
 ### Functions region
 
