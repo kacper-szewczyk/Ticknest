@@ -15,10 +15,10 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { CatalogEditor } from './CatalogEditor'
 import { MissingInvoiceNote } from './ClientBillingFields'
+import { useTranslation } from './i18n'
 import { setCatalogArchived, subscribeToCatalog, subscribeToPersonBilling, type Catalog } from './lib/catalog'
 import {
   CATALOG_KINDS,
-  CATALOG_NOUNS,
   activeProjectCounts,
   filterCatalogRecords,
   groupProjectsByClient,
@@ -34,27 +34,14 @@ import { isFeatureEnabled } from './lib/featureFlags'
 import { formatHoursInput } from './lib/hours'
 import { BillableChip, EmptyText, FormMessage, SectionCard, SectionHeading } from './ui'
 
-const EMPTY_HINTS: Record<CatalogKind, string> = {
-  clients: 'Clients group your projects by who the work is for.',
-  projects: 'Projects are what people pick when they track time.',
-  tasks: 'Tasks split a project into smaller pieces of work.',
-}
-
-const SEARCH_PLACEHOLDERS: Record<CatalogKind, string> = {
-  clients: 'Client name',
-  projects: 'Project, client or description',
-  tasks: 'Task or project name',
-}
-
 type EditorState = { key: number; open: boolean; record?: CatalogRecord; defaultProjectId?: string }
 type Project = Catalog['projects'][number]
 type Task = Catalog['tasks'][number]
 
-const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1)
-
 // Owners and managers create, edit, archive, and restore the clients, projects, and tasks that members track time
 // against. With the `invoicing` feature they also keep clients' billing details here.
 export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
+  const { t } = useTranslation()
   const invoicing = isFeatureEnabled('invoicing')
   const [catalog, setCatalog] = useState<Catalog | undefined>()
   // Private persons' billing details; undefined while loading or when invoicing is off.
@@ -80,7 +67,6 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
   // The editor waits for persons' details too, so saving a person client never blanks details that were still loading.
   const editorReady = !!catalog && (!invoicing || !!personBilling)
 
-  const nouns = CATALOG_NOUNS[kind]
   const records: readonly CatalogRecord[] = catalog?.[kind] ?? []
   const clientNames = useMemo(
     () => new Map((catalog?.clients ?? []).map((client) => [client.id, client.name])),
@@ -139,8 +125,8 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
       await setCatalogArchived(workspaceId, kind, record.id, archived)
       setNotice(
         archived
-          ? `${record.name} archived. It can no longer be picked for new time entries.`
-          : `${record.name} restored.`,
+          ? t('catalog.archivedNotice', { name: record.name })
+          : t('catalog.restoredNotice', { name: record.name }),
       )
     } catch (issue) {
       setError(readableError(issue))
@@ -159,7 +145,7 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
   function detailFor(record: CatalogRecord): string {
     if (kind === 'clients') {
       const count = projectCounts.get(record.id) ?? 0
-      return count === 0 ? 'No active projects' : `${count} active ${count === 1 ? 'project' : 'projects'}`
+      return count === 0 ? t('catalog.noActiveProjects') : t('catalog.activeProjects', { count })
     }
     return (record as Project).description
   }
@@ -171,16 +157,16 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
       <SectionHeading
         id="catalog-heading"
         level={1}
-        kicker="WORK ORGANIZATION"
-        title="Clients, projects & tasks"
+        kicker={t('catalog.kicker')}
+        title={t('catalog.title')}
         action={
           <Button variant="contained" onClick={() => openEditor()} disabled={!catalog}>
-            Add {nouns.one}
+            {t(`catalog.kinds.${kind}.add`)}
           </Button>
         }
       />
       <ToggleButtonGroup
-        aria-label="Catalog type"
+        aria-label={t('catalog.kindLabel')}
         exclusive
         size="small"
         color="primary"
@@ -190,14 +176,14 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
       >
         {CATALOG_KINDS.map((item) => (
           <ToggleButton key={item} value={item} sx={{ px: 2 }}>
-            {capitalize(CATALOG_NOUNS[item].many)}
+            {t(`catalog.kinds.${item}.tab`)}
           </ToggleButton>
         ))}
       </ToggleButtonGroup>
       {error && <FormMessage severity="error">{error}</FormMessage>}
       {notice && <FormMessage severity="success">{notice}</FormMessage>}
 
-      <Box component="section" aria-label={`All ${nouns.many}`} sx={{ mt: 2 }}>
+      <Box component="section" aria-label={t(`catalog.kinds.${kind}.section`)} sx={{ mt: 2 }}>
         <Stack
           direction={{ xs: 'column', sm: 'row' }}
           sx={{ alignItems: { xs: 'stretch', sm: 'center' }, gap: { xs: 0.5, sm: 2 }, mb: 1 }}
@@ -205,8 +191,8 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
           <TextField
             size="small"
             type="search"
-            label="Search"
-            placeholder={SEARCH_PLACEHOLDERS[kind]}
+            label={t('catalog.search')}
+            placeholder={t(`catalog.kinds.${kind}.searchPlaceholder`)}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             slotProps={{ inputLabel: { shrink: true } }}
@@ -220,45 +206,43 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
                 onChange={(event) => setShowArchived(event.target.checked)}
               />
             }
-            label="Show archived"
+            label={t('catalog.showArchived')}
             sx={{ mr: 0 }}
           />
         </Stack>
 
         {!catalog ? (
-          <EmptyText>Loading {nouns.many}…</EmptyText>
+          <EmptyText>{t(`catalog.kinds.${kind}.loading`)}</EmptyText>
         ) : records.length === 0 ? (
           <Box sx={{ py: 2 }}>
             <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              No {nouns.many} yet. {EMPTY_HINTS[kind]}
+              {t(`catalog.kinds.${kind}.empty`)} {t(`catalog.kinds.${kind}.emptyHint`)}
             </Typography>
             <Button variant="outlined" onClick={() => openEditor()}>
-              Add your first {nouns.one}
+              {t(`catalog.kinds.${kind}.addFirst`)}
             </Button>
           </Box>
         ) : total === 0 ? (
-          <EmptyText>
-            All {nouns.many} are archived. Turn on Show archived to see {archivedCount === 1 ? 'it' : 'them'}.
-          </EmptyText>
+          <EmptyText>{t(`catalog.kinds.${kind}.allArchived`, { count: archivedCount })}</EmptyText>
         ) : (
           <>
             <Typography variant="caption" color="text.secondary" component="p" role="status" sx={{ mb: 0.5 }}>
-              {visible.length} of {total} {total === 1 ? nouns.one : nouns.many}
-              {!showArchived && archivedCount > 0 && ` · ${archivedCount} archived hidden`}
+              {t(`catalog.kinds.${kind}.count`, { visible: visible.length, count: total })}
+              {!showArchived &&
+                archivedCount > 0 &&
+                ` · ${t(`catalog.kinds.${kind}.archivedHidden`, { count: archivedCount })}`}
             </Typography>
             {visible.length === 0 ? (
-              <EmptyText>
-                No {nouns.many} match “{query.trim()}”.
-              </EmptyText>
+              <EmptyText>{t(`catalog.kinds.${kind}.noMatch`, { query: query.trim() })}</EmptyText>
             ) : kind === 'projects' ? (
               projectGroups.map((group) => (
                 <CatalogGroup
                   key={group.clientId ?? ''}
                   id={`projects-${group.clientId ?? 'none'}`}
-                  name={group.name}
+                  name={group.clientId ? group.name : t('catalog.noClient')}
                   archived={group.clientArchived}
                   count={group.projects.length}
-                  noun={nouns}
+                  countLabel={t('catalog.kinds.projects.groupCount', { count: group.projects.length })}
                   expanded={!collapsed.has(`projects:${group.clientId ?? ''}`)}
                   onToggle={() => toggleGroup(group.clientId)}
                 >
@@ -266,7 +250,7 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
                     <CatalogRow
                       key={project.id}
                       record={project}
-                      noun={nouns.one}
+                      kind="projects"
                       detail={project.description}
                       singleLineDetail
                       color={project.color}
@@ -282,34 +266,34 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
                 <CatalogGroup
                   key={projectId ?? ''}
                   id={`tasks-${projectId ?? 'none'}`}
-                  name={group.name}
+                  name={projectId ? group.name : t('catalog.noProject')}
                   detail={group.clientName ?? undefined}
                   color={group.color ?? undefined}
                   archived={group.projectArchived}
                   count={group.tasks.length}
-                  noun={nouns}
+                  countLabel={t('catalog.kinds.tasks.groupCount', { count: group.tasks.length })}
                   expanded={!collapsed.has(`tasks:${projectId ?? ''}`)}
                   onToggle={() => toggleGroup(projectId)}
                   action={
                     projectId && !group.projectArchived ? (
                       <Button
                         size="small"
-                        aria-label={`Add task to ${group.name}`}
+                        aria-label={t('catalog.addTaskTo', { name: group.name })}
                         onClick={() => openEditor(undefined, projectId)}
                         sx={{ flexShrink: 0 }}
                       >
-                        Add task
+                        {t('catalog.addTask')}
                       </Button>
                     ) : undefined
                   }
-                  emptyText="No tasks yet."
+                  emptyText={t('catalog.noTasksYet')}
                   indent
                 >
                   {group.tasks.map((task) => (
                     <CatalogRow
                       key={task.id}
                       record={task}
-                      noun={nouns.one}
+                      kind="tasks"
                       detail=""
                       billable={task.billable}
                       estimateMinutes={task.estimateMinutes}
@@ -325,7 +309,7 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
                   <CatalogRow
                     key={record.id}
                     record={record}
-                    noun={nouns.one}
+                    kind={kind}
                     detail={detailFor(record)}
                     note={
                       invoicing && personBilling && !record.archived ? (
@@ -348,9 +332,9 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
       </Box>
 
       <Menu anchorEl={menu?.anchor} open={!!menu} onClose={() => setMenu(null)}>
-        <MenuItem onClick={() => runMenuAction((record) => openEditor(record))}>Edit</MenuItem>
+        <MenuItem onClick={() => runMenuAction((record) => openEditor(record))}>{t('catalog.edit')}</MenuItem>
         <MenuItem disabled={pending} onClick={() => runMenuAction((record) => void archive(record, !record.archived))}>
-          {menu?.record.archived ? 'Restore' : 'Archive'}
+          {menu?.record.archived ? t('catalog.restore') : t('catalog.archive')}
         </MenuItem>
       </Menu>
 
@@ -383,7 +367,7 @@ function CatalogGroup({
   color,
   archived,
   count,
-  noun,
+  countLabel,
   expanded,
   onToggle,
   action,
@@ -400,7 +384,8 @@ function CatalogGroup({
   color?: string
   archived: boolean
   count: number
-  noun: { one: string; many: string }
+  /** The count as text, such as "3 projects". */
+  countLabel: string
   expanded: boolean
   onToggle: () => void
   /** A control beside the group header, such as "Add task". */
@@ -411,6 +396,7 @@ function CatalogGroup({
   indent?: boolean
   children: ReactNode
 }) {
+  const { t } = useTranslation()
   const listId = `catalog-group-${id}`
   return (
     <Box component="section" aria-label={name} sx={{ mt: 1 }}>
@@ -446,10 +432,10 @@ function CatalogGroup({
             <Box component="span" sx={{ display: 'flex', alignItems: 'baseline', flexWrap: 'wrap', columnGap: 1 }}>
               <Typography component="span" variant="body2" sx={{ fontWeight: 650, overflowWrap: 'anywhere' }}>
                 {name}
-                {archived && ' (archived)'}
+                {archived && ` ${t('catalog.archivedSuffix')}`}
               </Typography>
               <Typography component="span" variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-                {count} {count === 1 ? noun.one : noun.many}
+                {countLabel}
               </Typography>
             </Box>
             {detail && (
@@ -488,7 +474,7 @@ function CatalogGroup({
 
 function CatalogRow({
   record,
-  noun,
+  kind,
   detail,
   singleLineDetail = false,
   billable = false,
@@ -499,7 +485,7 @@ function CatalogRow({
   onMenu,
 }: {
   record: CatalogRecord
-  noun: string
+  kind: CatalogKind
   detail: string
   /** Cuts the detail to one line, for long text such as a project description. */
   singleLineDetail?: boolean
@@ -512,6 +498,7 @@ function CatalogRow({
   onOpen: () => void
   onMenu: (anchor: HTMLElement) => void
 }) {
+  const { t } = useTranslation()
   const estimate = estimateMinutes ? formatHoursInput(estimateMinutes) : ''
   return (
     <Box
@@ -545,7 +532,7 @@ function CatalogRow({
         {/* A hidden prefix, not an aria-label: the name keeps the visible text (and the Archived chip), for voice
             control users. */}
         <Box component="span" sx={visuallyHiddenSx}>
-          {`Edit ${noun} `}
+          {`${t(`catalog.kinds.${kind}.edit`)} `}
         </Box>
         {color && (
           <Box
@@ -560,7 +547,9 @@ function CatalogRow({
               {record.name}
             </Typography>
             {billable && <BillableChip />}
-            {record.archived && <Chip size="small" variant="outlined" label="Archived" />}
+            {record.archived && (
+              <Chip size="small" variant="outlined" label={t(`catalog.kinds.${kind}.archivedChip`)} />
+            )}
           </Stack>
           {detail && (
             <Typography
@@ -582,12 +571,12 @@ function CatalogRow({
             color="text.secondary"
             sx={{ flexShrink: 0, whiteSpace: 'nowrap', mt: '2px', fontVariantNumeric: 'tabular-nums' }}
           >
-            Est. {estimate}
+            {t('catalog.estimate', { value: estimate })}
           </Typography>
         )}
       </ButtonBase>
       <IconButton
-        aria-label={`More actions for ${record.name}`}
+        aria-label={t('catalog.moreActions', { name: record.name })}
         aria-haspopup="menu"
         onClick={(event) => onMenu(event.currentTarget)}
         sx={{ flex: '0 0 auto' }}

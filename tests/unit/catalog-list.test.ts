@@ -162,7 +162,7 @@ describe('groupTasksByProject', () => {
 
 describe('presetProjectColor', () => {
   it('finds presets ignoring case and treats other colors as custom', () => {
-    expect(presetProjectColor('#1565C0')?.name).toBe('Blue')
+    expect(presetProjectColor('#1565C0')?.key).toBe('blue')
     expect(presetProjectColor('#123456')).toBeUndefined()
     expect(new Set(PROJECT_COLORS.map((color) => color.value)).size).toBe(PROJECT_COLORS.length)
   })
