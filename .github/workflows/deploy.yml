@@ -9,15 +9,14 @@ on:
     workflows: [Quality checks]
     types: [completed]
     branches: [main]
-  # Called by release.yml for the release commit, which GitHub does not run a push workflow for
-  # because release-please merges it with GITHUB_TOKEN.
-  workflow_call:
+  # Run by hand, or started by release.yml for the release commit, which GitHub does not run a
+  # push workflow for because release-please merges it with GITHUB_TOKEN.
+  workflow_dispatch:
     inputs:
       ref:
-        description: Commit to deploy.
+        description: Commit to deploy. Defaults to the head of the chosen branch.
         type: string
-        required: true
-  workflow_dispatch:
+        required: false
 
 permissions:
   contents: read
