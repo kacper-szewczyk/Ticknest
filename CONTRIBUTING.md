@@ -28,7 +28,7 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-`npm run test:e2e` builds the Functions, starts the Auth, Firestore, and Functions emulators, and runs Playwright, which starts its own Vite dev server on port 5174 with emulator and demo mode settings and time off turned on (your `.env.local` does not apply). Each spec file wipes and reseeds the emulators with the demo data first, so do not point it at emulators holding data you want to keep. Like `npm run test:emulators`, it needs Java and the emulator ports free. Specs tagged `@mobile` also run on a phone-sized viewport.
+`npm run test:e2e` builds the Functions, starts the Auth, Firestore, and Functions emulators, and runs Playwright, which starts its own Vite dev servers with emulator and demo mode settings and every feature flag pinned (your `.env.local` does not apply): port 5174 with budgets and time off on and MCP and invoicing off, and port 5176 with invoicing on too. Only `tests/e2e/invoicing-on.spec.ts` runs against the invoicing server, in the `invoicing` project; `tests/e2e/invoicing-off.spec.ts` checks that nothing changes with the flag off. Each spec file wipes and reseeds the emulators with the demo data first, so do not point it at emulators holding data you want to keep. Like `npm run test:emulators`, it needs Java and the emulator ports free. Specs tagged `@mobile` also run on a phone-sized viewport.
 
 To debug, keep the emulators running in one terminal with `npm run emulators`, then in another run:
 

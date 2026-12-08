@@ -7,6 +7,8 @@ import e2eConfig from './playwright.config.ts'
 
 export default defineConfig({
   ...e2eConfig,
+  // Only the default build, not the invoicing one.
+  webServer: Array.isArray(e2eConfig.webServer) ? e2eConfig.webServer[0] : e2eConfig.webServer,
   testDir: 'tests/demo-video',
   retries: 0,
   // Each take is a 60–90 s walkthrough plus signing in and encoding.
