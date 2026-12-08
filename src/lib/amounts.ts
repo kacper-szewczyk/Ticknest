@@ -1,8 +1,11 @@
 // Entry amounts for display (the invoicing feature). No Firebase here, so reports and tests can use it freely.
 import { addToTotals } from '../../shared/billableRates'
 
-/** The stored amount of one entry. */
-export type EntryAmount = { amountMinor: number; currency: string; hourlyRateMinor: number }
+/** How an entry stands on a Fakturownia invoice: `changed` means it was edited after invoicing. */
+export type EntryInvoice = { number: string | null; status: 'pending' | 'ok' | 'changed' | 'ignored' }
+
+/** The stored amount of one entry, and its invoice once it is invoiced. */
+export type EntryAmount = { amountMinor: number; currency: string; hourlyRateMinor: number; invoice?: EntryInvoice }
 
 /** Per-currency totals of the given entries' amounts, sorted by currency code. */
 export function amountTotals(

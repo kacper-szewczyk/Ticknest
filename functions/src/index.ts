@@ -44,6 +44,29 @@ import {
   recalculateEntryRates as runEntryRateRecalculation,
 } from './rates/recalculate'
 import { MAX_RATE_MINOR } from '../../shared/billableRates'
+import {
+  INVOICE_KINDS,
+  LINE_GROUPINGS,
+  MAX_INVOICE_ENTRIES,
+  MAX_LINE_NAME_LENGTH,
+  type InvoiceKind,
+  type LineGrouping,
+  isInvoiceTaxRate,
+  normalizeSubdomain,
+} from '../../shared/invoicing'
+import { FakturowniaError } from './invoicing/fakturownia'
+import {
+  type InvoiceRequest,
+  InvoicingError,
+  connectFakturownia as runConnectFakturownia,
+  correctFakturowniaInvoice as runCorrectFakturowniaInvoice,
+  createFakturowniaInvoice as runCreateFakturowniaInvoice,
+  disconnectFakturownia as runDisconnectFakturownia,
+  ignoreInvoiceChanges,
+  previewInvoice,
+  refreshFakturowniaInvoice as runRefreshFakturowniaInvoice,
+  refreshInvoicedEntry,
+} from './invoicing/invoices'
 import { isCalendarDay, zonedRange } from '../../shared/zonedDates'
 import {
   type ApproverCandidate,
@@ -1423,7 +1446,15 @@ const INVOICING_ENABLED = process.env.ENABLE_INVOICING === 'true'
 // Keeps each completed billable entry's rate snapshot in step with the entry; see functions/src/rates/entryRates.ts.
 export const syncTimeEntryRate = INVOICING_ENABLED
   ? onDocumentWritten({ document: 'workspaces/{workspaceId}/timeEntries/{entryId}', region: REGION }, async (event) => {
-      await syncEntryRate(db, event.params.workspaceId, event.params.entryId, event.data?.after.data())
+      const after = event.data?.after.data()
+      await syncEntryRate(db, event.params.workspaceId, event.params.entryId, after)
+      // Flags an invoiced entry that no longer matches its invoice; see functions/src/invoicing/invoices.ts.
+      await refreshInvoicedEntry(
+        db,
+        db.collection('workspaces').doc(event.params.workspaceId),
+        event.params.entryId,
+        after ?? null,
+      )
     })
   : undefined
 
@@ -1478,6 +1509,8 @@ export const recalculateEntryRates = INVOICING_ENABLED
           },
           mode,
           data.apply === true,
+          // A recalculated rate can take an invoiced entry off its invoice line.
+          (entryId) => refreshInvoicedEntry(db, workspaceRef, entryId),
         )
       } catch (error) {
         if (error instanceof TooManyEntriesError) {
@@ -1490,6 +1523,169 @@ export const recalculateEntryRates = INVOICING_ENABLED
       }
     })
   : undefined
+
+// Invoices in Fakturownia (the invoicing feature), owner-only. Exported only with ENABLE_INVOICING=true, like the rate
+// Functions above. See functions/src/invoicing/invoices.ts.
+function invoicingCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
+  return INVOICING_ENABLED ? onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 120 }, handler) : undefined
+}
+
+async function requireInvoicingOwner(request: CallableRequest<unknown>) {
+  const user = getAuthenticatedUser(request)
+  const data = getData(request.data)
+  const workspaceRef = db.collection('workspaces').doc(getDocumentId(data, 'workspaceId'))
+  const caller = (await workspaceRef.collection('members').doc(user.uid).get()).data() as MemberData | undefined
+  if (!caller || caller.status === 'removed' || caller.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only workspace owners can manage invoices.')
+  }
+  return { user, data, workspaceRef }
+}
+
+type CallableErrorCode = ConstructorParameters<typeof HttpsError>[0]
+
+const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCode, string]> = {
+  notConnected: ['failed-precondition', 'Connect a Fakturownia account first.'],
+  busy: ['aborted', 'Another invoice is being created. Try again in a moment.'],
+  clientNotFound: ['not-found', 'This client no longer exists.'],
+  missingBilling: ['failed-precondition', "Complete the client's billing details first."],
+  noCurrency: ['failed-precondition', 'Set a default currency on the Rates page first.'],
+  noEntries: ['failed-precondition', 'There are no billable entries with an amount to invoice in this period.'],
+  tooManyEntries: [
+    'failed-precondition',
+    `This period has more than ${MAX_INVOICE_ENTRIES} entries for the client. Choose a shorter period.`,
+  ],
+  previewChanged: ['failed-precondition', 'The entries changed since the preview. Check the preview again.'],
+  invoiceNotFound: ['not-found', 'This invoice no longer exists.'],
+  notCorrectable: ['failed-precondition', 'Only issued VAT invoices can be corrected.'],
+  noChanges: ['failed-precondition', 'No entries of this invoice changed.'],
+}
+
+const FAKTUROWNIA_ERROR_MESSAGES: Record<FakturowniaError['kind'], [CallableErrorCode, string]> = {
+  unauthorized: ['permission-denied', 'Fakturownia rejected the API token.'],
+  notFound: ['not-found', 'Fakturownia could not find this account or invoice.'],
+  validation: ['failed-precondition', 'Fakturownia did not accept the invoice.'],
+  unavailable: ['unavailable', 'Fakturownia cannot be reached. Try again later.'],
+  unexpected: ['internal', 'Fakturownia returned an unexpected answer.'],
+}
+
+// Expected failures carry details.reason, which the web app translates. Fakturownia's validation messages are passed
+// on as they are, since they name the field to fix. The token is never logged.
+async function invoicingErrors<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof InvoicingError) {
+      const [code, message] = INVOICING_ERROR_MESSAGES[error.code]
+      throw new HttpsError(code, message, { reason: error.code, missing: error.missing })
+    }
+    if (error instanceof FakturowniaError) {
+      const [code, message] = FAKTUROWNIA_ERROR_MESSAGES[error.kind]
+      logger.warn('Fakturownia request failed', { kind: error.kind, status: error.status })
+      throw new HttpsError(code, message, {
+        reason: `fakturownia.${error.kind}`,
+        messages: error.messages.slice(0, 20),
+      })
+    }
+    throw error
+  }
+}
+
+function getInvoiceRequest(data: CallableData): InvoiceRequest {
+  const timezone = getTimeZone(data)
+  const { startDay, endDay } = data
+  if (!isCalendarDay(startDay) || !isCalendarDay(endDay) || startDay > endDay) {
+    throw new HttpsError('invalid-argument', 'Choose a valid date range.')
+  }
+  const grouping = data.grouping
+  if (typeof grouping !== 'string' || !(LINE_GROUPINGS as readonly string[]).includes(grouping)) {
+    throw new HttpsError('invalid-argument', 'Choose how to group the invoice lines.')
+  }
+  const kind = data.kind
+  if (typeof kind !== 'string' || !(INVOICE_KINDS as readonly string[]).includes(kind)) {
+    throw new HttpsError('invalid-argument', 'Choose a VAT invoice or a proforma.')
+  }
+  const taxRate = data.taxRate
+  if (!isInvoiceTaxRate(taxRate)) throw new HttpsError('invalid-argument', 'Choose a VAT rate.')
+  const [startMs, endMs] = zonedRange(startDay, endDay, timezone)
+  return {
+    clientId: getDocumentId(data, 'clientId'),
+    startMs,
+    endMs,
+    startDay,
+    endDay,
+    issueDay: zonedDay(Date.now(), timezone),
+    timezone,
+    grouping: grouping as LineGrouping,
+    kind: kind as InvoiceKind,
+    taxRate,
+    names: {
+      single: getRequiredText(data, 'singleLineName', MAX_LINE_NAME_LENGTH),
+      noProject: getRequiredText(data, 'noProjectName', MAX_LINE_NAME_LENGTH),
+    },
+  }
+}
+
+// The owner connects an account: the token is checked with Fakturownia and stored where no web client can read it.
+export const connectFakturownia = invoicingCallable(async (request) => {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const subdomain = normalizeSubdomain(getRequiredText(data, 'subdomain', 200))
+  if (!subdomain) throw new HttpsError('invalid-argument', 'Enter your Fakturownia account address.')
+  const apiToken = getRequiredText(data, 'apiToken', 200)
+  if (!/^[\x21-\x7e]{8,200}$/.test(apiToken)) throw new HttpsError('invalid-argument', 'Enter a valid API token.')
+  return invoicingErrors(() => runConnectFakturownia(db, workspaceRef, { subdomain, apiToken }, user.uid))
+})
+
+export const disconnectFakturownia = invoicingCallable(async (request) => {
+  const { workspaceRef } = await requireInvoicingOwner(request)
+  await runDisconnectFakturownia(db, workspaceRef)
+  return { disconnected: true }
+})
+
+export const previewFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceRequest = getInvoiceRequest(data)
+  return invoicingErrors(() => previewInvoice(db, workspaceRef, invoiceRequest))
+})
+
+export const createFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceRequest = getInvoiceRequest(data)
+  const entryIds = data.entryIds
+  if (
+    !Array.isArray(entryIds) ||
+    entryIds.length > MAX_INVOICE_ENTRIES ||
+    !entryIds.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id))
+  ) {
+    throw new HttpsError('invalid-argument', 'Preview the invoice first.')
+  }
+  return invoicingErrors(() =>
+    runCreateFakturowniaInvoice(db, workspaceRef, invoiceRequest, entryIds as string[], user.uid),
+  )
+})
+
+export const correctFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  const reason = getRequiredText(data, 'reason', 500)
+  const issueDay = zonedDay(Date.now(), getTimeZone(data))
+  const correction = await invoicingErrors(() =>
+    runCorrectFakturowniaInvoice(db, workspaceRef, invoiceId, reason, issueDay, user.uid),
+  )
+  return { correction }
+})
+
+export const ignoreInvoiceEntryChanges = invoicingCallable(async (request) => {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  const ignoredCount = await invoicingErrors(() => ignoreInvoiceChanges(db, workspaceRef, invoiceId))
+  return { ignoredCount }
+})
+
+export const refreshFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  return invoicingErrors(() => runRefreshFakturowniaInvoice(workspaceRef, invoiceId))
+})
 
 function mcpCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
   return MCP_ENABLED ? onCall(FUNCTION_OPTIONS, handler) : undefined

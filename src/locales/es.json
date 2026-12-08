@@ -145,7 +145,8 @@
     "pendingCount_one": "{{count}} solicitud pendiente",
     "pendingCount_many": "{{count}} solicitudes pendientes",
     "pendingCount_other": "{{count}} solicitudes pendientes",
-    "rates": "Tarifas"
+    "rates": "Tarifas",
+    "invoices": "Facturas"
   },
   "shell": {
     "sidebar": "Barra lateral",
@@ -1010,6 +1011,129 @@
       "applied_one": "Se actualizó {{count}} entrada.",
       "applied_other": "Se actualizaron {{count}} entradas.",
       "applied_many": "Se actualizaron {{count}} entradas."
+    }
+  },
+  "invoices": {
+    "kicker": "FACTURACIÓN",
+    "title": "Facturas",
+    "description": "Crea facturas en Fakturownia a partir de las horas facturables de un cliente. Tickness nunca envía facturas a KSeF: lo hace Fakturownia según su propia configuración.",
+    "notConnected": "Conecta una cuenta de Fakturownia en Ajustes para crear facturas.",
+    "openSettings": "Abrir Ajustes",
+    "connection": {
+      "kicker": "FACTURACIÓN",
+      "title": "Fakturownia",
+      "description": "Conecta la cuenta en la que Tickness crea las facturas. El token de API está en Fakturownia, en Ajustes › Ajustes de la cuenta › Integración. Tickness lo guarda donde ningún navegador puede leerlo.",
+      "required": "Escribe la dirección de la cuenta y el token de API.",
+      "connected": "Fakturownia está conectada.",
+      "disconnected": "Fakturownia está desconectada. Las facturas ya creadas se quedan en Tickness y en Fakturownia.",
+      "confirmDisconnect": "¿Desconectar Fakturownia? Tickness olvidará el token de API. Las facturas ya creadas se quedan.",
+      "status": "Conectada a {{account}} con el token que termina en {{last4}}.",
+      "disconnect": "Desconectar",
+      "subdomain": "Dirección de la cuenta",
+      "subdomainHelp": "Por ejemplo miempresa o miempresa.fakturownia.pl",
+      "apiToken": "Token de API",
+      "apiTokenHelp": "Se comprueba con Fakturownia antes de guardarlo.",
+      "connect": "Conectar"
+    },
+    "create": {
+      "defaultLineName": "Servicios",
+      "noProject": "Otros trabajos",
+      "chooseClient": "Elige un cliente",
+      "lineNameRequired": "Escribe un nombre para la línea de la factura.",
+      "created": "Se creó la factura {{number}} en Fakturownia.",
+      "taxRate": "Tipo de IVA",
+      "kind": "Documento",
+      "vatHelp": "Una factura con IVA emitida. Si tu cuenta de Fakturownia envía las facturas a KSeF automáticamente, también enviará esta.",
+      "proformaHelp": "Una proforma que puedes convertir en factura con IVA en Fakturownia. Las proformas no se envían a KSeF y no se pueden rectificar desde Tickness.",
+      "grouping": "Líneas de la factura",
+      "lineName": "Nombre de la línea",
+      "preview": "Vista previa",
+      "create": {
+        "vat": "Crear factura",
+        "proforma": "Crear proforma"
+      },
+      "missing": "Faltan datos de facturación del cliente: {{fields}}. Complétalos primero en la página Clientes.",
+      "empty": "No hay entradas facturables con importe para este cliente y periodo.",
+      "previewTable": "Vista previa de la factura",
+      "summary_one": "{{count}} entrada. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda.",
+      "summary_other": "{{count}} entradas. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda.",
+      "summary_many": "{{count}} entradas. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda."
+    },
+    "kinds": {
+      "vat": "Factura con IVA",
+      "proforma": "Proforma",
+      "correction": "Factura rectificativa"
+    },
+    "taxRates": {
+      "zw": "Exento (zw)",
+      "np": "No sujeto (np)"
+    },
+    "groupings": {
+      "project": "Una por proyecto",
+      "projectTask": "Una por proyecto y tarea",
+      "single": "Una línea"
+    },
+    "columns": {
+      "line": "Línea",
+      "hours": "Horas",
+      "rate": "Tarifa neta",
+      "net": "Neto",
+      "totalNet": "Total neto, IVA {{taxRate}}"
+    },
+    "list": {
+      "kicker": "HISTORIAL",
+      "title": "Facturas creadas",
+      "description": "Las entradas de estas facturas no se incluyen en facturas nuevas. Cuando se edita una entrada facturada, su factura muestra el cambio.",
+      "empty": "Todavía no hay facturas.",
+      "unconfirmed": "Sin confirmar",
+      "corrects": "rectifica {{number}}",
+      "net": "neto",
+      "open": "Abrir",
+      "refresh": "Actualizar estado",
+      "refreshed": "Se actualizó el estado de la factura desde Fakturownia."
+    },
+    "changes": {
+      "count_one": "{{count}} entrada cambiada después de facturar",
+      "count_other": "{{count}} entradas cambiadas después de facturar",
+      "count_many": "{{count}} entradas cambiadas después de facturar",
+      "vatHelp": "Crea una factura rectificativa para las líneas cambiadas, o ignora los cambios y deja la factura como está. Las entradas que salen de su línea se pueden volver a facturar.",
+      "proformaHelp": "Las proformas no se pueden rectificar desde Tickness. Ignora los cambios o cambia la proforma en Fakturownia.",
+      "reason": "Motivo de la rectificación",
+      "reasonRequired": "Escribe un motivo para la rectificación.",
+      "createCorrection": "Crear rectificativa",
+      "correct": "Crear factura rectificativa",
+      "defaultReason": "Cambio en las horas trabajadas",
+      "ignore": "Ignorar cambios",
+      "ignored_one": "Se ignoró {{count}} cambio.",
+      "ignored_other": "Se ignoraron {{count}} cambios.",
+      "ignored_many": "Se ignoraron {{count}} cambios.",
+      "corrected": "Se creó la factura rectificativa {{number}} en Fakturownia.",
+      "recordedWithoutCorrection": "Los cambios no modifican las horas facturadas, así que no hizo falta una rectificativa. Quedan registrados."
+    },
+    "errors": {
+      "notConnected": "Conecta primero una cuenta de Fakturownia en Ajustes.",
+      "busy": "Se está creando otra factura. Inténtalo de nuevo en un momento.",
+      "clientNotFound": "Este cliente ya no existe.",
+      "missingBilling": "Completa primero los datos de facturación del cliente.",
+      "noCurrency": "Elige primero una moneda predeterminada en la página Tarifas.",
+      "noEntries": "No hay entradas facturables con importe en este periodo.",
+      "tooManyEntries": "Este periodo tiene demasiadas entradas para una factura. Elige un periodo más corto.",
+      "previewChanged": "Las entradas cambiaron desde la vista previa. Vuelve a revisarla.",
+      "invoiceNotFound": "Esta factura ya no existe.",
+      "notCorrectable": "Solo se pueden rectificar facturas con IVA emitidas.",
+      "noChanges": "Ninguna entrada de esta factura ha cambiado.",
+      "fakturownia": {
+        "unauthorized": "Fakturownia rechazó el token de API. Compruébalo o vuelve a conectar la cuenta.",
+        "notFound": "Fakturownia no encontró esta cuenta o factura. Comprueba la dirección de la cuenta.",
+        "validation": "Fakturownia no aceptó la factura:",
+        "unavailable": "No se puede conectar con Fakturownia. Inténtalo más tarde.",
+        "unexpected": "Fakturownia devolvió una respuesta inesperada. Inténtalo más tarde."
+      }
+    },
+    "reportChip": {
+      "invoiced": "Facturada",
+      "changed": "Cambiada después de facturar",
+      "title": "Factura {{number}}"
     }
   }
 }

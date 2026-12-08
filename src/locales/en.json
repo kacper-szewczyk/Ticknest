@@ -144,7 +144,8 @@
     "teamTimeOff": "Team time off",
     "pendingCount_one": "{{count}} request waiting",
     "pendingCount_other": "{{count}} requests waiting",
-    "rates": "Rates"
+    "rates": "Rates",
+    "invoices": "Invoices"
   },
   "shell": {
     "sidebar": "Sidebar",
@@ -985,6 +986,126 @@
       "noAmount": "no amount",
       "applied_one": "Updated {{count}} entry.",
       "applied_other": "Updated {{count}} entries."
+    }
+  },
+  "invoices": {
+    "kicker": "INVOICING",
+    "title": "Invoices",
+    "description": "Create invoices in Fakturownia from a client's billable hours. Tickness never sends invoices to KSeF: Fakturownia does that according to its own settings.",
+    "notConnected": "Connect a Fakturownia account in Settings to create invoices.",
+    "openSettings": "Open Settings",
+    "connection": {
+      "kicker": "INVOICING",
+      "title": "Fakturownia",
+      "description": "Connect the account Tickness creates invoices in. The API token is in Fakturownia under Settings › Account settings › Integration. Tickness keeps it where no browser can read it.",
+      "required": "Enter the account address and the API token.",
+      "connected": "Fakturownia is connected.",
+      "disconnected": "Fakturownia is disconnected. Invoices already created stay in Tickness and in Fakturownia.",
+      "confirmDisconnect": "Disconnect Fakturownia? Tickness forgets the API token. Invoices already created stay.",
+      "status": "Connected to {{account}} with the token ending in {{last4}}.",
+      "disconnect": "Disconnect",
+      "subdomain": "Account address",
+      "subdomainHelp": "For example mycompany or mycompany.fakturownia.pl",
+      "apiToken": "API token",
+      "apiTokenHelp": "Checked with Fakturownia before it is saved.",
+      "connect": "Connect"
+    },
+    "create": {
+      "defaultLineName": "Services",
+      "noProject": "Other work",
+      "chooseClient": "Choose a client",
+      "lineNameRequired": "Enter a name for the invoice line.",
+      "created": "Invoice {{number}} was created in Fakturownia.",
+      "taxRate": "VAT rate",
+      "kind": "Document",
+      "vatHelp": "An issued VAT invoice. If your Fakturownia account sends invoices to KSeF automatically, it sends this one too.",
+      "proformaHelp": "A proforma you can convert to a VAT invoice in Fakturownia. Proformas are not sent to KSeF and cannot be corrected from Tickness.",
+      "grouping": "Invoice lines",
+      "lineName": "Line name",
+      "preview": "Preview",
+      "create": {
+        "vat": "Create invoice",
+        "proforma": "Create proforma"
+      },
+      "missing": "The client's billing details are missing: {{fields}}. Complete them on the Clients page first.",
+      "empty": "There are no billable entries with an amount to invoice for this client and period.",
+      "previewTable": "Invoice preview",
+      "summary_one": "{{count}} entry. Left out: {{invoiced}} already invoiced, {{noAmount}} without an amount, {{otherCurrency}} in another currency.",
+      "summary_other": "{{count}} entries. Left out: {{invoiced}} already invoiced, {{noAmount}} without an amount, {{otherCurrency}} in another currency."
+    },
+    "kinds": {
+      "vat": "VAT invoice",
+      "proforma": "Proforma",
+      "correction": "Correction invoice"
+    },
+    "taxRates": {
+      "zw": "Exempt (zw)",
+      "np": "Not subject (np)"
+    },
+    "groupings": {
+      "project": "One per project",
+      "projectTask": "One per project and task",
+      "single": "One line"
+    },
+    "columns": {
+      "line": "Line",
+      "hours": "Hours",
+      "rate": "Net rate",
+      "net": "Net",
+      "totalNet": "Net total, VAT {{taxRate}}"
+    },
+    "list": {
+      "kicker": "HISTORY",
+      "title": "Created invoices",
+      "description": "Entries on these invoices are left out of new ones. When an invoiced entry is edited, its invoice shows the change.",
+      "empty": "No invoices yet.",
+      "unconfirmed": "Not confirmed",
+      "corrects": "corrects {{number}}",
+      "net": "net",
+      "open": "Open",
+      "refresh": "Refresh status",
+      "refreshed": "The invoice status was refreshed from Fakturownia."
+    },
+    "changes": {
+      "count_one": "{{count}} entry changed after invoicing",
+      "count_other": "{{count}} entries changed after invoicing",
+      "vatHelp": "Create a correction invoice for the changed lines, or ignore the changes and keep the invoice as it is. Entries removed from their line can then be invoiced again.",
+      "proformaHelp": "Proformas cannot be corrected from Tickness. Ignore the changes, or change the proforma in Fakturownia.",
+      "reason": "Correction reason",
+      "reasonRequired": "Enter a reason for the correction.",
+      "createCorrection": "Create correction",
+      "correct": "Create correction invoice",
+      "defaultReason": "Change in hours worked",
+      "ignore": "Ignore changes",
+      "ignored_one": "{{count}} change ignored.",
+      "ignored_other": "{{count}} changes ignored.",
+      "corrected": "Correction invoice {{number}} was created in Fakturownia.",
+      "recordedWithoutCorrection": "The changes do not change the invoiced hours, so no correction invoice was needed. They are recorded."
+    },
+    "errors": {
+      "notConnected": "Connect a Fakturownia account in Settings first.",
+      "busy": "Another invoice is being created. Try again in a moment.",
+      "clientNotFound": "This client no longer exists.",
+      "missingBilling": "Complete the client's billing details first.",
+      "noCurrency": "Set a default currency on the Rates page first.",
+      "noEntries": "There are no billable entries with an amount to invoice in this period.",
+      "tooManyEntries": "This period has too many entries for one invoice. Choose a shorter period.",
+      "previewChanged": "The entries changed since the preview. Check the preview again.",
+      "invoiceNotFound": "This invoice no longer exists.",
+      "notCorrectable": "Only issued VAT invoices can be corrected.",
+      "noChanges": "No entries of this invoice changed.",
+      "fakturownia": {
+        "unauthorized": "Fakturownia rejected the API token. Check it, or connect the account again.",
+        "notFound": "Fakturownia could not find this account or invoice. Check the account address.",
+        "validation": "Fakturownia did not accept the invoice:",
+        "unavailable": "Fakturownia cannot be reached. Try again later.",
+        "unexpected": "Fakturownia returned an unexpected answer. Try again later."
+      }
+    },
+    "reportChip": {
+      "invoiced": "Invoiced",
+      "changed": "Changed after invoicing",
+      "title": "Invoice {{number}}"
     }
   }
 }

@@ -270,7 +270,21 @@ Rates and amounts need two Functions, which are off by default: `syncTimeEntryRa
 
 To turn them on, add `ENABLE_INVOICING=true` to `functions/.env`, set `VITE_FEATURE_INVOICING_ENABLED=true` for the web app, then deploy the indexes, Functions and the web app: `npx firebase deploy --only firestore:indexes,functions` plus your usual web deploy. The trigger is a 2nd-gen Firestore trigger; the first deploy enables Eventarc and may ask you to retry once while its permissions propagate. With [GitHub Actions](#deploy-from-github-actions-optional), the `VITE_FEATURE_INVOICING_ENABLED` variable sets both.
 
-Cost: with it on, every time entry write invokes the trigger once, which reads the entry's saved amount and, for a new or re-assigned billable entry, up to five rate documents and its client. A workspace without a default currency costs one extra read per completed entry. Entries saved before rates were set have no amount until an owner or manager reapplies the current rates for their date range.
+#### Invoices in Fakturownia
+
+With invoicing on, the owner can also create invoices in [Fakturownia](https://fakturownia.pl). The same `ENABLE_INVOICING=true` exports seven owner-only callables: `connectFakturownia`, `disconnectFakturownia`, `previewFakturowniaInvoice`, `createFakturowniaInvoice`, `correctFakturowniaInvoice`, `ignoreInvoiceEntryChanges` and `refreshFakturowniaInvoice`. Deploy the indexes with them: previews need the `timeEntries` `clientId` + `startAt` index.
+
+1. In Fakturownia, open **Settings › Account settings › Integration** and copy the API token (_Kod autoryzacyjny API_).
+2. In Tickness, open **Settings → Fakturownia** as the workspace owner and enter the account address (`mycompany` or `mycompany.fakturownia.pl`) and the token. The callable checks them with Fakturownia before saving.
+3. Complete each client's billing details, then create invoices from the **Invoices** page.
+
+Data handling: the token is stored in `integrationSecrets/fakturownia`, which Firestore rules deny to every web client; only Functions read it, and they never log it. Invoices send the client's billing details (name, tax ID, address, invoice email) and line names (project and task names, or the name you type) to Fakturownia. Tickness never sends invoices to KSeF: Fakturownia does, according to the account's own KSeF setting. Disconnecting deletes the token; invoices already created stay in both places, so their entries are never invoiced twice.
+
+Errors: a rejected token, an unknown account, or a validation error from Fakturownia (HTTP 422, such as an invalid tax ID) is shown to the owner with Fakturownia's own message, and nothing is recorded. If a request fails between Fakturownia and Firestore, the invoice stays listed as **Not confirmed** and its entries become free again after 10 minutes. Check Fakturownia before invoicing them again.
+
+To try it without a real account, open a Fakturownia trial account and turn on KSeF's demo mode in its settings, so nothing reaches the production KSeF.
+
+Cost: with it on, every time entry write invokes the trigger once, which reads the entry's saved amount and, for a new or re-assigned billable entry, up to five rate documents and its client. A workspace without a default currency costs one extra read per completed entry. The trigger also reads the entry's `invoicedEntries` document, and for an invoiced entry the saved amount and the invoice's changed count. Entries saved before rates were set have no amount until an owner or manager reapplies the current rates for their date range.
 
 ### MCP server for AI agents (optional)
 

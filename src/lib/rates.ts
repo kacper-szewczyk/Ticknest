@@ -24,6 +24,7 @@ import {
 import { callFunction, db } from './firebase'
 import { reportRange, type ReportFilters } from './reportFormat'
 import type { EntryAmount } from './amounts'
+import { loadInvoicedEntries } from './invoicing'
 
 export type { RateLevel, RateTarget } from '../../shared/billableRates'
 export type { EntryAmount } from './amounts'
@@ -130,14 +131,20 @@ export async function loadEntryAmounts(
     orderBy('startAt', 'desc'),
   ]
   if (filters.userId) parts.unshift(where('userId', '==', filters.userId))
-  const snapshot = await getDocs(query(collection(db, 'workspaces', workspaceId, 'entryRates'), ...parts))
+  const [snapshot, invoiced] = await Promise.all([
+    getDocs(query(collection(db, 'workspaces', workspaceId, 'entryRates'), ...parts)),
+    loadInvoicedEntries(workspaceId, filters),
+  ])
   const amounts = new Map<string, EntryAmount>()
   for (const item of snapshot.docs) {
     const data = item.data()
     const currency = readCurrency(data.currency)
     const hourlyRateMinor = readRateMinor(data.hourlyRateMinor)
     if (currency && hourlyRateMinor !== null && typeof data.amountMinor === 'number') {
-      amounts.set(item.id, { amountMinor: data.amountMinor, currency, hourlyRateMinor })
+      const amount: EntryAmount = { amountMinor: data.amountMinor, currency, hourlyRateMinor }
+      const invoice = invoiced.get(item.id)
+      if (invoice) amount.invoice = invoice
+      amounts.set(item.id, amount)
     }
   }
   return amounts

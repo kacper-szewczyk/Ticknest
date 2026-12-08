@@ -98,6 +98,7 @@ export async function recalculateEntryRates(
   scope: RecalculationScope,
   mode: RecalculationMode,
   apply: boolean,
+  onApplied?: (entryId: string) => Promise<unknown>,
 ): Promise<RecalculationResult> {
   let query = workspaceRef
     .collection('timeEntries')
@@ -163,6 +164,7 @@ export async function recalculateEntryRates(
       }
       await batch.commit()
     }
+    if (onApplied) for (const { id } of writes) await onApplied(id)
   }
 
   return {

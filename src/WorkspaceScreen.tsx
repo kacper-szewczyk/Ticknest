@@ -84,6 +84,10 @@ const ConnectedAppsPanel = lazy(() =>
   import('./ConnectedAppsPanel').then((module) => ({ default: module.ConnectedAppsPanel })),
 )
 const RatesPanel = lazy(() => import('./RatesPanel').then((module) => ({ default: module.RatesPanel })))
+const InvoicesPanel = lazy(() => import('./InvoicesPanel').then((module) => ({ default: module.InvoicesPanel })))
+const FakturowniaConnectionCard = lazy(() =>
+  import('./FakturowniaConnectionCard').then((module) => ({ default: module.FakturowniaConnectionCard })),
+)
 const LeaveTypesPanel = lazy(() => import('./LeaveTypesPanel').then((module) => ({ default: module.LeaveTypesPanel })))
 // Setup runs once per workspace, right after it is created.
 const SetupWizard = lazy(() => import('./SetupWizard').then((module) => ({ default: module.SetupWizard })))
@@ -341,6 +345,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
     { value: 'budgets', label: t('nav.budgets'), icon: navIcons.budgets, section: t('nav.sectionManage') },
     { value: 'catalog', label: t('nav.catalog'), icon: navIcons.catalog, section: t('nav.sectionManage') },
     { value: 'rates', label: t('nav.rates'), icon: navIcons.rates, section: t('nav.sectionManage') },
+    { value: 'invoices', label: t('nav.invoices'), icon: navIcons.invoices, section: t('nav.sectionManage') },
     { value: 'members', label: t('nav.members'), icon: navIcons.members, section: t('nav.sectionManage') },
     { value: 'settings', label: t('nav.settings'), icon: navIcons.settings, section: t('nav.sectionAccount') },
   ]
@@ -827,6 +832,16 @@ export function WorkspaceScreen({ user }: { user: User }) {
                 />
               </Suspense>
             )}
+            {currentView === 'invoices' && (
+              <Suspense fallback={<LoadingState label={t('common.loading')} sx={{ py: 8 }} />}>
+                <InvoicesPanel
+                  key={activeWorkspace.id}
+                  workspaceId={activeWorkspace.id}
+                  catalog={catalog}
+                  onOpenSettings={() => navigate('settings')}
+                />
+              </Suspense>
+            )}
             {currentView === 'members' && (
               <Suspense fallback={<LoadingState label={t('common.loading')} sx={{ py: 8 }} />}>
                 <MemberManagementPanel
@@ -877,6 +892,11 @@ export function WorkspaceScreen({ user }: { user: User }) {
                   workspace={activeWorkspace}
                   onSaved={refreshWorkspaces}
                 />
+                {isOwner && invoicingEnabled && (
+                  <Suspense fallback={null}>
+                    <FakturowniaConnectionCard key={activeWorkspace.id} workspaceId={activeWorkspace.id} />
+                  </Suspense>
+                )}
                 {isOwner && timeOffEnabled && (
                   <Suspense fallback={null}>
                     <LeaveTypesPanel key={activeWorkspace.id} workspaceId={activeWorkspace.id} />
@@ -1090,6 +1110,12 @@ const navIcons = {
     <NavIcon>
       <circle cx="12" cy="12" r="8.5" />
       <path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8M12 16v1.5" />
+    </NavIcon>
+  ),
+  invoices: (
+    <NavIcon>
+      <path d="M6.5 3.5h8l4 4v13h-12z" />
+      <path d="M14.5 3.5v4h4M9.5 12h5M9.5 15.5h5" />
     </NavIcon>
   ),
   members: (

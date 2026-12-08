@@ -113,6 +113,13 @@ describe('canOpenView with invoicing', () => {
     expect(openViews({ ...MEMBER, invoicingEnabled: true })).not.toContain('rates')
     for (const access of [OWNER, MANAGER, MEMBER]) expect(openViews(access)).not.toContain('rates')
   })
+
+  it('opens Invoices to owners only when the flag is on', () => {
+    expect(openViews({ ...OWNER, invoicingEnabled: true })).toContain('invoices')
+    expect(openViews({ ...MANAGER, invoicingEnabled: true })).not.toContain('invoices')
+    expect(openViews({ ...MEMBER, invoicingEnabled: true })).not.toContain('invoices')
+    for (const access of [OWNER, MANAGER, MEMBER]) expect(openViews(access)).not.toContain('invoices')
+  })
 })
 
 describe('resolveView', () => {

@@ -146,7 +146,8 @@
     "pendingCount_few": "{{count}} wnioski czekają",
     "pendingCount_many": "{{count}} wniosków czeka",
     "pendingCount_other": "{{count}} wniosku czeka",
-    "rates": "Stawki"
+    "rates": "Stawki",
+    "invoices": "Faktury"
   },
   "shell": {
     "sidebar": "Pasek boczny",
@@ -1035,6 +1036,132 @@
       "applied_few": "Zaktualizowano {{count}} wpisy.",
       "applied_many": "Zaktualizowano {{count}} wpisów.",
       "applied_other": "Zaktualizowano {{count}} wpisu."
+    }
+  },
+  "invoices": {
+    "kicker": "FAKTUROWANIE",
+    "title": "Faktury",
+    "description": "Wystawiaj faktury w Fakturowni na podstawie godzin rozliczalnych klienta. Tickness nigdy nie wysyła faktur do KSeF: robi to Fakturownia, zgodnie ze swoimi ustawieniami.",
+    "notConnected": "Połącz konto Fakturowni w Ustawieniach, aby wystawiać faktury.",
+    "openSettings": "Otwórz Ustawienia",
+    "connection": {
+      "kicker": "FAKTUROWANIE",
+      "title": "Fakturownia",
+      "description": "Połącz konto, w którym Tickness ma wystawiać faktury. Kod API znajdziesz w Fakturowni w Ustawienia › Ustawienia konta › Integracja. Tickness przechowuje go tam, gdzie żadna przeglądarka go nie odczyta.",
+      "required": "Wpisz adres konta i kod API.",
+      "connected": "Fakturownia jest połączona.",
+      "disconnected": "Fakturownia jest odłączona. Wystawione faktury zostają w Tickness i w Fakturowni.",
+      "confirmDisconnect": "Odłączyć Fakturownię? Tickness usunie kod API. Wystawione faktury zostaną.",
+      "status": "Połączono z {{account}} kodem kończącym się na {{last4}}.",
+      "disconnect": "Odłącz",
+      "subdomain": "Adres konta",
+      "subdomainHelp": "Na przykład mojafirma lub mojafirma.fakturownia.pl",
+      "apiToken": "Kod API",
+      "apiTokenHelp": "Sprawdzany w Fakturowni przed zapisaniem.",
+      "connect": "Połącz"
+    },
+    "create": {
+      "defaultLineName": "Usługi",
+      "noProject": "Pozostałe prace",
+      "chooseClient": "Wybierz klienta",
+      "lineNameRequired": "Wpisz nazwę pozycji faktury.",
+      "created": "Faktura {{number}} została wystawiona w Fakturowni.",
+      "taxRate": "Stawka VAT",
+      "kind": "Dokument",
+      "vatHelp": "Wystawiona faktura VAT. Jeśli Twoje konto w Fakturowni automatycznie wysyła faktury do KSeF, wyśle także tę.",
+      "proformaHelp": "Proforma, którą możesz zamienić na fakturę VAT w Fakturowni. Proformy nie trafiają do KSeF i nie można ich korygować z Tickness.",
+      "grouping": "Pozycje faktury",
+      "lineName": "Nazwa pozycji",
+      "preview": "Podgląd",
+      "create": {
+        "vat": "Wystaw fakturę",
+        "proforma": "Wystaw proformę"
+      },
+      "missing": "Brakuje danych do faktury klienta: {{fields}}. Uzupełnij je najpierw na stronie Klienci.",
+      "empty": "Brak rozliczalnych wpisów z kwotą do zafakturowania dla tego klienta i okresu.",
+      "previewTable": "Podgląd faktury",
+      "summary_one": "{{count}} wpis. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
+      "summary_few": "{{count}} wpisy. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
+      "summary_many": "{{count}} wpisów. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
+      "summary_other": "{{count}} wpisu. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie."
+    },
+    "kinds": {
+      "vat": "Faktura VAT",
+      "proforma": "Proforma",
+      "correction": "Faktura korygująca"
+    },
+    "taxRates": {
+      "zw": "Zwolniona (zw)",
+      "np": "Nie podlega (np)"
+    },
+    "groupings": {
+      "project": "Jedna na projekt",
+      "projectTask": "Jedna na projekt i zadanie",
+      "single": "Jedna pozycja"
+    },
+    "columns": {
+      "line": "Pozycja",
+      "hours": "Godziny",
+      "rate": "Stawka netto",
+      "net": "Netto",
+      "totalNet": "Razem netto, VAT {{taxRate}}"
+    },
+    "list": {
+      "kicker": "HISTORIA",
+      "title": "Wystawione faktury",
+      "description": "Wpisy z tych faktur nie trafiają na nowe. Gdy zafakturowany wpis zostanie zmieniony, jego faktura pokazuje zmianę.",
+      "empty": "Nie ma jeszcze faktur.",
+      "unconfirmed": "Niepotwierdzona",
+      "corrects": "koryguje {{number}}",
+      "net": "netto",
+      "open": "Otwórz",
+      "refresh": "Odśwież status",
+      "refreshed": "Status faktury został odświeżony z Fakturowni."
+    },
+    "changes": {
+      "count_one": "{{count}} wpis zmieniony po zafakturowaniu",
+      "count_few": "{{count}} wpisy zmienione po zafakturowaniu",
+      "count_many": "{{count}} wpisów zmienionych po zafakturowaniu",
+      "count_other": "{{count}} wpisu zmienionego po zafakturowaniu",
+      "vatHelp": "Wystaw fakturę korygującą dla zmienionych pozycji albo zignoruj zmiany i zostaw fakturę bez zmian. Wpisy usunięte z pozycji można potem zafakturować ponownie.",
+      "proformaHelp": "Proform nie można korygować z Tickness. Zignoruj zmiany albo zmień proformę w Fakturowni.",
+      "reason": "Przyczyna korekty",
+      "reasonRequired": "Wpisz przyczynę korekty.",
+      "createCorrection": "Wystaw korektę",
+      "correct": "Wystaw fakturę korygującą",
+      "defaultReason": "Zmiana liczby przepracowanych godzin",
+      "ignore": "Zignoruj zmiany",
+      "ignored_one": "Zignorowano {{count}} zmianę.",
+      "ignored_few": "Zignorowano {{count}} zmiany.",
+      "ignored_many": "Zignorowano {{count}} zmian.",
+      "ignored_other": "Zignorowano {{count}} zmiany.",
+      "corrected": "Faktura korygująca {{number}} została wystawiona w Fakturowni.",
+      "recordedWithoutCorrection": "Zmiany nie zmieniają zafakturowanych godzin, więc korekta nie była potrzebna. Zostały zapisane."
+    },
+    "errors": {
+      "notConnected": "Najpierw połącz konto Fakturowni w Ustawieniach.",
+      "busy": "Trwa wystawianie innej faktury. Spróbuj ponownie za chwilę.",
+      "clientNotFound": "Ten klient już nie istnieje.",
+      "missingBilling": "Najpierw uzupełnij dane klienta do faktury.",
+      "noCurrency": "Najpierw ustaw domyślną walutę na stronie Stawki.",
+      "noEntries": "Brak rozliczalnych wpisów z kwotą do zafakturowania w tym okresie.",
+      "tooManyEntries": "W tym okresie jest za dużo wpisów na jedną fakturę. Wybierz krótszy okres.",
+      "previewChanged": "Wpisy zmieniły się od podglądu. Sprawdź podgląd ponownie.",
+      "invoiceNotFound": "Ta faktura już nie istnieje.",
+      "notCorrectable": "Korygować można tylko wystawione faktury VAT.",
+      "noChanges": "Żaden wpis tej faktury się nie zmienił.",
+      "fakturownia": {
+        "unauthorized": "Fakturownia odrzuciła kod API. Sprawdź go albo połącz konto ponownie.",
+        "notFound": "Fakturownia nie znalazła tego konta ani faktury. Sprawdź adres konta.",
+        "validation": "Fakturownia nie przyjęła faktury:",
+        "unavailable": "Brak połączenia z Fakturownią. Spróbuj ponownie później.",
+        "unexpected": "Fakturownia zwróciła nieoczekiwaną odpowiedź. Spróbuj ponownie później."
+      }
+    },
+    "reportChip": {
+      "invoiced": "Zafakturowany",
+      "changed": "Zmieniony po zafakturowaniu",
+      "title": "Faktura {{number}}"
     }
   }
 }
