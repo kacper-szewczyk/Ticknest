@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.58.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.57.0...ticknest-v1.58.0) (2026-12-08)
+
+
+### Features
+
+* add rates to the CSV export and a billable summary per client behind the invoicing flag ([#373](https://github.com/kacper-szewczyk/Ticknest/issues/373)) ([606a5f8](https://github.com/kacper-szewczyk/Ticknest/commit/606a5f84f22325b2816835858db1a2547faad159)), closes [#358](https://github.com/kacper-szewczyk/Ticknest/issues/358)
+
 ## [1.57.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.56.0...ticknest-v1.57.0) (2026-12-08)
 
 
