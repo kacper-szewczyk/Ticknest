@@ -2,6 +2,7 @@ import {
   collection,
   deleteField,
   doc,
+  getDoc,
   onSnapshot,
   serverTimestamp,
   setDoc,
@@ -175,4 +176,14 @@ export function subscribeToPersonBilling(
     (snapshot) => onChange(new Map(snapshot.docs.map((item) => [item.id, readPersonBillingDetails(item.data())]))),
     onError,
   )
+}
+
+/** A private person's billing details, or undefined when there are none. Only owners and managers may read them. */
+export async function loadPersonBilling(
+  workspaceId: string,
+  clientId: string,
+): Promise<PersonBillingDetails | undefined> {
+  const snapshot = await getDoc(doc(path(workspaceId, PERSON_BILLING), clientId))
+  const data = snapshot.data()
+  return data ? readPersonBillingDetails(data) : undefined
 }

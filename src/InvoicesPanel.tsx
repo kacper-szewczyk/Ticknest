@@ -18,6 +18,7 @@ import type { Catalog } from './lib/catalog'
 import { localDayString } from './lib/dates'
 import { readableError } from './lib/errors'
 import { formatMoney } from './lib/amounts'
+import { downloadBillableSummary } from './lib/billableSummaryExport'
 import {
   type FakturowniaConnection,
   type InvoiceDraft,
@@ -165,6 +166,37 @@ function CreateInvoiceForm({
     }
   }
 
+  async function runDownloadSummary() {
+    setError('')
+    setNotice('')
+    if (!validate()) return
+    const client = clients.find((candidate) => candidate.id === clientId)
+    if (!client) return
+    setPending(true)
+    try {
+      const summary = await downloadBillableSummary({
+        workspaceId,
+        client,
+        startDay: range.startDay,
+        endDay: range.endDay,
+        grouping,
+        singleLineName: draft.singleLineName,
+      })
+      setNotice(
+        [
+          t('reports.billableSummary.exported', { count: summary.entryCount }),
+          summary.withoutAmount > 0 ? t('reports.billableSummary.withoutAmount', { count: summary.withoutAmount }) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+    } catch (downloadError) {
+      setError(downloadError instanceof Error ? downloadError.message : t('reports.billableSummary.failed'))
+    } finally {
+      setPending(false)
+    }
+  }
+
   async function runCreate() {
     if (!preview || !current) return
     setError('')
@@ -279,6 +311,9 @@ function CreateInvoiceForm({
         </Button>
         <Button variant="contained" onClick={() => void runCreate()} disabled={pending || !canCreate}>
           {t(`invoices.create.create.${kind}`)}
+        </Button>
+        <Button variant="text" onClick={() => void runDownloadSummary()} disabled={pending}>
+          {t('invoices.create.downloadSummary')}
         </Button>
       </Stack>
       {current && (

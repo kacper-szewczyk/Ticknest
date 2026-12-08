@@ -270,6 +270,8 @@ Rates and amounts need two Functions, which are off by default: `syncTimeEntryRa
 
 To turn them on, add `ENABLE_INVOICING=true` to `functions/.env`, set `VITE_FEATURE_INVOICING_ENABLED=true` for the web app, then deploy the indexes, Functions and the web app: `npx firebase deploy --only firestore:indexes,functions` plus your usual web deploy. The trigger is a 2nd-gen Firestore trigger; the first deploy enables Eventarc and may ask you to retry once while its permissions propagate. With [GitHub Actions](#deploy-from-github-actions-optional), the `VITE_FEATURE_INVOICING_ENABLED` variable sets both.
 
+With rates on, owners' and managers' CSV exports carry each entry's hourly rate, amount and currency, and the **Billable summary** button in Reports (and **Download summary CSV** on the Invoices page) downloads a client's billable hours as invoice lines with the client's billing details, for any invoicing tool. Both are built in the browser from data the user can already read; nothing is sent anywhere, and they need no extra Functions or indexes. Treat the files like other report exports: they hold amounts and, for a private-person client, their name and address.
+
 #### Invoices in Fakturownia
 
 With invoicing on, the owner can also create invoices in [Fakturownia](https://fakturownia.pl). The same `ENABLE_INVOICING=true` exports seven owner-only callables: `connectFakturownia`, `disconnectFakturownia`, `previewFakturowniaInvoice`, `createFakturowniaInvoice`, `correctFakturowniaInvoice`, `ignoreInvoiceEntryChanges` and `refreshFakturowniaInvoice`. Deploy the indexes with them: previews need the `timeEntries` `clientId` + `startAt` index.

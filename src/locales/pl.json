@@ -555,6 +555,34 @@
       "pdfFailed": "Nie udało się wyeksportować raportu do PDF.",
       "fontFailed": "Nie udało się wczytać czcionki do PDF. Sprawdź połączenie i spróbuj ponownie."
     },
+    "billableSummary": {
+      "button": "Zestawienie do faktury",
+      "preparing": "Przygotowywanie zestawienia…",
+      "chooseClient": "Wybierz klienta w filtrze Klient, aby pobrać jego zestawienie do faktury.",
+      "exported_one": "Pobrano zestawienie z {{count, number}} wpisu.",
+      "exported_few": "Pobrano zestawienie z {{count, number}} wpisów.",
+      "exported_many": "Pobrano zestawienie z {{count, number}} wpisów.",
+      "exported_other": "Pobrano zestawienie z {{count, number}} wpisu.",
+      "withoutAmount_one": "Pominięto {{count, number}} płatny wpis bez kwoty.",
+      "withoutAmount_few": "Pominięto {{count, number}} płatne wpisy bez kwoty.",
+      "withoutAmount_many": "Pominięto {{count, number}} płatnych wpisów bez kwoty.",
+      "withoutAmount_other": "Pominięto {{count, number}} płatnego wpisu bez kwoty.",
+      "failed": "Nie udało się pobrać zestawienia do faktury.",
+      "total": "Razem",
+      "fields": {
+        "client": "Klient",
+        "buyer": "Nabywca",
+        "taxId": "NIP",
+        "address": "Adres",
+        "country": "Kraj",
+        "email": "E-mail",
+        "period": "Okres"
+      },
+      "columns": {
+        "line": "Pozycja",
+        "hours": "Godziny"
+      }
+    },
     "kicker": "ANALIZA PRZESTRZENI",
     "title": "Raporty",
     "datesIn": "Daty w strefie {{timeZone}}",
@@ -640,6 +668,7 @@
       "entries": "Wpisy",
       "total": "Łącznie",
       "share": "Udział",
+      "rate": "Stawka godzinowa",
       "amount": "Kwota",
       "currency": "Waluta"
     },
@@ -1077,6 +1106,7 @@
         "vat": "Wystaw fakturę",
         "proforma": "Wystaw proformę"
       },
+      "downloadSummary": "Pobierz zestawienie CSV",
       "missing": "Brakuje danych do faktury klienta: {{fields}}. Uzupełnij je najpierw na stronie Klienci.",
       "empty": "Brak rozliczalnych wpisów z kwotą do zafakturowania dla tego klienta i okresu.",
       "previewTable": "Podgląd faktury",
