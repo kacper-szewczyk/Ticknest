@@ -4,6 +4,7 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CatalogPanel } from '../../src/CatalogPanel'
+import { changeAppLanguage } from '../../src/i18n'
 import type { Catalog } from '../../src/lib/catalog'
 import type { CompanyBilling, PersonBillingDetails } from '../../src/lib/clientBilling'
 import { PALETTES } from '../../src/palettes'
@@ -414,6 +415,39 @@ describe('CatalogPanel', () => {
     expect(screen.getByText(/No tasks yet/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Add your first task' }))
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeTruthy()
+  })
+
+  describe('in Polish', () => {
+    beforeEach(async () => {
+      await changeAppLanguage('pl', { remember: false })
+    })
+
+    afterEach(async () => {
+      await changeAppLanguage('en', { remember: false })
+    })
+
+    it('translates the list, its counts and groups, and the drawer', async () => {
+      const user = userEvent.setup()
+      catalog.projects.push(project('p3', 'Inbox', null))
+      renderPanel()
+      expect(screen.getByRole('heading', { name: 'Klienci, projekty i zadania' })).toBeTruthy()
+      expect(rowTexts()).toEqual([
+        expect.stringContaining('AcmeBrak aktywnych projektów'),
+        expect.stringContaining('Northwind2 aktywne projekty'),
+      ])
+      expect(screen.getByRole('status').textContent).toBe('2 z 2 klientów · 1 zarchiwizowany ukryty')
+
+      await user.click(screen.getByRole('button', { name: 'Projekty' }))
+      expect(screen.getByRole('region', { name: 'Bez klienta' }).textContent).toContain('1 projekt')
+      expect(screen.getByRole('region', { name: 'Northwind' }).textContent).toContain('2 projekty')
+
+      await user.click(screen.getByRole('button', { name: 'Dodaj projekt' }))
+      const drawer = screen.getByRole('dialog', { name: 'Nowy projekt' })
+      expect(within(drawer).getByRole('radio', { name: 'Szałwiowy' })).toBeTruthy()
+      expect(within(drawer).getByText('Wybrano: Szałwiowy')).toBeTruthy()
+      await user.click(within(drawer).getByRole('button', { name: 'Dodaj projekt' }))
+      expect(within(drawer).getByText('Wpisz nazwę projektu.')).toBeTruthy()
+    })
   })
 
   describe('billing details (invoicing)', () => {

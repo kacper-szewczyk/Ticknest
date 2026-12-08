@@ -11,13 +11,8 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { ClientBillingFields } from './ClientBillingFields'
 import { saveCatalogRecord, type Catalog, type CatalogInput } from './lib/catalog'
-import {
-  CATALOG_NOUNS,
-  groupProjectsByClient,
-  selectableRecords,
-  type CatalogKind,
-  type CatalogRecord,
-} from './lib/catalogList'
+import { useTranslation } from './i18n'
+import { groupProjectsByClient, selectableRecords, type CatalogKind, type CatalogRecord } from './lib/catalogList'
 import {
   billingDraftFrom,
   billingFromDraft,
@@ -35,7 +30,6 @@ import { ProjectColorField } from './ProjectColorField'
 import { FormMessage } from './ui'
 
 type ClientOption = { id: string; label: string }
-const NO_CLIENT: ClientOption = { id: '', label: 'No client' }
 
 type ProjectOption = { id: string; label: string; color: string; group: string }
 // Typing in the project picker also finds projects by their client's name.
@@ -44,15 +38,21 @@ const filterProjectOptions = createFilterOptions<ProjectOption>({
 })
 
 /** Active projects (plus the one the task already has) grouped by client in the time-entry picker's order. */
-function projectOptionsFor(catalog: Catalog, currentId: string): ProjectOption[] {
-  return groupProjectsByClient(selectableRecords(catalog.projects, currentId), catalog.clients).flatMap((group) =>
-    group.projects.map((project) => ({
+function projectOptionsFor(
+  catalog: Catalog,
+  currentId: string,
+  labels: { noClient: string; archivedSuffix: string },
+): ProjectOption[] {
+  const projects = selectableRecords(catalog.projects, currentId, labels.archivedSuffix)
+  return groupProjectsByClient(projects, catalog.clients).flatMap((group) => {
+    const name = group.clientId ? group.name : labels.noClient
+    return group.projects.map((project) => ({
       id: project.id,
       label: project.label,
       color: project.color,
-      group: group.clientArchived ? `${group.name} (archived)` : group.name,
-    })),
-  )
+      group: group.clientArchived ? `${name} ${labels.archivedSuffix}` : name,
+    }))
+  })
 }
 
 type Draft = {
@@ -150,6 +150,7 @@ export function CatalogEditor({
   onClose: () => void
   onSaved: (message: string) => void
 }) {
+  const { t } = useTranslation()
   const [initial] = useState(() => initialDraft(kind, catalog, record, defaultProjectId, personBilling))
   const [draft, setDraft] = useState(initial)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -158,12 +159,16 @@ export function CatalogEditor({
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
-  const noun = CATALOG_NOUNS[kind].one
-  const Noun = noun[0].toUpperCase() + noun.slice(1)
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial)
-  const clientOptions: ClientOption[] = [NO_CLIENT, ...selectableRecords(catalog.clients, initial.clientId)]
-  const client = clientOptions.find((option) => option.id === draft.clientId) ?? NO_CLIENT
-  const projectOptions = kind === 'tasks' ? projectOptionsFor(catalog, initial.projectId) : []
+  const archivedSuffix = t('catalog.archivedSuffix')
+  const noClient: ClientOption = { id: '', label: t('catalog.noClient') }
+  const clientOptions: ClientOption[] = [
+    noClient,
+    ...selectableRecords(catalog.clients, initial.clientId, archivedSuffix),
+  ]
+  const client = clientOptions.find((option) => option.id === draft.clientId) ?? noClient
+  const projectOptions =
+    kind === 'tasks' ? projectOptionsFor(catalog, initial.projectId, { noClient: noClient.label, archivedSuffix }) : []
   const project = projectOptions.find((option) => option.id === draft.projectId) ?? null
   const headingId = 'catalog-editor-heading'
 
@@ -183,7 +188,7 @@ export function CatalogEditor({
 
   function requestClose() {
     if (pending) return
-    if (dirty && !window.confirm(`Discard your changes to this ${noun}?`)) return
+    if (dirty && !window.confirm(t(`catalog.kinds.${kind}.discard`))) return
     onClose()
   }
 
@@ -192,9 +197,9 @@ export function CatalogEditor({
     setError('')
     const estimateMinutes = kind === 'clients' ? null : parseEstimate(draft.estimate)
     const errors: FieldErrors = {}
-    if (!draft.name.trim()) errors.name = `Enter a name for this ${noun}.`
-    if (kind === 'tasks' && !draft.projectId) errors.projectId = 'Choose the project this task belongs to.'
-    if (estimateMinutes === undefined) errors.estimate = 'Enter hours like 7.5 or 7:30.'
+    if (!draft.name.trim()) errors.name = t(`catalog.kinds.${kind}.nameRequired`)
+    if (kind === 'tasks' && !draft.projectId) errors.projectId = t('catalog.editor.projectRequired')
+    if (estimateMinutes === undefined) errors.estimate = t('catalog.editor.estimateInvalid')
     setFieldErrors(errors)
     const billingIssues = showsBilling && draft.billing ? validateBillingDraft(draft.billing) : {}
     setBillingErrors(billingIssues)
@@ -213,7 +218,7 @@ export function CatalogEditor({
     setPending(true)
     try {
       await saveCatalogRecord(workspaceId, kind, input, record)
-      onSaved(record ? `${Noun} updated.` : `${Noun} added.`)
+      onSaved(record ? t(`catalog.kinds.${kind}.updated`) : t(`catalog.kinds.${kind}.added`))
     } catch (issue) {
       setError(readableError(issue))
       setPending(false)
@@ -248,15 +253,15 @@ export function CatalogEditor({
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="h3" id={headingId} sx={{ overflowWrap: 'anywhere' }}>
-              {record ? `Edit ${noun}` : `New ${noun}`}
+              {record ? t(`catalog.kinds.${kind}.edit`) : t(`catalog.kinds.${kind}.new`)}
             </Typography>
             {record?.archived && (
               <Typography variant="caption" color="text.secondary">
-                This {noun} is archived, so it can’t be picked for new time entries. Restore it from the row menu.
+                {t(`catalog.kinds.${kind}.archivedNote`)}
               </Typography>
             )}
           </Box>
-          <IconButton aria-label="Close" onClick={requestClose} sx={{ mt: -0.5 }}>
+          <IconButton aria-label={t('catalog.editor.close')} onClick={requestClose} sx={{ mt: -0.5 }}>
             ×
           </IconButton>
         </Stack>
@@ -274,7 +279,7 @@ export function CatalogEditor({
         >
           {error && <FormMessage severity="error">{error}</FormMessage>}
           <TextField
-            label="Name"
+            label={t('catalog.editor.name')}
             value={draft.name}
             onChange={(event) => update({ name: event.target.value }, 'name')}
             required
@@ -293,11 +298,11 @@ export function CatalogEditor({
                 isOptionEqualToValue={(option, current) => option.id === current.id}
                 disableClearable
                 autoHighlight
-                noOptionsText="No matching clients"
-                renderInput={(params) => <TextField {...params} label="Client" />}
+                noOptionsText={t('catalog.editor.noMatchingClients')}
+                renderInput={(params) => <TextField {...params} label={t('catalog.editor.client')} />}
               />
               <TextField
-                label="Description"
+                label={t('catalog.editor.description')}
                 value={draft.description}
                 onChange={(event) => update({ description: event.target.value })}
                 multiline
@@ -318,7 +323,7 @@ export function CatalogEditor({
               isOptionEqualToValue={(option, current) => option.id === current.id}
               filterOptions={filterProjectOptions}
               autoHighlight
-              noOptionsText="No matching projects"
+              noOptionsText={t('catalog.editor.noMatchingProjects')}
               renderOption={({ key, ...props }, option) => (
                 <Box component="li" key={key} {...props} sx={{ gap: 1.25 }}>
                   <ColorDot color={option.color} />
@@ -328,7 +333,7 @@ export function CatalogEditor({
               renderInput={(params) => (
                 <TextField
                   {...params}
-                  label="Project"
+                  label={t('catalog.editor.project')}
                   required
                   error={!!fieldErrors.projectId}
                   helperText={fieldErrors.projectId}
@@ -349,7 +354,7 @@ export function CatalogEditor({
           )}
           {kind !== 'clients' && (
             <TextField
-              label="Estimate (hours)"
+              label={t('catalog.editor.estimate')}
               value={draft.estimate}
               onChange={(event) => update({ estimate: event.target.value }, 'estimate')}
               onBlur={() => {
@@ -358,7 +363,7 @@ export function CatalogEditor({
               }}
               placeholder="0:00"
               error={!!fieldErrors.estimate}
-              helperText={fieldErrors.estimate ?? 'Optional. Decimal hours (7.5) or H:MM (7:30).'}
+              helperText={fieldErrors.estimate ?? t('catalog.editor.estimateHelp')}
               slotProps={{ htmlInput: { inputMode: 'decimal' }, inputLabel: { shrink: true } }}
               sx={{ maxWidth: 220 }}
             />
@@ -368,7 +373,7 @@ export function CatalogEditor({
               control={
                 <Switch checked={draft.billable} onChange={(event) => update({ billable: event.target.checked })} />
               }
-              label="Billable"
+              label={t('common.billable')}
               sx={{ justifySelf: 'start' }}
             />
           )}
@@ -394,10 +399,10 @@ export function CatalogEditor({
           sx={{ justifyContent: 'flex-end', px: { xs: 2, sm: 3 }, py: 2, borderTop: 1, borderColor: 'divider' }}
         >
           <Button onClick={requestClose} disabled={pending}>
-            Cancel
+            {t('common.cancel')}
           </Button>
           <Button variant="contained" type="submit" disabled={pending}>
-            {pending ? 'Saving…' : record ? 'Save changes' : `Add ${noun}`}
+            {pending ? t('common.saving') : record ? t('catalog.editor.saveChanges') : t(`catalog.kinds.${kind}.add`)}
           </Button>
         </Stack>
       </Box>

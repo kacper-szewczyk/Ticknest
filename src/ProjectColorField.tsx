@@ -2,6 +2,7 @@ import { useId, useState, type ChangeEvent } from 'react'
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { Theme } from '@mui/material/styles'
+import { useTranslation } from './i18n'
 import { PROJECT_COLORS, presetProjectColor } from './lib/projectColors'
 
 const SWATCH = 28
@@ -28,42 +29,48 @@ const radioStyle = { position: 'absolute', inset: 0, margin: 0, opacity: 0, curs
 
 /** Picks a project color from preset swatches, or a custom one with the native color input. */
 export function ProjectColorField({ value, onChange }: { value: string; onChange: (color: string) => void }) {
+  const { t } = useTranslation()
   const name = useId()
   const [custom, setCustom] = useState(() => !presetProjectColor(value))
   const selectedPreset = custom ? undefined : presetProjectColor(value)
   const selected = custom ? 'custom' : selectedPreset?.value
-  const selectedName = custom ? 'Custom' : selectedPreset?.name
+  const selectedName = custom
+    ? t('catalog.colors.custom')
+    : selectedPreset && t(`catalog.colors.presets.${selectedPreset.key}`)
 
   return (
     <Box component="fieldset" sx={{ border: 0, m: 0, p: 0, minWidth: 0 }}>
       <Typography component="legend" variant="body2" color="text.secondary" sx={{ mb: 1 }}>
-        Color
+        {t('catalog.colors.legend')}
       </Typography>
       <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.25 }}>
-        {PROJECT_COLORS.map((preset) => (
-          <Box component="label" key={preset.value} title={preset.name} sx={{ ...swatchSx, bgcolor: preset.value }}>
-            <input
-              type="radio"
-              name={name}
-              value={preset.value}
-              checked={selected === preset.value}
-              onChange={() => {
-                setCustom(false)
-                onChange(preset.value)
-              }}
-              aria-label={preset.name}
-              style={radioStyle}
-            />
-            {selected === preset.value && (
-              <Box component="span" aria-hidden sx={{ color: '#fff', fontSize: 14, lineHeight: 1 }}>
-                ✓
-              </Box>
-            )}
-          </Box>
-        ))}
+        {PROJECT_COLORS.map((preset) => {
+          const presetName = t(`catalog.colors.presets.${preset.key}`)
+          return (
+            <Box component="label" key={preset.value} title={presetName} sx={{ ...swatchSx, bgcolor: preset.value }}>
+              <input
+                type="radio"
+                name={name}
+                value={preset.value}
+                checked={selected === preset.value}
+                onChange={() => {
+                  setCustom(false)
+                  onChange(preset.value)
+                }}
+                aria-label={presetName}
+                style={radioStyle}
+              />
+              {selected === preset.value && (
+                <Box component="span" aria-hidden sx={{ color: '#fff', fontSize: 14, lineHeight: 1 }}>
+                  ✓
+                </Box>
+              )}
+            </Box>
+          )
+        })}
         <Box
           component="label"
-          title="Custom"
+          title={t('catalog.colors.custom')}
           sx={{
             ...swatchSx,
             background: 'conic-gradient(#c62828, #b7791f, #2e7d32, #00838f, #1565c0, #6a1b9a, #c62828)',
@@ -75,7 +82,7 @@ export function ProjectColorField({ value, onChange }: { value: string; onChange
             value="custom"
             checked={custom}
             onChange={() => setCustom(true)}
-            aria-label="Custom color"
+            aria-label={t('catalog.colors.customColor')}
             style={radioStyle}
           />
         </Box>
@@ -85,7 +92,7 @@ export function ProjectColorField({ value, onChange }: { value: string; onChange
             type="color"
             value={value}
             onChange={(event: ChangeEvent<HTMLInputElement>) => onChange(event.target.value)}
-            aria-label="Custom color value"
+            aria-label={t('catalog.colors.customValue')}
             sx={{
               width: 48,
               height: SWATCH + 4,
@@ -102,7 +109,7 @@ export function ProjectColorField({ value, onChange }: { value: string; onChange
       {/* Swatch names are otherwise only in `title` tooltips, which keyboard and touch users never see. */}
       {selectedName && (
         <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 1 }}>
-          Selected: {selectedName}
+          {t('catalog.colors.selected', { name: selectedName })}
         </Typography>
       )}
     </Box>

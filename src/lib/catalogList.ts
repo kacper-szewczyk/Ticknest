@@ -6,13 +6,6 @@ export type CatalogRecord = Catalog[CatalogKind][number]
 
 export const CATALOG_KINDS: readonly CatalogKind[] = ['clients', 'projects', 'tasks']
 
-/** Singular and plural nouns for each catalog tab, e.g. for "Add client" or "No projects yet". */
-export const CATALOG_NOUNS: Record<CatalogKind, { one: string; many: string }> = {
-  clients: { one: 'client', many: 'clients' },
-  projects: { one: 'project', many: 'projects' },
-  tasks: { one: 'task', many: 'tasks' },
-}
-
 export type CatalogListFilters = { query: string; showArchived: boolean }
 
 /** Records hidden only by the archived toggle stay out of both counts, so "N of M" reflects the search alone. */
@@ -51,16 +44,17 @@ export function activeProjectCounts(projects: Catalog['projects']): Map<string, 
 
 /**
  * Options for a picker of active records. A record the form already points at stays listed even when it is
- * archived, so saving an unrelated change doesn't silently drop it.
+ * archived, so saving an unrelated change doesn't silently drop it; its label ends with `archivedSuffix`.
  */
 export function selectableRecords<T extends { id: string; name: string; archived: boolean }>(
   records: readonly T[],
   currentId: string | null | undefined,
+  archivedSuffix = '(archived)',
 ): Array<T & { label: string }> {
   return records
     .filter((record) => !record.archived || record.id === currentId)
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }))
-    .map((record) => ({ ...record, label: record.archived ? `${record.name} (archived)` : record.name }))
+    .map((record) => ({ ...record, label: record.archived ? `${record.name} ${archivedSuffix}` : record.name }))
 }
 
 /** The text a project search matches: its name, its client's name, and its description. */
