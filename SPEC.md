@@ -27,7 +27,7 @@ This is an independent product. It must not use Clockify branding, proprietary a
 ## 4. Users and roles
 
 - **Workspace owner:** creates the workspace, manages members and workspace settings, and can edit all workspace time entries and projects.
-- **Manager:** a member who can also read every workspace time entry, run reports on all users, create, edit, and delete budgets for any member, and (with time off on) approve or reject other people's leave and change other members' leave allowances. Managers track and edit only their own time and cannot manage clients, projects, tasks, invitations, members, or workspace settings. The owner promotes members to manager and demotes them back; invitations always join as members.
+- **Manager:** a member who can also read every workspace time entry, run reports on all users, create, edit, and delete budgets for any member, and (with time off on) approve or reject other people's leave and change other members' leave allowances. Managers also create, edit, archive, and restore clients, projects, and tasks. They track and edit only their own time and cannot manage invitations, members, or workspace settings. The owner promotes members to manager and demotes them back; invitations always join as members.
 - **Member:** tracks and edits their own time; views shared clients, projects, and tasks.
 - A user may belong to multiple workspaces. The active workspace is selected in the application.
 - There is no configurable permission matrix beyond these three roles.
@@ -69,12 +69,13 @@ This is an independent product. It must not use Clockify branding, proprietary a
 
 ### 5.4 Clients, projects, and tasks
 
-- Workspace owners can create, edit, archive, and restore clients and projects; members can view and select active ones.
+- Workspace owners and managers can create, edit, archive, and restore clients, projects, and tasks; members can view and select active ones.
 - A project belongs to one client (optional); tasks belong to one project.
 - Project fields: name, optional client, description, active/archived state, color, and optional time estimate.
 - Task fields: name, project, active/archived state, and optional time estimate.
 - Archived records remain attached to historical entries but cannot be selected for new entries.
 - No rates, budgets in currency, or invoicing in the first release.
+- Behind the build flag `VITE_FEATURE_INVOICING_ENABLED` (off unless set to `true`), a client can have optional billing details for invoicing: billed as a company (legal name, defaulting to the client name; tax ID kind: Polish NIP, EU VAT number, other tax number, or none; tax ID) or as a private person (first and last name); street, postcode, city, country (ISO 3166-1 alpha-2, Poland by default), invoice email, and currency (ISO 4217, or empty for the workspace default, which arrives with rates). The form checks the NIP checksum and that an EU VAT number starts with an EU country prefix; incomplete details can still be saved. Each active client in the list, and the client drawer, notes what an automatic invoice still needs, such as "Automatic invoices need: tax ID, address": a company needs a tax ID unless its kind is none, a person a first and last name, and both a country and a full address. Nothing else is blocked. A company's details are readable by every member, since they are public records; a private person's name, address, and email are readable only by owners and managers. With the flag off, the client form and data are unchanged.
 
 ### 5.5 Workspace and membership
 
@@ -154,7 +155,8 @@ All workspace-owned documents are scoped under a workspace ID. Exact collection 
 - `workspaces/{workspaceId}`: name, owner UID, week start, created/updated timestamps.
 - `workspaces/{workspaceId}/members/{uid}`: role (`owner`, `manager`, or `member`), joined timestamp, display-name snapshot, timezone snapshot taken when the member creates or joins the workspace.
 - `workspaces/{workspaceId}/invitations/{inviteId}`: email, role, token hash, expiry, creator, status.
-- `workspaces/{workspaceId}/clients/{clientId}`: name, archived flag, timestamps.
+- `workspaces/{workspaceId}/clients/{clientId}`: name, archived flag, optional billing details, timestamps.
+- `workspaces/{workspaceId}/clientPersonBilling/{clientId}`: a private-person client's name, address, and invoice email.
 - `workspaces/{workspaceId}/projects/{projectId}`: name, client ID, description, color, estimate, archived flag, timestamps.
 - `workspaces/{workspaceId}/tasks/{taskId}`: project ID, name, estimate, archived flag, timestamps.
 - `workspaces/{workspaceId}/timeEntries/{entryId}`: user UID, user-name snapshot, description, client/project/task IDs and display snapshots, `startAt`, nullable `endAt`, the IANA time zone the timer was started in (`startTimeZone`, set on timer start only), an `autoStopped` flag set only by the scheduled auto-stop, billable boolean, created/updated timestamps, optional deleted/archive marker if soft deletion is used.
@@ -172,7 +174,7 @@ Use server timestamps for audit fields. Store instants as Firestore timestamps. 
 - A user may read workspace data only if they have an active membership record for that workspace.
 - Members and managers may create and change only their own time entries; owners may manage all workspace entries. Owners and managers may read all workspace entries. Validate allowed fields, types, timestamps, and workspace scope in rules and trusted functions.
 - Members and managers cannot write membership, invitation, or workspace-owner fields directly. Only the owner can change a member's role, through a trusted callable.
-- Only the owner can manage clients, projects, tasks, invites, members, and workspace settings. Managers can additionally manage budgets and decide other people's time off. Time-off writes go only through trusted callables, which enforce status transitions, approver eligibility (nobody decides their own request), overlap, and over-allowance marking.
+- Only the owner can manage invites, members, and workspace settings. Owners and managers manage clients, projects, and tasks; managers can additionally manage budgets and decide other people's time off. Time-off writes go only through trusted callables, which enforce status transitions, approver eligibility (nobody decides their own request), overlap, and over-allowance marking.
 - Invitation tokens must be high entropy, stored as hashes, expire, and be single-use. Do not expose open invitation enumeration.
 - Restrict Firebase API keys by app/domain where supported; document that Firebase client API keys are identifiers, not secrets.
 - Include a security rules test matrix and emulator-based verification before release.

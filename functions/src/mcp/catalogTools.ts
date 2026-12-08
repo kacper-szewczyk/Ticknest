@@ -1,6 +1,6 @@
 // MCP tools that create and change clients, projects and tasks. They write as the connected user, the way the
 // app's catalog editor does (`saveCatalogRecord` in src/lib/catalog.ts), so firestore.rules limit them to the
-// workspace owner as they limit the app. Deleting is left out: archive instead.
+// workspace owner and managers as they limit the app. Deleting is left out: archive instead.
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import {
   collection,
@@ -52,9 +52,9 @@ const projectFields = {
 const createAnnotations = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false }
 const updateAnnotations = { readOnlyHint: false, destructiveHint: true, idempotentHint: true, openWorldHint: false }
 
-function ownerOnly(access: WorkspaceAccess): void {
-  if (access.role !== 'owner') {
-    throw new ToolInputError('Only the workspace owner can add or change clients, projects and tasks.')
+function catalogManagersOnly(access: WorkspaceAccess): void {
+  if (access.role !== 'owner' && access.role !== 'manager') {
+    throw new ToolInputError('Only the workspace owner and managers can add or change clients, projects and tasks.')
   }
 }
 
@@ -113,7 +113,7 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
   const open = async (id: string) => {
     const firestore = await context.firestore()
     const access = await loadAccess(firestore, context.uid, id)
-    ownerOnly(access)
+    catalogManagersOnly(access)
     return { firestore, workspace: access.workspaceId }
   }
 
@@ -140,7 +140,7 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
     'create_client',
     {
       title: 'Add a client',
-      description: 'Adds a client to a workspace. Only the workspace owner can.',
+      description: 'Adds a client to a workspace. Only the workspace owner and managers can.',
       inputSchema: { workspaceId, name },
       annotations: createAnnotations,
     },
@@ -155,7 +155,8 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
     'update_client',
     {
       title: 'Change a client',
-      description: 'Renames, archives or restores a client. Pass only the fields to change. Only the owner can.',
+      description:
+        'Renames, archives or restores a client. Pass only the fields to change. Only the owner and managers can.',
       inputSchema: {
         workspaceId,
         clientId: z.string().describe('A client ID from list_catalog.'),
@@ -178,7 +179,7 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
     'create_project',
     {
       title: 'Add a project',
-      description: 'Adds a project to a workspace, optionally for a client. Only the workspace owner can.',
+      description: 'Adds a project to a workspace, optionally for a client. Only the workspace owner and managers can.',
       inputSchema: {
         workspaceId,
         name,
@@ -207,7 +208,7 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
       title: 'Change a project',
       description:
         'Changes a project’s name, client, description, color or estimate, or archives or restores it. Pass only ' +
-        'the fields to change. Existing time entries keep the names they were logged with. Only the owner can.',
+        'the fields to change. Existing time entries keep the names they were logged with. Only the owner and managers can.',
       inputSchema: {
         workspaceId,
         projectId: z.string().describe('A project ID from list_catalog.'),
@@ -242,7 +243,7 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
       title: 'Add a task',
       description:
         'Adds a task to a project. Time logged against it is billable by default when billable is true. Only the ' +
-        'workspace owner can.',
+        'workspace owner and managers can.',
       inputSchema: {
         workspaceId,
         projectId: z.string().describe('The project it belongs to, an ID from list_catalog.'),
@@ -274,7 +275,7 @@ export function registerCatalogTools(server: McpServer, context: ToolContext): v
       title: 'Change a task',
       description:
         'Changes a task’s name, project, billable default or estimate, or archives or restores it. Pass only the ' +
-        'fields to change. Existing time entries keep the names they were logged with. Only the owner can.',
+        'fields to change. Existing time entries keep the names they were logged with. Only the owner and managers can.',
       inputSchema: {
         workspaceId,
         taskId: z.string().describe('A task ID from list_catalog.'),

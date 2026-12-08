@@ -22,4 +22,6 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_TIME_OFF_ENABLED?: string
   /** `true` shows Connected apps in Settings. Set it with `ENABLE_MCP=true` in `functions/.env`. Anything else hides it. */
   readonly VITE_FEATURE_MCP_ENABLED?: string
+  /** `true` shows clients' billing details for invoicing. Anything else hides them. */
+  readonly VITE_FEATURE_INVOICING_ENABLED?: string
 }

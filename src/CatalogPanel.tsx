@@ -14,7 +14,8 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { CatalogEditor } from './CatalogEditor'
-import { setCatalogArchived, subscribeToCatalog, type Catalog } from './lib/catalog'
+import { MissingInvoiceNote } from './ClientBillingFields'
+import { setCatalogArchived, subscribeToCatalog, subscribeToPersonBilling, type Catalog } from './lib/catalog'
 import {
   CATALOG_KINDS,
   CATALOG_NOUNS,
@@ -27,7 +28,9 @@ import {
   type CatalogKind,
   type CatalogRecord,
 } from './lib/catalogList'
+import { missingInvoiceFields, type PersonBillingDetails } from './lib/clientBilling'
 import { readableError } from './lib/errors'
+import { isFeatureEnabled } from './lib/featureFlags'
 import { formatHoursInput } from './lib/hours'
 import { BillableChip, EmptyText, FormMessage, SectionCard, SectionHeading } from './ui'
 
@@ -49,9 +52,13 @@ type Task = Catalog['tasks'][number]
 
 const capitalize = (text: string) => text[0].toUpperCase() + text.slice(1)
 
-// Owners create, edit, archive, and restore the clients, projects, and tasks that members track time against.
+// Owners and managers create, edit, archive, and restore the clients, projects, and tasks that members track time
+// against. With the `invoicing` feature they also keep clients' billing details here.
 export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
+  const invoicing = isFeatureEnabled('invoicing')
   const [catalog, setCatalog] = useState<Catalog | undefined>()
+  // Private persons' billing details; undefined while loading or when invoicing is off.
+  const [personBilling, setPersonBilling] = useState<Map<string, PersonBillingDetails> | undefined>()
   const [kind, setKind] = useState<CatalogKind>('clients')
   const [query, setQuery] = useState('')
   const [showArchived, setShowArchived] = useState(false)
@@ -66,6 +73,12 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
   const [pending, setPending] = useState(false)
 
   useEffect(() => subscribeToCatalog(workspaceId, setCatalog, (issue) => setError(readableError(issue))), [workspaceId])
+  useEffect(() => {
+    if (!invoicing) return
+    return subscribeToPersonBilling(workspaceId, setPersonBilling, (issue) => setError(readableError(issue)))
+  }, [invoicing, workspaceId])
+  // The editor waits for persons' details too, so saving a person client never blanks details that were still loading.
+  const editorReady = !!catalog && (!invoicing || !!personBilling)
 
   const nouns = CATALOG_NOUNS[kind]
   const records: readonly CatalogRecord[] = catalog?.[kind] ?? []
@@ -314,6 +327,16 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
                     record={record}
                     noun={nouns.one}
                     detail={detailFor(record)}
+                    note={
+                      invoicing && personBilling && !record.archived ? (
+                        <MissingInvoiceNote
+                          missing={missingInvoiceFields(
+                            (record as Catalog['clients'][number]).billing,
+                            personBilling.get(record.id),
+                          )}
+                        />
+                      ) : undefined
+                    }
                     onOpen={() => openEditor(record)}
                     onMenu={(anchor) => setMenu({ anchor, record })}
                   />
@@ -331,7 +354,7 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
         </MenuItem>
       </Menu>
 
-      {catalog && (
+      {catalog && editorReady && (
         <CatalogEditor
           key={editor.key}
           open={editor.open}
@@ -340,6 +363,7 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
           defaultProjectId={editor.defaultProjectId}
           workspaceId={workspaceId}
           catalog={catalog}
+          personBilling={invoicing ? personBilling : undefined}
           onClose={closeEditor}
           onSaved={(message) => {
             closeEditor()
@@ -470,6 +494,7 @@ function CatalogRow({
   billable = false,
   color,
   estimateMinutes,
+  note,
   onOpen,
   onMenu,
 }: {
@@ -482,6 +507,8 @@ function CatalogRow({
   /** Shows a color dot before the name. */
   color?: string
   estimateMinutes?: number | null
+  /** A line under the detail, such as what a client's invoices still need. */
+  note?: ReactNode
   onOpen: () => void
   onMenu: (anchor: HTMLElement) => void
 }) {
@@ -546,6 +573,7 @@ function CatalogRow({
               {detail}
             </Typography>
           )}
+          {note}
         </Box>
         {estimate && (
           <Typography

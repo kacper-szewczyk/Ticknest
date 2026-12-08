@@ -28,7 +28,7 @@ describe('canOpenView with budgets on', () => {
     expect(openViews({ ...OWNER, timeOffEnabled: true })).toEqual([...WORKSPACE_VIEWS])
   })
 
-  it('opens budget management but not the catalog or members to managers', () => {
+  it('opens budget management and the catalog but not members to managers', () => {
     expect(openViews(MANAGER)).toEqual([
       'timesheet',
       'dashboard',
@@ -36,6 +36,7 @@ describe('canOpenView with budgets on', () => {
       'my-budgets',
       'team-budgets',
       'budgets',
+      'catalog',
       'settings',
     ])
   })

@@ -338,15 +338,22 @@ test('continues an earlier entry', async () => {
   await tool(memberToken, 'stop_timer', { workspaceId })
 })
 
-test('only the owner adds and changes clients, projects and tasks', async () => {
-  for (const token of [memberToken, managerToken]) {
-    const result = await tool(token, 'create_client', { workspaceId, name: 'Birch' })
-    assert.match(result.error, /Only the workspace owner/)
-    assert.match(
-      (await tool(token, 'update_task', { workspaceId, taskId: 'design', archived: true })).error,
-      /Only the workspace owner/,
-    )
-  }
+test('only the owner and managers add and change clients, projects and tasks', async () => {
+  const refused = await tool(memberToken, 'create_client', { workspaceId, name: 'Birch' })
+  assert.match(refused.error, /Only the workspace owner and managers/)
+  assert.match(
+    (await tool(memberToken, 'update_task', { workspaceId, taskId: 'design', archived: true })).error,
+    /Only the workspace owner and managers/,
+  )
+
+  const { client: managed } = await tool(managerToken, 'create_client', { workspaceId, name: 'Cedar' })
+  assert.equal(managed.name, 'Cedar')
+  const archivedByManager = await tool(managerToken, 'update_client', {
+    workspaceId,
+    clientId: managed.id,
+    archived: true,
+  })
+  assert.equal(archivedByManager.client.archived, true)
 
   const { client } = await tool(ownerToken, 'create_client', { workspaceId, name: '  Birch ' })
   assert.deepEqual([client.name, client.archived], ['Birch', false])

@@ -918,5 +918,50 @@
     "loading": "Wczytywanie członków…",
     "pastMembers": "Byli członkowie",
     "removedMember": "{{email}} · Usunięto"
+  },
+  "clientBilling": {
+    "heading": "Dane do faktury",
+    "intro": "Opcjonalne. Faktura wymaga nazwy, NIP-u i adresu nabywcy.",
+    "add": "Dodaj dane do faktury",
+    "remove": "Usuń dane do faktury",
+    "buyerType": "Nabywca",
+    "company": "Firma",
+    "person": "Osoba prywatna",
+    "legalName": "Pełna nazwa",
+    "legalNameHelp": "Zostaw puste, aby użyć nazwy klienta.",
+    "taxIdKind": "Rodzaj identyfikatora podatkowego",
+    "taxIdKinds": {
+      "nip": "NIP",
+      "euVat": "Numer VAT UE",
+      "other": "Inny numer podatkowy",
+      "none": "Brak"
+    },
+    "taxId": "Identyfikator podatkowy",
+    "firstName": "Imię",
+    "lastName": "Nazwisko",
+    "street": "Ulica i numer",
+    "postcode": "Kod pocztowy",
+    "city": "Miejscowość",
+    "country": "Kraj",
+    "email": "E-mail do faktur",
+    "currency": "Waluta",
+    "currencyDefault": "Domyślna waluta obszaru roboczego",
+    "currencyHelp": "Zostaw domyślną, chyba że ten klient płaci w innej walucie.",
+    "personPrivacy": "Imię, nazwisko, adres i e-mail osoby prywatnej widzą tylko właściciel i menedżerowie.",
+    "errors": {
+      "nip": "Wpisz poprawny NIP: 10 cyfr z prawidłową cyfrą kontrolną.",
+      "euVat": "Wpisz numer VAT UE zaczynający się od kodu kraju, np. DE123456789.",
+      "email": "Wpisz poprawny adres e-mail.",
+      "country": "Wybierz kraj.",
+      "currency": "Wybierz walutę."
+    },
+    "missingNote": "Do automatycznych faktur brakuje: {{fields}}",
+    "missing": {
+      "billingDetails": "danych do faktury",
+      "name": "imienia i nazwiska",
+      "taxId": "identyfikatora podatkowego",
+      "address": "adresu",
+      "country": "kraju"
+    }
   }
 }

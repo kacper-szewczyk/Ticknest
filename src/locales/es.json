@@ -894,5 +894,50 @@
     "loading": "Cargando miembros…",
     "pastMembers": "Miembros anteriores",
     "removedMember": "{{email}} · Quitado"
+  },
+  "clientBilling": {
+    "heading": "Datos de facturación",
+    "intro": "Opcional. Las facturas necesitan la razón social, el número fiscal y la dirección de quien pagas.",
+    "add": "Añadir datos de facturación",
+    "remove": "Quitar datos de facturación",
+    "buyerType": "Se factura a",
+    "company": "Empresa",
+    "person": "Particular",
+    "legalName": "Razón social",
+    "legalNameHelp": "Déjalo vacío para usar el nombre del cliente.",
+    "taxIdKind": "Tipo de identificación fiscal",
+    "taxIdKinds": {
+      "nip": "NIP polaco",
+      "euVat": "Número de IVA de la UE",
+      "other": "Otro número fiscal",
+      "none": "Sin identificación fiscal"
+    },
+    "taxId": "Identificación fiscal",
+    "firstName": "Nombre",
+    "lastName": "Apellidos",
+    "street": "Calle y número",
+    "postcode": "Código postal",
+    "city": "Ciudad",
+    "country": "País",
+    "email": "Correo para facturas",
+    "currency": "Moneda",
+    "currencyDefault": "Moneda predeterminada del espacio de trabajo",
+    "currencyHelp": "Deja la predeterminada salvo que este cliente pague en otra moneda.",
+    "personPrivacy": "El nombre, la dirección y el correo de un particular solo los ven el propietario y los responsables.",
+    "errors": {
+      "nip": "Escribe un NIP válido: 10 dígitos con el dígito de control correcto.",
+      "euVat": "Escribe un número de IVA de la UE que empiece por el código del país, como DE123456789.",
+      "email": "Escribe un correo electrónico válido.",
+      "country": "Elige un país.",
+      "currency": "Elige una moneda."
+    },
+    "missingNote": "Para facturar automáticamente falta: {{fields}}",
+    "missing": {
+      "billingDetails": "datos de facturación",
+      "name": "nombre y apellidos",
+      "taxId": "identificación fiscal",
+      "address": "dirección",
+      "country": "país"
+    }
   }
 }

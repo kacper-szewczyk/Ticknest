@@ -9,6 +9,7 @@ import Stack from '@mui/material/Stack'
 import Switch from '@mui/material/Switch'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
+import { ClientBillingFields } from './ClientBillingFields'
 import { saveCatalogRecord, type Catalog, type CatalogInput } from './lib/catalog'
 import {
   CATALOG_NOUNS,
@@ -17,6 +18,16 @@ import {
   type CatalogKind,
   type CatalogRecord,
 } from './lib/catalogList'
+import {
+  billingDraftFrom,
+  billingFromDraft,
+  emptyBillingDraft,
+  missingInvoiceFieldsForDraft,
+  validateBillingDraft,
+  type BillingDraft,
+  type BillingErrors,
+  type PersonBillingDetails,
+} from './lib/clientBilling'
 import { readableError } from './lib/errors'
 import { ESTIMATE_HOURS, formatHoursInput, parseHoursInput } from './lib/hours'
 import { DEFAULT_PROJECT_COLOR } from './lib/projectColors'
@@ -52,6 +63,8 @@ type Draft = {
   color: string
   estimate: string
   billable: boolean
+  /** A client's billing details, or null for none. Used only with the `invoicing` feature. */
+  billing: BillingDraft | null
 }
 type Field = 'name' | 'projectId' | 'estimate'
 type FieldErrors = Partial<Record<Field, string>>
@@ -61,6 +74,7 @@ function initialDraft(
   catalog: Catalog,
   record: CatalogRecord | undefined,
   defaultProjectId: string,
+  personBilling: ReadonlyMap<string, PersonBillingDetails> | undefined,
 ): Draft {
   const draft: Draft = {
     name: record?.name ?? '',
@@ -70,6 +84,7 @@ function initialDraft(
     color: DEFAULT_PROJECT_COLOR,
     estimate: '',
     billable: false,
+    billing: null,
   }
   if (!record) return draft
   if (kind === 'projects') {
@@ -91,6 +106,12 @@ function initialDraft(
       billable: task?.billable ?? false,
     }
   }
+  if (kind === 'clients') {
+    const client = catalog.clients.find((item) => item.id === record.id)
+    if (client?.billing) {
+      return { ...draft, billing: billingDraftFrom(client.billing, personBilling?.get(record.id)) }
+    }
+  }
   return draft
 }
 
@@ -104,7 +125,8 @@ function parseEstimate(text: string): number | null | undefined {
 /**
  * The create and edit form for one client, project, or task, in a side drawer so the list stays in place. Pass
  * `record` to edit it, or `defaultProjectId` to start a new task in that project; the parent remounts this component
- * for each opening, so the form starts from that record.
+ * for each opening, so the form starts from that record. Pass `personBilling` (the `invoicing` feature) to show a
+ * client's billing details.
  */
 export function CatalogEditor({
   open,
@@ -113,6 +135,7 @@ export function CatalogEditor({
   defaultProjectId = '',
   workspaceId,
   catalog,
+  personBilling,
   onClose,
   onSaved,
 }: {
@@ -122,12 +145,16 @@ export function CatalogEditor({
   defaultProjectId?: string
   workspaceId: string
   catalog: Catalog
+  /** Private persons' billing details by client ID; undefined when the `invoicing` feature is off. */
+  personBilling?: ReadonlyMap<string, PersonBillingDetails>
   onClose: () => void
   onSaved: (message: string) => void
 }) {
-  const [initial] = useState(() => initialDraft(kind, catalog, record, defaultProjectId))
+  const [initial] = useState(() => initialDraft(kind, catalog, record, defaultProjectId, personBilling))
   const [draft, setDraft] = useState(initial)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
+  const [billingErrors, setBillingErrors] = useState<BillingErrors>({})
+  const showsBilling = kind === 'clients' && personBilling !== undefined
   const [error, setError] = useState('')
   const [pending, setPending] = useState(false)
 
@@ -147,6 +174,13 @@ export function CatalogEditor({
     }
   }
 
+  function updateBilling(changes: Partial<BillingDraft>, ...cleared: (keyof BillingErrors)[]) {
+    setDraft((current) => (current.billing ? { ...current, billing: { ...current.billing, ...changes } } : current))
+    if (cleared.some((field) => billingErrors[field])) {
+      setBillingErrors((current) => ({ ...current, ...Object.fromEntries(cleared.map((field) => [field, undefined])) }))
+    }
+  }
+
   function requestClose() {
     if (pending) return
     if (dirty && !window.confirm(`Discard your changes to this ${noun}?`)) return
@@ -162,7 +196,9 @@ export function CatalogEditor({
     if (kind === 'tasks' && !draft.projectId) errors.projectId = 'Choose the project this task belongs to.'
     if (estimateMinutes === undefined) errors.estimate = 'Enter hours like 7.5 or 7:30.'
     setFieldErrors(errors)
-    if (Object.keys(errors).length > 0) return
+    const billingIssues = showsBilling && draft.billing ? validateBillingDraft(draft.billing) : {}
+    setBillingErrors(billingIssues)
+    if (Object.keys(errors).length > 0 || Object.keys(billingIssues).length > 0) return
 
     const input: CatalogInput = {
       name: draft.name,
@@ -172,6 +208,7 @@ export function CatalogEditor({
       color: draft.color,
       estimateMinutes,
       billable: draft.billable,
+      ...(showsBilling ? { billing: draft.billing ? billingFromDraft(draft.billing) : null } : {}),
     }
     setPending(true)
     try {
@@ -333,6 +370,20 @@ export function CatalogEditor({
               }
               label="Billable"
               sx={{ justifySelf: 'start' }}
+            />
+          )}
+          {showsBilling && (
+            <ClientBillingFields
+              draft={draft.billing}
+              errors={billingErrors}
+              clientName={draft.name}
+              missing={missingInvoiceFieldsForDraft(draft.billing)}
+              onAdd={() => update({ billing: emptyBillingDraft() })}
+              onRemove={() => {
+                update({ billing: null })
+                setBillingErrors({})
+              }}
+              onChange={updateBilling}
             />
           )}
         </Box>
