@@ -41,6 +41,7 @@ import {
   invoiceTotalMinor,
   invoicedEntryStatus,
   lineKey,
+  lineGrossMinor,
   lineTotalMinor,
   minorText,
   quantityText,
@@ -318,13 +319,24 @@ export async function previewInvoice(
   return (await buildPreview(db, workspaceRef, request)).preview
 }
 
-function positionFor(line: Pick<InvoiceLine, 'name' | 'quantityHundredths' | 'priceNetMinor'>, tax: InvoiceTaxRate) {
+type PositionLine = Pick<InvoiceLine, 'name' | 'quantityHundredths' | 'priceNetMinor' | 'totalNetMinor'>
+
+/**
+ * A Fakturownia position. Fakturownia requires the gross total and derives the rest from it, so the totals are sent
+ * as the preview computes them: the net total, and the gross total that rounds back to it.
+ */
+function positionFor(
+  line: PositionLine,
+  tax: InvoiceTaxRate,
+  totalGrossMinor = lineGrossMinor(line.totalNetMinor, tax),
+) {
   return {
     name: line.name,
     quantity: quantityText(line.quantityHundredths),
     quantity_unit: 'h',
-    // Fakturownia computes the totals from the quantity and the net unit price, as the preview does.
     price_net: minorText(line.priceNetMinor),
+    total_price_net: minorText(line.totalNetMinor),
+    total_price_gross: minorText(totalGrossMinor),
     tax,
   }
 }
@@ -624,9 +636,15 @@ export async function correctFakturowniaInvoice(
     const positions = corrected
       .filter(({ before, after }) => before.quantityHundredths !== after.quantityHundredths)
       .map(({ before, after }) => {
-        const difference = after.quantityHundredths - before.quantityHundredths
+        // The difference position is after minus before, so its totals match the two attributes exactly.
+        const difference = {
+          ...after,
+          quantityHundredths: after.quantityHundredths - before.quantityHundredths,
+          totalNetMinor: after.totalNetMinor - before.totalNetMinor,
+        }
+        const grossDifference = lineGrossMinor(after.totalNetMinor, tax) - lineGrossMinor(before.totalNetMinor, tax)
         return {
-          ...positionFor({ ...after, quantityHundredths: difference }, tax),
+          ...positionFor(difference, tax, grossDifference),
           kind: 'correction',
           correction_before_attributes: { ...positionFor(before, tax), kind: 'correction_before' },
           correction_after_attributes: { ...positionFor(after, tax), kind: 'correction_after' },
@@ -637,7 +655,12 @@ export async function correctFakturowniaInvoice(
     let created: Awaited<ReturnType<typeof createInvoice>> | null = null
     // Changes that do not move a line's rounded quantity need no correction document, only new records.
     if (positions.length > 0) {
+      // Fakturownia needs the buyer on a correction too. It repeats the corrected invoice's buyer as Fakturownia
+      // stored it, which stays right even if the client's billing details changed since.
+      const original = await getInvoice(account, invoice.externalId)
       created = await createInvoice(account, {
+        ...original.buyer,
+        ...(original.clientId === null ? {} : { client_id: original.clientId }),
         kind: 'correction',
         invoice_id: invoice.externalId,
         from_invoice_id: invoice.externalId,

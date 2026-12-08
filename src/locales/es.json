@@ -1126,6 +1126,7 @@
         "unauthorized": "Fakturownia rechazó el token de API. Compruébalo o vuelve a conectar la cuenta.",
         "notFound": "Fakturownia no encontró esta cuenta o factura. Comprueba la dirección de la cuenta.",
         "validation": "Fakturownia no aceptó la factura:",
+        "noSeller": "Fakturownia no tiene vendedor para esta factura. Añade los datos de tu empresa en Fakturownia, en Ustawienia › Dane firmy, y vuelve a intentarlo.",
         "unavailable": "No se puede conectar con Fakturownia. Inténtalo más tarde.",
         "unexpected": "Fakturownia devolvió una respuesta inesperada. Inténtalo más tarde."
       }

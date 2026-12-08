@@ -4,8 +4,12 @@
 /** A connected account: the subdomain of `SUBDOMAIN.fakturownia.pl` and its API token. */
 export type FakturowniaAccount = { subdomain: string; apiToken: string }
 
-/** What went wrong, mapped from the HTTP status. `messages` are Fakturownia's own validation messages. */
-export type FakturowniaErrorKind = 'unauthorized' | 'notFound' | 'validation' | 'unavailable' | 'unexpected'
+/**
+ * What went wrong, mapped from the HTTP status. `messages` are Fakturownia's own validation messages. `noSeller` is a
+ * validation error for an account without company details, which Fakturownia needs for the seller on every invoice.
+ */
+export type FakturowniaErrorKind =
+  'unauthorized' | 'notFound' | 'validation' | 'noSeller' | 'unavailable' | 'unexpected'
 
 export class FakturowniaError extends Error {
   constructor(
@@ -78,10 +82,13 @@ async function request(
   } catch {
     parsed = null
   }
-  if (!response.ok) throw new FakturowniaError(errorKind(response.status), response.status, validationMessages(parsed))
   // Some endpoints answer 200 with `{"status": "error"}`; treat that as a validation error.
-  if (parsed && typeof parsed === 'object' && (parsed as { code?: unknown }).code === 'error') {
-    throw new FakturowniaError('validation', response.status, validationMessages(parsed))
+  const failedOk = parsed !== null && typeof parsed === 'object' && (parsed as { code?: unknown }).code === 'error'
+  if (!response.ok || failedOk) {
+    const kind = response.ok ? 'validation' : errorKind(response.status)
+    const messages = validationMessages(parsed)
+    const noSeller = kind === 'validation' && messages.some((message) => message.startsWith('seller_name:'))
+    throw new FakturowniaError(noSeller ? 'noSeller' : kind, response.status, messages)
   }
   return parsed
 }
@@ -99,6 +106,9 @@ export type FakturowniaInvoice = {
   token: string | null
   govStatus: string | null
   govId: string | null
+  /** The invoice's Fakturownia client and `buyer_*` fields, which a correction of it repeats. */
+  clientId: number | null
+  buyer: Record<string, string | boolean>
 }
 
 export function readInvoice(value: unknown): FakturowniaInvoice {
@@ -112,6 +122,13 @@ export function readInvoice(value: unknown): FakturowniaInvoice {
     token: text('token'),
     govStatus: text('gov_status'),
     govId: text('gov_id'),
+    clientId: typeof data.client_id === 'number' ? data.client_id : null,
+    buyer: Object.fromEntries(
+      Object.entries(data).filter(
+        (entry): entry is [string, string | boolean] =>
+          entry[0].startsWith('buyer_') && (typeof entry[1] === 'string' || typeof entry[1] === 'boolean'),
+      ),
+    ),
   }
 }
 
@@ -123,7 +140,7 @@ export async function createInvoice(
   return readInvoice(await request(account, 'POST', '/invoices.json', { invoice }))
 }
 
-/** `GET /invoices/{id}.json`, for its number and KSeF status. */
+/** `GET /invoices/{id}.json`, for its number, KSeF status and buyer. */
 export async function getInvoice(account: FakturowniaAccount, id: number): Promise<FakturowniaInvoice> {
   return readInvoice(await request(account, 'GET', `/invoices/${id}.json`))
 }

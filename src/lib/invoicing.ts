@@ -248,6 +248,7 @@ const INVOICING_REASONS = [
   'fakturownia.unauthorized',
   'fakturownia.notFound',
   'fakturownia.validation',
+  'fakturownia.noSeller',
   'fakturownia.unavailable',
   'fakturownia.unexpected',
 ] as const

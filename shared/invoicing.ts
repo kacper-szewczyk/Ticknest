@@ -64,6 +64,16 @@ export function lineTotalMinor(quantityHundredths: number, priceNetMinor: number
   return Math.sign(quantityHundredths) * Math.round(total)
 }
 
+/**
+ * A line's gross total in minor units: the net total plus its VAT, rounded half away from zero. Exempt (zw) and
+ * not-subject (np) lines carry no VAT. Dividing the result by 1 + rate always rounds back to the same net total.
+ */
+export function lineGrossMinor(totalNetMinor: number, tax: InvoiceTaxRate): number {
+  const percent = tax === 'zw' || tax === 'np' ? 0 : Number(tax)
+  const vat = Math.sign(totalNetMinor) * Math.round((Math.abs(totalNetMinor) * percent) / 100)
+  return totalNetMinor + vat
+}
+
 /** Hundredths of an hour as the decimal quantity sent to Fakturownia: 133 → "1.33". */
 export function quantityText(quantityHundredths: number): string {
   const sign = quantityHundredths < 0 ? '-' : ''

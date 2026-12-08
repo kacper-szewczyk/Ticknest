@@ -1154,6 +1154,7 @@
         "unauthorized": "Fakturownia odrzuciła kod API. Sprawdź go albo połącz konto ponownie.",
         "notFound": "Fakturownia nie znalazła tego konta ani faktury. Sprawdź adres konta.",
         "validation": "Fakturownia nie przyjęła faktury:",
+        "noSeller": "Fakturownia nie ma sprzedawcy dla tej faktury. Uzupełnij dane firmy w Fakturowni w Ustawienia › Dane firmy i spróbuj ponownie.",
         "unavailable": "Brak połączenia z Fakturownią. Spróbuj ponownie później.",
         "unexpected": "Fakturownia zwróciła nieoczekiwaną odpowiedź. Spróbuj ponownie później."
       }

@@ -1564,6 +1564,7 @@ const FAKTUROWNIA_ERROR_MESSAGES: Record<FakturowniaError['kind'], [CallableErro
   unauthorized: ['permission-denied', 'Fakturownia rejected the API token.'],
   notFound: ['not-found', 'Fakturownia could not find this account or invoice.'],
   validation: ['failed-precondition', 'Fakturownia did not accept the invoice.'],
+  noSeller: ['failed-precondition', 'Add your company details in Fakturownia first.'],
   unavailable: ['unavailable', 'Fakturownia cannot be reached. Try again later.'],
   unexpected: ['internal', 'Fakturownia returned an unexpected answer.'],
 }

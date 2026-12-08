@@ -44,7 +44,17 @@ const server = createServer((request, response) => {
     if (request.method === 'GET' && path === '/acme/invoices.json') return send(200, [])
     const single = /^\/acme\/invoices\/(\d+)\.json$/.exec(path)
     if (request.method === 'GET' && single) {
-      return send(200, { id: Number(single[1]), number: 'FV 1/04/2026', gov_status: 'ok', gov_id: 'KSEF-1' })
+      return send(200, {
+        id: Number(single[1]),
+        number: 'FV 1/04/2026',
+        gov_status: 'ok',
+        gov_id: 'KSEF-1',
+        client_id: 77,
+        buyer_name: 'Acme as invoiced',
+        buyer_tax_no: '5252445767',
+        buyer_company: true,
+        buyer_email: null,
+      })
     }
     if (request.method === 'POST' && path === '/acme/invoices.json') {
       const body = JSON.parse(raw)
@@ -266,10 +276,17 @@ test('an invoice matches its preview and its entries are not invoiced twice', as
   assert.equal(posted.buyer_name, 'Acme Sp. z o.o.')
   assert.equal(posted.buyer_tax_no, '5252445767')
   assert.deepEqual(
-    posted.positions.map((position) => [position.name, position.quantity, position.price_net, position.tax]),
+    posted.positions.map((position) => [
+      position.name,
+      position.quantity,
+      position.price_net,
+      position.total_price_net,
+      position.total_price_gross,
+      position.tax,
+    ]),
     [
-      ['Other work', '1.00', '100.00', '23'],
-      ['Website', '3.50', '150.00', '23'],
+      ['Other work', '1.00', '100.00', '100.00', '123.00', '23'],
+      ['Website', '3.50', '150.00', '525.00', '645.75', '23'],
     ],
   )
 
@@ -301,6 +318,12 @@ test('Fakturownia validation errors are passed on and nothing is recorded', asyn
   assert.equal(await invoicedOf('e5')(), undefined)
   const retried = await call(owner, 'previewFakturowniaInvoice', invoiceDraft())
   assert.deepEqual(retried.entryIds, ['e5'])
+
+  // An account without company details has no seller, which gets its own reason.
+  mock.nextPostError = { status: 422, body: { code: 'error', message: { seller_name: ['- pole nie może być puste'] } } }
+  const noSeller = await call(owner, 'createFakturowniaInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
+  assert.equal(noSeller.details.reason, 'fakturownia.noSeller')
+  assert.equal(await invoicedOf('e5')(), undefined)
 })
 
 test('an edited invoiced entry is flagged, and a correction invoice bills the change', async () => {
@@ -335,16 +358,24 @@ test('an edited invoiced entry is flagged, and a correction invoice bills the ch
   assert.equal(posted.kind, 'correction')
   assert.equal(posted.correction_reason, 'Fewer hours')
   assert.equal(typeof posted.invoice_id, 'number')
+  // The buyer is repeated from the corrected invoice as Fakturownia stored it.
+  assert.equal(posted.client_id, 77)
+  assert.equal(posted.buyer_name, 'Acme as invoiced')
+  assert.equal(posted.buyer_company, true)
+  assert.equal('buyer_email' in posted, false)
   assert.deepEqual(
     posted.positions.map((position) => [
       position.name,
       position.quantity,
+      position.total_price_gross,
       position.correction_before_attributes.quantity,
+      position.correction_before_attributes.total_price_gross,
       position.correction_after_attributes.quantity,
+      position.correction_after_attributes.total_price_gross,
     ]),
     [
-      ['Other work', '-1.00', '1.00', '0.00'],
-      ['Website', '-1.00', '3.50', '2.50'],
+      ['Other work', '-1.00', '-123.00', '1.00', '123.00', '0.00', '0.00'],
+      ['Website', '-1.00', '-184.50', '3.50', '645.75', '2.50', '461.25'],
     ],
   )
 

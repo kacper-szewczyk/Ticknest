@@ -1098,6 +1098,7 @@
         "unauthorized": "Fakturownia rejected the API token. Check it, or connect the account again.",
         "notFound": "Fakturownia could not find this account or invoice. Check the account address.",
         "validation": "Fakturownia did not accept the invoice:",
+        "noSeller": "Fakturownia has no seller for this invoice. Add your company details in Fakturownia under Settings › Company details, then try again.",
         "unavailable": "Fakturownia cannot be reached. Try again later.",
         "unexpected": "Fakturownia returned an unexpected answer. Try again later."
       }

@@ -6,6 +6,7 @@ import {
   hoursHundredths,
   invoiceTotalMinor,
   invoicedEntryStatus,
+  lineGrossMinor,
   lineKey,
   lineTotalMinor,
   normalizeSubdomain,
@@ -44,6 +45,25 @@ describe('invoice quantities', () => {
     expect(lineTotalMinor(133, 15000)).toBe(19950)
     expect(lineTotalMinor(133, 12345)).toBe(16419)
     expect(lineTotalMinor(-133, 12345)).toBe(-16419)
+  })
+
+  it('adds VAT rounded to the minor unit, none for exempt and not-subject lines', () => {
+    expect(lineGrossMinor(52500, '23')).toBe(64575)
+    expect(lineGrossMinor(16419, '23')).toBe(20195)
+    expect(lineGrossMinor(-16419, '23')).toBe(-20195)
+    expect(lineGrossMinor(10001, '8')).toBe(10801)
+    expect(lineGrossMinor(10000, '0')).toBe(10000)
+    expect(lineGrossMinor(10000, 'zw')).toBe(10000)
+    expect(lineGrossMinor(10000, 'np')).toBe(10000)
+  })
+
+  it('gives a gross total that rounds back to the same net total', () => {
+    for (const tax of ['23', '8', '5'] as const) {
+      const rate = 1 + Number(tax) / 100
+      for (let net = 1; net < 20000; net += 7) {
+        expect(Math.round(lineGrossMinor(net, tax) / rate)).toBe(net)
+      }
+    }
   })
 })
 
