@@ -71,7 +71,6 @@ export function RatesPanel({ workspaceId, currentUserId, catalog }: Props) {
         {error && <FormMessage severity="error">{error}</FormMessage>}
         {rates && (
           <DefaultsForm
-            key={`${currency}-${rates.rates.get('workspace')?.hourlyRateMinor ?? ''}`}
             workspaceId={workspaceId}
             currentUserId={currentUserId}
             currency={currency}
@@ -177,11 +176,21 @@ function DefaultsForm({
 }) {
   const { t } = useTranslation()
   const currencies = useCurrencyOptions()
-  const [currencyDraft, setCurrencyDraft] = useState(currency ?? '')
-  const [rateDraft, setRateDraft] = useState(defaultRate === null ? '' : rateInputValue(defaultRate))
+  const savedCurrency = currency ?? ''
+  const savedRate = defaultRate === null ? '' : rateInputValue(defaultRate)
+  const [currencyDraft, setCurrencyDraft] = useState(savedCurrency)
+  const [rateDraft, setRateDraft] = useState(savedRate)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+  // Reset the drafts when the stored defaults change (this save, another tab, another owner) without remounting,
+  // so the notice from a save stays on screen.
+  const [lastSaved, setLastSaved] = useState({ currency: savedCurrency, rate: savedRate })
+  if (savedCurrency !== lastSaved.currency || savedRate !== lastSaved.rate) {
+    setLastSaved({ currency: savedCurrency, rate: savedRate })
+    setCurrencyDraft(savedCurrency)
+    setRateDraft(savedRate)
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
