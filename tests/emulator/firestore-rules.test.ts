@@ -277,6 +277,49 @@ async function seedPersonClient() {
   })
 }
 
+function workspaceRate(uid: string, overrides: Record<string, unknown> = {}) {
+  return {
+    level: 'workspace',
+    currency: 'PLN',
+    hourlyRateMinor: 10000,
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  }
+}
+
+function rate(uid: string, target: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
+  return { ...target, hourlyRateMinor: 15000, updatedBy: uid, updatedAt: serverTimestamp(), ...overrides }
+}
+
+function entryRate() {
+  return {
+    userId: MEMBER.uid,
+    clientId: CLIENT_ID,
+    projectId: null,
+    startAt: PAST,
+    durationSeconds: 3600,
+    hourlyRateMinor: 15000,
+    currency: 'PLN',
+    amountMinor: 15000,
+    source: 'client',
+    discountPercent: null,
+    updatedAt: PAST,
+  }
+}
+
+async function seedRates() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    await setDoc(doc(db, WS, 'rates', 'workspace'), { ...workspaceRate(OWNER.uid), updatedAt: PAST })
+    await setDoc(doc(db, WS, 'rates', `client_${CLIENT_ID}`), {
+      ...rate(OWNER.uid, { level: 'client', clientId: CLIENT_ID }),
+      updatedAt: PAST,
+    })
+    await setDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID), entryRate())
+  })
+}
+
 describe('Firestore rules matrix', () => {
   matrix('read own users/{uid} profile', SIGNED_IN, ({ db, uid }) => getDoc(doc(db, 'users', uid)))
 
@@ -557,6 +600,72 @@ describe('Firestore rules matrix', () => {
     await deleteDoc(doc(db, WS, 'tasks', TASK_ID))
     await deleteDoc(doc(db, WS, 'projects', PROJECT_ID_IN_WORKSPACE))
     await deleteDoc(doc(db, WS, 'clients', CLIENT_ID))
+  })
+
+  matrix('read billable rates and entry amounts', CATALOG_MANAGERS, async ({ db }) => {
+    await seedRates()
+    await getDoc(doc(db, WS, 'rates', 'workspace'))
+    await getDocs(collection(db, WS, 'rates'))
+    await getDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID))
+    await getDocs(collection(db, WS, 'entryRates'))
+  })
+
+  matrix('set the default currency and every kind of rate', CATALOG_MANAGERS, async ({ db, uid }) => {
+    await setDoc(doc(db, WS, 'rates', 'workspace'), workspaceRate(uid))
+    await setDoc(doc(db, WS, 'rates', `client_${CLIENT_ID}`), rate(uid, { level: 'client', clientId: CLIENT_ID }))
+    await setDoc(
+      doc(db, WS, 'rates', `project_${PROJECT_ID_IN_WORKSPACE}`),
+      rate(uid, { level: 'project', projectId: PROJECT_ID_IN_WORKSPACE }),
+    )
+    await setDoc(doc(db, WS, 'rates', `member_${MEMBER.uid}`), rate(uid, { level: 'member', userId: MEMBER.uid }))
+    await setDoc(
+      doc(db, WS, 'rates', `memberProject_${MEMBER.uid}_${PROJECT_ID_IN_WORKSPACE}`),
+      rate(uid, { level: 'memberProject', userId: MEMBER.uid, projectId: PROJECT_ID_IN_WORKSPACE }),
+    )
+  })
+
+  matrix('clear a rate', CATALOG_MANAGERS, async ({ db }) => {
+    await seedRates()
+    await deleteDoc(doc(db, WS, 'rates', `client_${CLIENT_ID}`))
+  })
+
+  matrix('set a rate under a document ID that does not match its target', DENY_ALL, ({ db, uid }) =>
+    setDoc(doc(db, WS, 'rates', 'client_other'), rate(uid, { level: 'client', clientId: CLIENT_ID })),
+  )
+
+  matrix('set a rate for a client that does not exist', DENY_ALL, async ({ db, uid }) => {
+    await setDoc(doc(db, WS, 'rates', 'client_missing'), rate(uid, { level: 'client', clientId: 'missing' }))
+  })
+
+  matrix('set a rate for a member who does not exist', DENY_ALL, ({ db, uid }) =>
+    setDoc(doc(db, WS, 'rates', 'member_nobody'), rate(uid, { level: 'member', userId: 'nobody' })),
+  )
+
+  matrix('set a negative, fractional or oversized rate', DENY_ALL, async ({ db, uid }) => {
+    const ref = doc(db, WS, 'rates', `client_${CLIENT_ID}`)
+    const target = { level: 'client', clientId: CLIENT_ID }
+    await assertFails(setDoc(ref, rate(uid, target, { hourlyRateMinor: -1 })))
+    await assertFails(setDoc(ref, rate(uid, target, { hourlyRateMinor: 150.5 })))
+    await setDoc(ref, rate(uid, target, { hourlyRateMinor: 100_000_001 }))
+  })
+
+  matrix('set a rate with unknown fields or as someone else', DENY_ALL, async ({ db, uid }) => {
+    const ref = doc(db, WS, 'rates', `client_${CLIENT_ID}`)
+    const target = { level: 'client', clientId: CLIENT_ID }
+    await assertFails(setDoc(ref, rate(uid, target, { currency: 'EUR' })))
+    await setDoc(ref, rate(uid, target, { updatedBy: MEMBER.uid }))
+  })
+
+  matrix('set a default currency that is not an upper-case ISO code', DENY_ALL, async ({ db, uid }) => {
+    await assertFails(setDoc(doc(db, WS, 'rates', 'workspace'), workspaceRate(uid, { currency: 'pln' })))
+    await setDoc(doc(db, WS, 'rates', 'workspace'), workspaceRate(uid, { currency: '' }))
+  })
+
+  matrix('write entry amounts', DENY_ALL, async ({ db }) => {
+    await seedRates()
+    await assertFails(setDoc(doc(db, WS, 'entryRates', OWNER_ENTRY_ID), entryRate()))
+    await assertFails(updateDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID), { amountMinor: 1 }))
+    await deleteDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID))
   })
 
   matrix('start a running timer attributed to the caller', MEMBERS, ({ db, uid }) => startTimer(db, uid, `new-${uid}`))

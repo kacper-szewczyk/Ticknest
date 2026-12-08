@@ -83,6 +83,7 @@ const ClockifyImportPanel = lazy(() =>
 const ConnectedAppsPanel = lazy(() =>
   import('./ConnectedAppsPanel').then((module) => ({ default: module.ConnectedAppsPanel })),
 )
+const RatesPanel = lazy(() => import('./RatesPanel').then((module) => ({ default: module.RatesPanel })))
 const LeaveTypesPanel = lazy(() => import('./LeaveTypesPanel').then((module) => ({ default: module.LeaveTypesPanel })))
 // Setup runs once per workspace, right after it is created.
 const SetupWizard = lazy(() => import('./SetupWizard').then((module) => ({ default: module.SetupWizard })))
@@ -279,7 +280,8 @@ export function WorkspaceScreen({ user }: { user: User }) {
   const budgetsEnabled = isFeatureEnabled('budgets')
   const timeOffEnabled = isFeatureEnabled('timeOff')
   const mcpEnabled = isFeatureEnabled('mcp')
-  const viewAccess = { isOwner, seesAllEntries, budgetsEnabled, timeOffEnabled }
+  const invoicingEnabled = isFeatureEnabled('invoicing')
+  const viewAccess = { isOwner, seesAllEntries, budgetsEnabled, timeOffEnabled, invoicingEnabled }
   // Requests the signed-in owner or manager can decide, for the badge on Time-off approvals.
   const pendingLeaveCount = usePendingLeaveCount(
     timeOffEnabled && seesAllEntries ? activeWorkspace?.id : undefined,
@@ -338,6 +340,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
     },
     { value: 'budgets', label: t('nav.budgets'), icon: navIcons.budgets, section: t('nav.sectionManage') },
     { value: 'catalog', label: t('nav.catalog'), icon: navIcons.catalog, section: t('nav.sectionManage') },
+    { value: 'rates', label: t('nav.rates'), icon: navIcons.rates, section: t('nav.sectionManage') },
     { value: 'members', label: t('nav.members'), icon: navIcons.members, section: t('nav.sectionManage') },
     { value: 'settings', label: t('nav.settings'), icon: navIcons.settings, section: t('nav.sectionAccount') },
   ]
@@ -814,6 +817,16 @@ export function WorkspaceScreen({ user }: { user: User }) {
               </Suspense>
             )}
             {currentView === 'catalog' && <CatalogPanel workspaceId={activeWorkspace.id} />}
+            {currentView === 'rates' && (
+              <Suspense fallback={<LoadingState label={t('common.loading')} sx={{ py: 8 }} />}>
+                <RatesPanel
+                  key={activeWorkspace.id}
+                  workspaceId={activeWorkspace.id}
+                  currentUserId={user.uid}
+                  catalog={catalog}
+                />
+              </Suspense>
+            )}
             {currentView === 'members' && (
               <Suspense fallback={<LoadingState label={t('common.loading')} sx={{ py: 8 }} />}>
                 <MemberManagementPanel
@@ -1071,6 +1084,12 @@ const navIcons = {
   catalog: (
     <NavIcon>
       <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
+    </NavIcon>
+  ),
+  rates: (
+    <NavIcon>
+      <circle cx="12" cy="12" r="8.5" />
+      <path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8M12 16v1.5" />
     </NavIcon>
   ),
   members: (

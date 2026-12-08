@@ -144,7 +144,8 @@
     "teamTimeOff": "Ausencias del equipo",
     "pendingCount_one": "{{count}} solicitud pendiente",
     "pendingCount_many": "{{count}} solicitudes pendientes",
-    "pendingCount_other": "{{count}} solicitudes pendientes"
+    "pendingCount_other": "{{count}} solicitudes pendientes",
+    "rates": "Tarifas"
   },
   "shell": {
     "sidebar": "Barra lateral",
@@ -561,7 +562,8 @@
     "totals": {
       "totalTracked": "Total registrado",
       "billable": "Facturable",
-      "entries": "Registros"
+      "entries": "Registros",
+      "amount": "Importe facturable"
     },
     "updated": "Informe actualizado: {{total}} en total, {{billable}} facturable, {{entries}}",
     "entryCount_one": "{{count, number}} registro",
@@ -616,7 +618,9 @@
       "billable": "Facturable",
       "entries": "Registros",
       "total": "Total",
-      "share": "Porcentaje"
+      "share": "Porcentaje",
+      "amount": "Importe",
+      "currency": "Moneda"
     },
     "yes": "Sí",
     "no": "No",
@@ -649,7 +653,8 @@
       "unknownTask": "Tarea desconocida",
       "billableOnly": "Solo facturable",
       "nonBillableOnly": "Solo no facturable"
-    }
+    },
+    "noAmount": "Sin importe"
   },
   "timer": {
     "region": "Temporizador",
@@ -938,6 +943,73 @@
       "taxId": "identificación fiscal",
       "address": "dirección",
       "country": "país"
+    }
+  },
+  "rates": {
+    "kicker": "FACTURACIÓN",
+    "title": "Tarifas por hora",
+    "description": "Tarifas por hora para el tiempo facturable. Solo los propietarios y los responsables ven las tarifas y los importes.",
+    "defaultCurrency": "Moneda predeterminada",
+    "defaultCurrencyHelp": "Las entradas se facturan en la moneda de su cliente o en esta. Los importes solo se calculan cuando está definida.",
+    "chooseCurrency": "Elige una moneda",
+    "defaultRate": "Tarifa por hora predeterminada",
+    "defaultRateHelp": "Opcional. Se aplica cuando no hay tarifa de cliente, proyecto ni miembro.",
+    "saveDefaults": "Guardar valores predeterminados",
+    "saved": "Tarifas guardadas. Las usan las entradas facturables nuevas y editadas; los importes anteriores no cambian.",
+    "overridesKicker": "TARIFAS",
+    "overridesTitle": "Tarifas de clientes, proyectos y miembros",
+    "precedence": "Gana la tarifa más específica: un miembro en un proyecto, después el proyecto, el cliente, el miembro y la tarifa predeterminada del espacio de trabajo. La tarifa se guarda con cada entrada facturable, así que cambiarla aquí no cambia los importes anteriores.",
+    "needsCurrency": "Elige una moneda predeterminada arriba antes de definir tarifas.",
+    "groups": {
+      "clients": "Clientes",
+      "projects": "Proyectos",
+      "members": "Miembros",
+      "memberProjects": "Miembros en proyectos"
+    },
+    "noClients": "No hay clientes activos.",
+    "noProjects": "No hay proyectos activos.",
+    "noMembers": "No hay miembros.",
+    "noMemberProjects": "Todavía no hay tarifas de miembros en proyectos.",
+    "billedIn": "Se factura en {{currency}}",
+    "hourlyRate": "Tarifa por hora",
+    "inherit": "Heredada",
+    "save": "Guardar",
+    "clear": "Quitar",
+    "rateFor": "Tarifa por hora de {{name}}",
+    "saveFor": "Guardar la tarifa de {{name}}",
+    "clearFor": "Quitar la tarifa de {{name}}",
+    "member": "Miembro",
+    "project": "Proyecto",
+    "chooseMember": "Elige un miembro",
+    "chooseProject": "Elige un proyecto",
+    "addMemberProject": "Añadir tarifa",
+    "errors": {
+      "currency": "Elige una moneda predeterminada.",
+      "rate": "Introduce una tarifa por hora, como 150 o 150,50.",
+      "memberProject": "Elige un miembro y un proyecto, e introduce una tarifa por hora.",
+      "percent": "Introduce un porcentaje entero de 1 a 100."
+    },
+    "recalculate": {
+      "kicker": "IMPORTES ANTERIORES",
+      "title": "Recalcular importes",
+      "description": "Cambia los importes ya guardados de las entradas facturables de un periodo, por ejemplo para hacer un descuento a un cliente al acabar el mes. Las tarifas de arriba no cambian.",
+      "mode": "Cómo recalcular",
+      "reapply": "Aplicar las tarifas actuales",
+      "setRate": "Fijar una tarifa",
+      "discount": "Descuento",
+      "reapplyHelp": "Usa las tarifas definidas arriba ahora y elimina cualquier tarifa puntual o descuento anterior. Sirve también para las entradas guardadas antes de definir tarifas.",
+      "rateHelp": "Factura cada entrada que coincida a esta tarifa por hora.",
+      "discountHelp": "Resta un porcentaje a la tarifa guardada de cada entrada que coincida y tenga importe.",
+      "percent": "Descuento (%)",
+      "preview": "Vista previa",
+      "apply": "Aplicar",
+      "summary": "{{count}} entradas facturables, {{changed}} cambiarían, {{skipped}} sin importe.",
+      "before": "Ahora: {{amount}}",
+      "after": "Después: {{amount}}",
+      "noAmount": "sin importe",
+      "applied_one": "Se actualizó {{count}} entrada.",
+      "applied_other": "Se actualizaron {{count}} entradas.",
+      "applied_many": "Se actualizaron {{count}} entradas."
     }
   }
 }

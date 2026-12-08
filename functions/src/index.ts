@@ -6,6 +6,7 @@ import { defineBoolean, defineString } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
+import { onDocumentWritten } from 'firebase-functions/v2/firestore'
 import { region as regionV1 } from 'firebase-functions/v1'
 import { getDemoGuardResult } from './demo/config'
 import { resetDemoProject } from './demo/reset'
@@ -35,6 +36,15 @@ import {
 } from './mcp/consent'
 import { projectIdFromEnv } from './mcp/baseUrl'
 import { resolveTimeZone, zonedDay } from './timers/midnight'
+import { syncEntryRate } from './rates/entryRates'
+import {
+  type RecalculationMode,
+  MAX_RECALCULATION_ENTRIES,
+  TooManyEntriesError,
+  recalculateEntryRates as runEntryRateRecalculation,
+} from './rates/recalculate'
+import { MAX_RATE_MINOR } from '../../shared/billableRates'
+import { isCalendarDay, zonedRange } from '../../shared/zonedDates'
 import {
   type ApproverCandidate,
   type LeaveRange,
@@ -1404,6 +1414,82 @@ if (MCP_ENABLED) {
     description: 'The web app ID (VITE_FIREBASE_APP_ID). Set it when App Check is enforced on Firestore.',
   })
 }
+
+// Billable rates (the invoicing feature). Opt-in like the MCP server: unless functions/.env sets
+// ENABLE_INVOICING=true, neither function is exported, so time entry writes trigger nothing. The web app reads amounts
+// from entryRates, which only these functions write.
+const INVOICING_ENABLED = process.env.ENABLE_INVOICING === 'true'
+
+// Keeps each completed billable entry's rate snapshot in step with the entry; see functions/src/rates/entryRates.ts.
+export const syncTimeEntryRate = INVOICING_ENABLED
+  ? onDocumentWritten({ document: 'workspaces/{workspaceId}/timeEntries/{entryId}', region: REGION }, async (event) => {
+      await syncEntryRate(db, event.params.workspaceId, event.params.entryId, event.data?.after.data())
+    })
+  : undefined
+
+function getRecalculationMode(data: CallableData): RecalculationMode {
+  const mode = data.mode
+  if (mode === 'reapply') return { kind: 'reapply' }
+  if (mode === 'rate') {
+    const rate = data.hourlyRateMinor
+    if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 0 || rate > MAX_RATE_MINOR) {
+      throw new HttpsError('invalid-argument', 'Enter a valid hourly rate.')
+    }
+    return { kind: 'rate', hourlyRateMinor: rate }
+  }
+  if (mode === 'discount') {
+    const percent = data.percent
+    if (typeof percent !== 'number' || !Number.isInteger(percent) || percent < 1 || percent > 100) {
+      throw new HttpsError('invalid-argument', 'Enter a discount from 1 to 100 percent.')
+    }
+    return { kind: 'discount', percent }
+  }
+  throw new HttpsError('invalid-argument', 'Choose how to recalculate the amounts.')
+}
+
+// Owners and managers preview (apply: false) or apply a change to the stored amounts of past billable entries.
+export const recalculateEntryRates = INVOICING_ENABLED
+  ? onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 120 }, async (request) => {
+      const user = getAuthenticatedUser(request)
+      const data = getData(request.data)
+      const workspaceId = getDocumentId(data, 'workspaceId')
+      const timezone = getTimeZone(data)
+      const { startDay, endDay } = data
+      if (!isCalendarDay(startDay) || !isCalendarDay(endDay) || startDay > endDay) {
+        throw new HttpsError('invalid-argument', 'Choose a valid date range.')
+      }
+      const mode = getRecalculationMode(data)
+      const workspaceRef = db.collection('workspaces').doc(workspaceId)
+      const caller = (await workspaceRef.collection('members').doc(user.uid).get()).data() as MemberData | undefined
+      if (!caller || caller.status === 'removed' || (caller.role !== 'owner' && caller.role !== 'manager')) {
+        throw new HttpsError('permission-denied', 'Only workspace owners and managers can recalculate amounts.')
+      }
+      const [startMs, endMs] = zonedRange(startDay, endDay, timezone)
+      try {
+        return await runEntryRateRecalculation(
+          db,
+          workspaceRef,
+          {
+            startMs,
+            endMs,
+            userId: getOptionalDocumentId(data, 'userId'),
+            clientId: getOptionalDocumentId(data, 'clientId'),
+            projectId: getOptionalDocumentId(data, 'projectId'),
+          },
+          mode,
+          data.apply === true,
+        )
+      } catch (error) {
+        if (error instanceof TooManyEntriesError) {
+          throw new HttpsError(
+            'failed-precondition',
+            `This range has more than ${MAX_RECALCULATION_ENTRIES} entries. Choose a shorter range.`,
+          )
+        }
+        throw error
+      }
+    })
+  : undefined
 
 function mcpCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
   return MCP_ENABLED ? onCall(FUNCTION_OPTIONS, handler) : undefined

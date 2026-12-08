@@ -23,6 +23,9 @@ import { subscribeToWorkspaceMembers, type WorkspaceMember } from './lib/workspa
 import type { Catalog } from './lib/catalog'
 import { formatElapsed, localDayString } from './lib/dates'
 import { IN_MEMORY_EXPORT_ROW_LIMIT, loadReportSummary, streamReportCsv } from './lib/reports'
+import { isFeatureEnabled } from './lib/featureFlags'
+import { amountTotals, formatMoney, type EntryAmount } from './lib/amounts'
+import { loadEntryAmounts } from './lib/rates'
 import {
   reportUserName,
   searchReportEntries,
@@ -144,6 +147,12 @@ export function ReportsPanel({
   const [exportingPdf, setExportingPdf] = useState(false)
   const [exportNotice, setExportNotice] = useState('')
   const [errorState, setErrorState] = useState<{ key: string; message: string }>({ key: '', message: '' })
+  // Amounts of billable entries, for owners and managers when invoicing is on; members cannot read them.
+  const showAmounts = canSeeAllEntries && isFeatureEnabled('invoicing')
+  const [amountsState, setAmountsState] = useState<{ key: string; amounts: Map<string, EntryAmount> }>({
+    key: '',
+    amounts: new Map(),
+  })
   const key = filterKey(filters)
   // Regular members only ever see their own entries and cannot read the member list, so name them from their profile.
   const reportMembers: readonly ReportMember[] = canSeeAllEntries
@@ -190,6 +199,22 @@ export function ReportsPanel({
   }, [workspaceId, user.uid, canSeeAllEntries, filters, key, invalidRange, t])
 
   useEffect(() => {
+    if (!showAmounts || invalidRange) return
+    let cancelled = false
+    loadEntryAmounts(workspaceId, filters)
+      .then((amounts) => {
+        if (!cancelled) setAmountsState({ key, amounts })
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled)
+          setErrorState({ key, message: loadError instanceof Error ? loadError.message : t('reports.loadFailed') })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [workspaceId, showAmounts, filters, key, invalidRange, t])
+
+  useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [searchInput])
@@ -210,6 +235,16 @@ export function ReportsPanel({
   const groups = summarizeReport(summaryEntries, groupBy, (entry) => reportUserName(entry, reportMembers))
   const totalSeconds = summaryEntries.reduce((total, entry) => total + duration(entry), 0)
   const billableSeconds = summaryEntries.reduce((total, entry) => total + (entry.billable ? duration(entry) : 0), 0)
+  const amounts = showAmounts && amountsState.key === key ? amountsState.amounts : undefined
+  const amountText =
+    amounts === undefined
+      ? '…'
+      : amountTotals(
+          summaryEntries.map((entry) => entry.id),
+          amounts,
+        )
+          .map((total) => formatMoney(total.amountMinor, total.currency, language))
+          .join(' · ') || EMPTY_CELL
 
   function selectGroup(next: GroupBy) {
     setGroupBy(next)
@@ -239,6 +274,7 @@ export function ReportsPanel({
         writable = await handle.createWritable()
       }
 
+      const exportAmounts = showAmounts ? (amounts ?? (await loadEntryAmounts(workspaceId, filters))) : undefined
       const exportedRows = await streamReportCsv(
         workspaceId,
         canSeeAllEntries,
@@ -246,6 +282,7 @@ export function ReportsPanel({
         filters,
         timezone,
         reportMembers,
+        exportAmounts,
         async (chunk, rowCount) => {
           if (writable) {
             await writable.write(chunk)
@@ -447,11 +484,19 @@ export function ReportsPanel({
           })}
       </LiveStatus>
       <Box
-        sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: { xs: 0.75, sm: 1.25 }, mt: 2.5 }}
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: showAmounts
+            ? { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }
+            : 'repeat(3, minmax(0, 1fr))',
+          gap: { xs: 0.75, sm: 1.25 },
+          mt: 2.5,
+        }}
       >
         {[
           [t('reports.totals.totalTracked'), formatElapsed(totalSeconds)],
           [t('reports.totals.billable'), formatElapsed(billableSeconds)],
+          ...(showAmounts ? [[t('reports.totals.amount'), amountText]] : []),
           [
             t('reports.totals.entries'),
             `${summaryEntries.length.toLocaleString(language)}${summaryLoading ? '…' : ''}`,
@@ -561,7 +606,9 @@ export function ReportsPanel({
           </Stack>
           <Box sx={{ mt: 1 }}>
             {wide
-              ? entries.length > 0 && <EntriesTable entries={entries} members={members} showUser={canSeeAllEntries} />
+              ? entries.length > 0 && (
+                  <EntriesTable entries={entries} members={members} showUser={canSeeAllEntries} amounts={amounts} />
+                )
               : entries.map((entry) => (
                   <ListRow key={entry.id} sx={{ alignItems: { xs: 'flex-start', sm: 'center' } }}>
                     <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
@@ -585,6 +632,15 @@ export function ReportsPanel({
                         {formatElapsed(duration(entry))}
                       </Typography>
                       {entry.billable && <BillableChip />}
+                      {amounts?.has(entry.id) && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {formatMoney(amounts.get(entry.id)!.amountMinor, amounts.get(entry.id)!.currency, language)}
+                        </Typography>
+                      )}
                     </Stack>
                   </ListRow>
                 ))}
@@ -616,10 +672,13 @@ function EntriesTable({
   entries,
   members,
   showUser,
+  amounts,
 }: {
   entries: TimeEntry[]
   members: ReportMember[]
   showUser: boolean
+  /** Entry amounts, shown in an Amount column; leave out to hide the column. */
+  amounts?: ReadonlyMap<string, EntryAmount>
 }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -642,6 +701,7 @@ function EntriesTable({
               <TableCell key={header}>{header}</TableCell>
             ))}
             <TableCell align="right">{t('reports.columns.duration')}</TableCell>
+            {amounts && <TableCell align="right">{t('reports.columns.amount')}</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -665,6 +725,13 @@ function EntriesTable({
               >
                 {formatElapsed(duration(entry))}
               </TableCell>
+              {amounts && (
+                <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  {amounts.has(entry.id)
+                    ? formatMoney(amounts.get(entry.id)!.amountMinor, amounts.get(entry.id)!.currency, language)
+                    : EMPTY_CELL}
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

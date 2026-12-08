@@ -65,6 +65,13 @@ vi.mock('../../src/lib/reports', () => ({
   streamReportCsv: vi.fn(),
 }))
 
+const { loadEntryAmounts } = vi.hoisted(() => ({
+  loadEntryAmounts: vi.fn(
+    async () => new Map([['e2', { amountMinor: 15000, currency: 'PLN', hourlyRateMinor: 15000 }]]),
+  ),
+}))
+vi.mock('../../src/lib/rates', () => ({ loadEntryAmounts }))
+
 const renderReportPdf = vi.fn(async (_model: unknown) => new Blob(['%PDF-'], { type: 'application/pdf' }))
 vi.mock('../../src/lib/renderReportPdf', () => ({ renderReportPdf }))
 
@@ -92,6 +99,8 @@ function renderPanel(canSeeAllEntries: boolean, user: Partial<User>) {
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+  loadEntryAmounts.mockClear()
   reportEntries = [ENTRY]
   vi.mocked(loadReportSummary).mockClear()
 })
@@ -376,5 +385,31 @@ describe('ReportsPanel PDF export', () => {
     expect(model.entriesBody[0]).toContain('Ada Lovelace')
     expect(JSON.stringify(model)).not.toContain(UID)
     click.mockRestore()
+  })
+})
+
+describe('ReportsPanel amounts (invoicing)', () => {
+  it('shows owners and managers the billable amount per currency and an Amount column', async () => {
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    stubWideScreen()
+    reportEntries = [ENTRY, OTHER_ENTRY]
+    renderPanel(true, { uid: 'manager', displayName: 'Manager' })
+    expect(await screen.findByText('Billable amount')).toBeTruthy()
+    expect(await screen.findByText(/150\.00/)).toBeTruthy()
+    await openEntries()
+    expect(await screen.findByRole('columnheader', { name: 'Amount' })).toBeTruthy()
+  })
+
+  it('loads no amounts for members, or when invoicing is off', async () => {
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    renderPanel(false, { uid: UID, displayName: 'Ada Lovelace', email: 'ada@example.com' })
+    await screen.findByRole('button', { name: /^Show \d+ entr/ })
+    expect(screen.queryByText('Billable amount')).toBeNull()
+    cleanup()
+    vi.unstubAllEnvs()
+    renderPanel(true, { uid: 'manager', displayName: 'Manager' })
+    await screen.findByRole('button', { name: /^Show \d+ entr/ })
+    expect(screen.queryByText('Billable amount')).toBeNull()
+    expect(loadEntryAmounts).not.toHaveBeenCalled()
   })
 })

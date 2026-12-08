@@ -59,7 +59,7 @@ Las apps conectadas se pueden desconectar en cualquier momento en **Configuraci�
 ## Lo que (todavía) no hace
 
 - No tiene integraciones con otras herramientas, API REST pública (los agentes de IA pueden usar el [servidor MCP](#conecta-un-agente-de-ia) opcional), aplicación móvil ni extensión de navegador. La aplicación web funciona en navegadores móviles.
-- No tiene facturación ni tarifas por hora.
+- No tiene facturación. Las tarifas por hora y los importes facturables son experimentales, detrás de la [opción `VITE_FEATURE_INVOICING_ENABLED`](docs/operations.md#billable-rates-optional) (en inglés).
 
 ## Despliegue
 

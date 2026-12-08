@@ -143,7 +143,8 @@
     "timeOffApprovals": "Time-off approvals",
     "teamTimeOff": "Team time off",
     "pendingCount_one": "{{count}} request waiting",
-    "pendingCount_other": "{{count}} requests waiting"
+    "pendingCount_other": "{{count}} requests waiting",
+    "rates": "Rates"
   },
   "shell": {
     "sidebar": "Sidebar",
@@ -544,7 +545,8 @@
     "totals": {
       "totalTracked": "Total tracked",
       "billable": "Billable",
-      "entries": "Entries"
+      "entries": "Entries",
+      "amount": "Billable amount"
     },
     "updated": "Report updated: {{total}} total, {{billable}} billable, {{entries}}",
     "entryCount_one": "{{count, number}} entry",
@@ -596,7 +598,9 @@
       "billable": "Billable",
       "entries": "Entries",
       "total": "Total",
-      "share": "Share"
+      "share": "Share",
+      "amount": "Amount",
+      "currency": "Currency"
     },
     "yes": "Yes",
     "no": "No",
@@ -629,7 +633,8 @@
       "unknownTask": "Unknown task",
       "billableOnly": "Billable only",
       "nonBillableOnly": "Non-billable only"
-    }
+    },
+    "noAmount": "No amount"
   },
   "timer": {
     "region": "Timer",
@@ -914,6 +919,72 @@
       "taxId": "tax ID",
       "address": "address",
       "country": "country"
+    }
+  },
+  "rates": {
+    "kicker": "BILLING",
+    "title": "Billable rates",
+    "description": "Hourly rates for billable time. Only owners and managers can see rates and amounts.",
+    "defaultCurrency": "Default currency",
+    "defaultCurrencyHelp": "Entries are billed in their client's currency, or in this one. Amounts are calculated only once it is set.",
+    "chooseCurrency": "Choose a currency",
+    "defaultRate": "Default hourly rate",
+    "defaultRateHelp": "Optional. Applies when no client, project or member rate does.",
+    "saveDefaults": "Save defaults",
+    "saved": "Rates saved. New and edited billable entries use them; past amounts stay as they are.",
+    "overridesKicker": "RATES",
+    "overridesTitle": "Client, project and member rates",
+    "precedence": "The most specific rate wins: a member on a project, then the project, the client, the member, and the workspace default. A rate is saved with each billable entry, so changing it here does not change past amounts.",
+    "needsCurrency": "Choose a default currency above before setting rates.",
+    "groups": {
+      "clients": "Clients",
+      "projects": "Projects",
+      "members": "Members",
+      "memberProjects": "Members on projects"
+    },
+    "noClients": "No active clients.",
+    "noProjects": "No active projects.",
+    "noMembers": "No members.",
+    "noMemberProjects": "No member rates on projects yet.",
+    "billedIn": "Billed in {{currency}}",
+    "hourlyRate": "Hourly rate",
+    "inherit": "Inherited",
+    "save": "Save",
+    "clear": "Clear",
+    "rateFor": "Hourly rate for {{name}}",
+    "saveFor": "Save the rate for {{name}}",
+    "clearFor": "Clear the rate for {{name}}",
+    "member": "Member",
+    "project": "Project",
+    "chooseMember": "Choose a member",
+    "chooseProject": "Choose a project",
+    "addMemberProject": "Add rate",
+    "errors": {
+      "currency": "Choose a default currency.",
+      "rate": "Enter an hourly rate such as 150 or 150.50.",
+      "memberProject": "Choose a member and a project, and enter an hourly rate.",
+      "percent": "Enter a whole percentage from 1 to 100."
+    },
+    "recalculate": {
+      "kicker": "PAST AMOUNTS",
+      "title": "Recalculate amounts",
+      "description": "Change the amounts already saved for billable entries in a date range, for example to give a client a discount after the month ends. The rates above are not changed.",
+      "mode": "How to recalculate",
+      "reapply": "Reapply current rates",
+      "setRate": "Set a rate",
+      "discount": "Discount",
+      "reapplyHelp": "Uses the rates set above now, and drops any earlier one-off rate or discount. Use it too for entries saved before rates were set.",
+      "rateHelp": "Bills every matching entry at this hourly rate.",
+      "discountHelp": "Takes a percentage off the saved rate of every matching entry that has an amount.",
+      "percent": "Discount (%)",
+      "preview": "Preview",
+      "apply": "Apply",
+      "summary": "{{count}} billable entries, {{changed}} would change, {{skipped}} without an amount.",
+      "before": "Now: {{amount}}",
+      "after": "After: {{amount}}",
+      "noAmount": "no amount",
+      "applied_one": "Updated {{count}} entry.",
+      "applied_other": "Updated {{count}} entries."
     }
   }
 }

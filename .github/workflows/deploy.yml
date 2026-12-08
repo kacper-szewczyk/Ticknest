@@ -89,12 +89,14 @@ jobs:
           DEMO_MODE: ${{ vars.DEMO_MODE }}
           DEMO_PROJECT_ID: ${{ vars.DEMO_PROJECT_ID }}
           ENABLE_MCP: ${{ vars.ENABLE_MCP }}
+          # One variable turns on the billable-rate Functions and the invoicing UI.
+          ENABLE_INVOICING: ${{ vars.VITE_FEATURE_INVOICING_ENABLED }}
           # The MCP consent page lives in the web app; defaults to the site the smoke check fetches.
           APP_URL: ${{ vars.APP_URL || vars.FIREBASE_SITE_URL || format('https://{0}.web.app', vars.FIREBASE_PROJECT_ID) }}
           WEB_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
           WEB_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: |
-          for name in FUNCTIONS_REGION ENFORCE_APP_CHECK DEMO_MODE DEMO_PROJECT_ID ENABLE_MCP APP_URL WEB_API_KEY WEB_APP_ID; do
+          for name in FUNCTIONS_REGION ENFORCE_APP_CHECK DEMO_MODE DEMO_PROJECT_ID ENABLE_MCP ENABLE_INVOICING APP_URL WEB_API_KEY WEB_APP_ID; do
             if [ -n "${!name}" ]; then echo "$name=${!name}" >> functions/.env; fi
           done
       - name: Authenticate to Google Cloud

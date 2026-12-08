@@ -58,7 +58,7 @@ Połączone aplikacje można w każdej chwili odłączyć w **Ustawienia → Po�
 ## Czego (jeszcze) nie ma
 
 - Integracji z innymi narzędziami, publicznego REST API (agenci AI mogą korzystać z opcjonalnego [serwera MCP](#połącz-agenta-ai)), aplikacji mobilnej ani rozszerzenia przeglądarki. Aplikacja webowa działa w przeglądarkach mobilnych.
-- Fakturowania i stawek godzinowych.
+- Fakturowania. Stawki godzinowe i kwoty do zafakturowania są eksperymentalne, za [flagą `VITE_FEATURE_INVOICING_ENABLED`](docs/operations.md#billable-rates-optional) (po angielsku).
 
 ## Wdrożenie
 

@@ -453,6 +453,77 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
 
+      // Hourly rates (the invoicing feature), one document per level and target with a deterministic ID; see
+      // shared/billableRates.ts. Owners and managers read and set them; members cannot read rates or amounts.
+      match /rates/{rateId} {
+        function validRateValue(value) {
+          return value is int && value >= 0 && value <= 100000000;
+        }
+
+        function workspacePath(collectionName, documentId) {
+          return /databases/$(database)/documents/workspaces/$(workspaceId)/$(collectionName)/$(documentId);
+        }
+
+        function validRateId(data) {
+          return (data.level == 'workspace' && rateId == 'workspace')
+            || (data.level == 'client' && rateId == 'client_' + data.clientId
+              && exists(workspacePath('clients', data.clientId)))
+            || (data.level == 'project' && rateId == 'project_' + data.projectId
+              && exists(workspacePath('projects', data.projectId)))
+            || (data.level == 'member' && rateId == 'member_' + data.userId
+              && exists(workspacePath('members', data.userId)))
+            || (data.level == 'memberProject' && rateId == 'memberProject_' + data.userId + '_' + data.projectId
+              && exists(workspacePath('members', data.userId))
+              && exists(workspacePath('projects', data.projectId)));
+        }
+
+        function validRate(data) {
+          return data.updatedBy == request.auth.uid
+            && data.updatedAt == request.time
+            && (
+              (data.get('level', '') == 'workspace'
+                && data.keys().hasAll(['level', 'currency', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'currency', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.currency is string
+                && data.currency.matches('^[A-Z]{3}$')
+                && (data.hourlyRateMinor == null || validRateValue(data.hourlyRateMinor)))
+              || (data.get('level', '') == 'client'
+                && data.keys().hasAll(['level', 'clientId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'clientId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.clientId is string && data.clientId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+              || (data.get('level', '') == 'project'
+                && data.keys().hasAll(['level', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.projectId is string && data.projectId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+              || (data.get('level', '') == 'member'
+                && data.keys().hasAll(['level', 'userId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'userId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.userId is string && data.userId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+              || (data.get('level', '') == 'memberProject'
+                && data.keys().hasAll(['level', 'userId', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'userId', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.userId is string && data.userId.matches('^[A-Za-z0-9-]{1,128}$')
+                && data.projectId is string && data.projectId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+            )
+            && validRateId(data);
+        }
+
+        allow get, list: if canSeeAllEntries(workspaceId);
+        allow create, update: if canManageCatalog(workspaceId) && validRate(request.resource.data);
+        allow delete: if canManageCatalog(workspaceId);
+      }
+
+      // The rate and amount of each completed billable entry, written only by the syncTimeEntryRate trigger and the
+      // recalculateEntryRates callable. Owners and managers read them for reports.
+      match /entryRates/{entryId} {
+        allow get, list: if canSeeAllEntries(workspaceId);
+        allow create, update, delete: if false;
+      }
+
       match /{collection}/{documentId} {
         allow read, write: if false;
       }
