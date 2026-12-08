@@ -5,8 +5,8 @@ import { expect, navigateTo, reseedEmulators, signInAs, test } from './fixtures'
 test.beforeAll(reseedEmulators)
 
 const EVERYONE = ['Timesheet', 'Reports', 'My budgets', 'Settings']
-const MANAGERS = ['Budget progress', 'Budgets']
-const OWNERS = ['Clients & projects', 'Members']
+const MANAGERS = ['Budget progress', 'Budgets', 'Clients & projects']
+const OWNERS = ['Members']
 
 const ROLES: { role: DemoAccountRole; dashboard: string; nav: string[]; seesTeam: boolean }[] = [
   { role: 'member', dashboard: 'Dashboard', nav: EVERYONE, seesTeam: false },
