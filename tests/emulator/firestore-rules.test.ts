@@ -320,6 +320,20 @@ async function seedRates() {
   })
 }
 
+async function seedInvoicing() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    await setDoc(doc(db, WS, 'integrationSecrets', 'fakturownia'), { subdomain: 'acme', apiToken: 'secret-token' })
+    await setDoc(doc(db, WS, 'integrations', 'fakturownia'), { subdomain: 'acme', tokenLast4: 'oken' })
+    await setDoc(doc(db, WS, 'invoices', 'invoice-1'), { kind: 'vat', status: 'issued', number: 'FV 1/2026' })
+    await setDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID), {
+      invoiceId: 'invoice-1',
+      status: 'changed',
+      startAt: PAST,
+    })
+  })
+}
+
 describe('Firestore rules matrix', () => {
   matrix('read own users/{uid} profile', SIGNED_IN, ({ db, uid }) => getDoc(doc(db, 'users', uid)))
 
@@ -666,6 +680,33 @@ describe('Firestore rules matrix', () => {
     await assertFails(setDoc(doc(db, WS, 'entryRates', OWNER_ENTRY_ID), entryRate()))
     await assertFails(updateDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID), { amountMinor: 1 }))
     await deleteDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID))
+  })
+
+  matrix('read the Fakturownia connection and invoices', OWNER_ONLY, async ({ db }) => {
+    await seedInvoicing()
+    await getDoc(doc(db, WS, 'integrations', 'fakturownia'))
+    await getDocs(collection(db, WS, 'invoices'))
+  })
+
+  matrix('read which entries are invoiced (`invoicedEntries`)', CATALOG_MANAGERS, async ({ db }) => {
+    await seedInvoicing()
+    await getDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID))
+    await getDocs(collection(db, WS, 'invoicedEntries'))
+  })
+
+  matrix('read the Fakturownia API token (`integrationSecrets`)', DENY_ALL, async ({ db }) => {
+    await seedInvoicing()
+    await assertFails(getDocs(collection(db, WS, 'integrationSecrets')))
+    await getDoc(doc(db, WS, 'integrationSecrets', 'fakturownia'))
+  })
+
+  matrix('write the connection, token, invoices or invoiced entries', DENY_ALL, async ({ db }) => {
+    await seedInvoicing()
+    await assertFails(setDoc(doc(db, WS, 'integrationSecrets', 'fakturownia'), { apiToken: 'stolen' }))
+    await assertFails(updateDoc(doc(db, WS, 'integrations', 'fakturownia'), { tokenLast4: 'abcd' }))
+    await assertFails(setDoc(doc(db, WS, 'invoices', 'forged'), { kind: 'vat' }))
+    await assertFails(deleteDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID)))
+    await updateDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID), { status: 'ok' })
   })
 
   matrix('start a running timer attributed to the caller', MEMBERS, ({ db, uid }) => startTimer(db, uid, `new-${uid}`))

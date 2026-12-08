@@ -11,6 +11,7 @@ export type WorkspaceView =
   | 'team-time-off'
   | 'catalog'
   | 'rates'
+  | 'invoices'
   | 'members'
   | 'settings'
 
@@ -26,6 +27,7 @@ export const WORKSPACE_VIEWS: readonly WorkspaceView[] = [
   'team-time-off',
   'catalog',
   'rates',
+  'invoices',
   'members',
   'settings',
 ]
@@ -33,7 +35,8 @@ export const WORKSPACE_VIEWS: readonly WorkspaceView[] = [
 /** Where a user lands when the requested view is unknown or not open to them. */
 export const DEFAULT_VIEW: WorkspaceView = 'timesheet'
 
-const OWNER_VIEWS: readonly WorkspaceView[] = ['members']
+// Only owners create invoices: the Fakturownia token is theirs.
+const OWNER_VIEWS: readonly WorkspaceView[] = ['members', 'invoices']
 
 // Owners and managers manage budgets, follow everyone's progress on them, decide time off, manage clients,
 // projects, and tasks, and set billable rates.
@@ -50,7 +53,7 @@ const BUDGET_VIEWS: readonly WorkspaceView[] = ['my-budgets', 'team-budgets', 'b
 
 const TIME_OFF_VIEWS: readonly WorkspaceView[] = ['time-off', 'time-off-approvals', 'team-time-off']
 
-const INVOICING_VIEWS: readonly WorkspaceView[] = ['rates']
+const INVOICING_VIEWS: readonly WorkspaceView[] = ['rates', 'invoices']
 
 export type ViewAccess = {
   isOwner: boolean

@@ -47,6 +47,7 @@ import {
   BillableChip,
   EmptyText,
   FormMessage,
+  InvoicedChip,
   ListRow,
   LiveStatus,
   SectionCard,
@@ -641,6 +642,12 @@ export function ReportsPanel({
                           {formatMoney(amounts.get(entry.id)!.amountMinor, amounts.get(entry.id)!.currency, language)}
                         </Typography>
                       )}
+                      {amounts?.get(entry.id)?.invoice && (
+                        <InvoicedChip
+                          number={amounts.get(entry.id)!.invoice!.number}
+                          changed={amounts.get(entry.id)!.invoice!.status === 'changed'}
+                        />
+                      )}
                     </Stack>
                   </ListRow>
                 ))}
@@ -730,6 +737,14 @@ function EntriesTable({
                   {amounts.has(entry.id)
                     ? formatMoney(amounts.get(entry.id)!.amountMinor, amounts.get(entry.id)!.currency, language)
                     : EMPTY_CELL}
+                  {amounts.get(entry.id)?.invoice && (
+                    <Box sx={{ mt: 0.5 }}>
+                      <InvoicedChip
+                        number={amounts.get(entry.id)!.invoice!.number}
+                        changed={amounts.get(entry.id)!.invoice!.status === 'changed'}
+                      />
+                    </Box>
+                  )}
                 </TableCell>
               )}
             </TableRow>
