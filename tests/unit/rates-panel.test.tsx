@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { ThemeProvider } from '@mui/material/styles'
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { Catalog } from '../../src/lib/catalog'
@@ -12,6 +12,7 @@ import { createAppTheme } from '../../src/theme'
 
 const mocks = vi.hoisted(() => ({
   rates: null as WorkspaceRates | null,
+  emitRates: null as ((rates: WorkspaceRates) => void) | null,
   saveRate: vi.fn(async () => {}),
   clearRate: vi.fn(async () => {}),
   saveWorkspaceRate: vi.fn(async () => {}),
@@ -26,6 +27,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../../src/lib/rates', () => ({
   subscribeToRates: (_workspaceId: string, onChange: (rates: WorkspaceRates) => void) => {
+    mocks.emitRates = onChange
     if (mocks.rates) onChange(mocks.rates)
     return () => {}
   },
@@ -73,6 +75,7 @@ function renderPanel() {
 afterEach(() => {
   cleanup()
   mocks.rates = null
+  mocks.emitRates = null
   vi.clearAllMocks()
 })
 
@@ -82,6 +85,47 @@ describe('RatesPanel', () => {
     renderPanel()
     expect(await screen.findByText('Choose a default currency above before setting rates.')).toBeTruthy()
     expect(screen.getByLabelText('Hourly rate for Acme').hasAttribute('disabled')).toBe(true)
+  })
+
+  it('keeps the saved notice when the stored defaults arrive', async () => {
+    const events = userEvent.setup()
+    mocks.rates = { currency: null, rates: new Map() }
+    mocks.saveWorkspaceRate.mockImplementationOnce(async () => {
+      act(() =>
+        mocks.emitRates?.({
+          currency: 'PLN',
+          rates: new Map([['workspace', { id: 'workspace', level: 'workspace', hourlyRateMinor: 15000 }]]),
+        }),
+      )
+    })
+    renderPanel()
+    await events.selectOptions(screen.getByLabelText(/Default currency/), 'PLN')
+    await events.type(screen.getByLabelText('Default hourly rate'), '150')
+    await events.click(screen.getByRole('button', { name: 'Save defaults' }))
+    expect(await screen.findByText(/^Rates saved\./)).toBeTruthy()
+    expect(mocks.saveWorkspaceRate).toHaveBeenCalledWith('w1', 'owner', 'PLN', 15000)
+    expect(screen.queryByText('Choose a default currency above before setting rates.')).toBeNull()
+    expect((screen.getByLabelText('Default hourly rate') as HTMLInputElement).value).toBe('150.00')
+  })
+
+  it('resets the default drafts when the stored defaults change elsewhere', async () => {
+    const events = userEvent.setup()
+    mocks.rates = {
+      currency: 'PLN',
+      rates: new Map([['workspace', { id: 'workspace', level: 'workspace', hourlyRateMinor: 15000 }]]),
+    }
+    renderPanel()
+    const rate = () => screen.getByLabelText('Default hourly rate') as HTMLInputElement
+    await events.clear(rate())
+    await events.type(rate(), '99')
+    act(() =>
+      mocks.emitRates?.({
+        currency: 'EUR',
+        rates: new Map([['workspace', { id: 'workspace', level: 'workspace', hourlyRateMinor: 20000 }]]),
+      }),
+    )
+    expect(rate().value).toBe('200.00')
+    expect((screen.getByLabelText(/Default currency/) as HTMLSelectElement).value).toBe('EUR')
   })
 
   it('saves a client rate in minor units', async () => {
