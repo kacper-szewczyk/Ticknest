@@ -538,6 +538,32 @@
       "pdfFailed": "No se pudo exportar este informe a PDF.",
       "fontFailed": "No se pudo cargar la fuente del PDF. Revisa tu conexión y vuelve a intentarlo."
     },
+    "billableSummary": {
+      "button": "Resumen facturable",
+      "preparing": "Preparando el resumen…",
+      "chooseClient": "Elige un cliente en el filtro Cliente para descargar su resumen facturable.",
+      "exported_one": "Se descargó el resumen facturable de {{count, number}} registro.",
+      "exported_many": "Se descargó el resumen facturable de {{count, number}} registros.",
+      "exported_other": "Se descargó el resumen facturable de {{count, number}} registros.",
+      "withoutAmount_one": "Se omitió {{count, number}} registro facturable sin importe.",
+      "withoutAmount_many": "Se omitieron {{count, number}} registros facturables sin importe.",
+      "withoutAmount_other": "Se omitieron {{count, number}} registros facturables sin importe.",
+      "failed": "No se pudo descargar el resumen facturable.",
+      "total": "Total",
+      "fields": {
+        "client": "Cliente",
+        "buyer": "Comprador",
+        "taxId": "NIF/CIF",
+        "address": "Dirección",
+        "country": "País",
+        "email": "Correo electrónico",
+        "period": "Periodo"
+      },
+      "columns": {
+        "line": "Línea",
+        "hours": "Horas"
+      }
+    },
     "kicker": "ANÁLISIS DEL ESPACIO",
     "title": "Informes",
     "datesIn": "Fechas en {{timeZone}}",
@@ -620,6 +646,7 @@
       "entries": "Registros",
       "total": "Total",
       "share": "Porcentaje",
+      "rate": "Tarifa por hora",
       "amount": "Importe",
       "currency": "Moneda"
     },
@@ -1052,6 +1079,7 @@
         "vat": "Crear factura",
         "proforma": "Crear proforma"
       },
+      "downloadSummary": "Descargar resumen CSV",
       "missing": "Faltan datos de facturación del cliente: {{fields}}. Complétalos primero en la página Clientes.",
       "empty": "No hay entradas facturables con importe para este cliente y periodo.",
       "previewTable": "Vista previa de la factura",

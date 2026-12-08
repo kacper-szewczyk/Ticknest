@@ -1,4 +1,5 @@
 // Runs only in the `invoicing` project, against a build with VITE_FEATURE_INVOICING_ENABLED=true (playwright.config.ts).
+import { readFile } from 'node:fs/promises'
 import type { Page } from '@playwright/test'
 import {
   expect,
@@ -12,6 +13,19 @@ import {
 } from './fixtures'
 
 test.beforeEach(reseedEmulators)
+
+function warsawDay(offset: number): string {
+  const date = new Date(Date.now() + offset * 24 * 60 * 60 * 1000)
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(date)
+}
+
+async function downloadedText(page: Page, click: () => Promise<void>): Promise<{ name: string; text: string }> {
+  const downloadEvent = page.waitForEvent('download')
+  await click()
+  const download = await downloadEvent
+  const text = await readFile(await download.path(), 'utf8')
+  return { name: download.suggestedFilename(), text: text.replace(/^\uFEFF/, '') }
+}
 
 const clientRow = (page: Page, name: string) => page.getByRole('listitem').filter({ hasText: name })
 
@@ -81,6 +95,67 @@ test('a manager saves a private person, whose details members cannot read', asyn
   expect(Object.keys(billing).sort()).toEqual(['buyerType', 'country', 'currency'])
   expect((await readDocumentAs(member, personPath)).status).toBe(403)
   expect((await readDocumentAs(await idTokenFor('owner'), personPath)).status).toBe(200)
+
+  expect(consoleErrors).toEqual([])
+})
+
+test('an owner exports rates and amounts, and a billable summary per client', async ({ page, consoleErrors }) => {
+  // Chromium has the save-file picker, which Playwright cannot drive; without it the app downloads a Blob.
+  await page.addInitScript(() => {
+    delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker
+  })
+  await signInAs(page, 'owner')
+  const startDay = warsawDay(-13)
+  const endDay = warsawDay(0)
+
+  await test.step('a default rate is set and applied to the last two weeks', async () => {
+    await navigateTo(page, 'Rates')
+    await page.getByRole('combobox', { name: 'Default currency' }).selectOption('PLN')
+    await page.getByRole('textbox', { name: 'Default hourly rate' }).fill('150')
+    await page.getByRole('button', { name: 'Save defaults' }).click()
+    // Saving remounts the form with the stored values, so wait for the currency warning to go instead of the notice.
+    await expect(page.getByText('Choose a default currency above before setting rates.')).toBeHidden()
+    await page.getByLabel('From').fill(startDay)
+    await page.getByLabel('Through').fill(endDay)
+    await page.getByRole('button', { name: 'Preview', exact: true }).click()
+    await page.getByRole('button', { name: 'Apply', exact: true }).click()
+    await expect(page.getByText(/^Updated [\d,]+ entr(y|ies)\.$/)).toBeVisible()
+  })
+
+  await navigateTo(page, 'Reports')
+  await page.getByLabel('From').fill(startDay)
+  await page.getByLabel('Through').fill(endDay)
+  await page.getByRole('combobox', { name: 'Client' }).selectOption({ label: 'Harbor Coffee Co.' })
+
+  await test.step('the detailed CSV has the rate, amount and currency', async () => {
+    const { text } = await downloadedText(page, () => page.getByRole('button', { name: 'Export CSV' }).click())
+    const [header, ...rows] = text.split('\r\n')
+    expect(header).toMatch(/,Duration,Billable,Hourly rate,Amount,Currency$/)
+    expect(rows.some((row) => /,Yes,150\.00,\d+\.\d{2},PLN$/.test(row))).toBe(true)
+  })
+
+  await test.step('the billable summary lists one line per project with a total', async () => {
+    const summaryButton = page.getByRole('button', { name: 'Billable summary' })
+    await expect(summaryButton).toBeEnabled()
+    await summaryButton.click()
+    const { name, text } = await downloadedText(page, () =>
+      page.getByRole('menuitem', { name: 'One per project', exact: true }).click(),
+    )
+    expect(name).toBe(`tickness-billable-summary-harbor-coffee-co-${startDay}-to-${endDay}.csv`)
+    const rows = text.split('\r\n')
+    expect(rows[0]).toBe('Client,Harbor Coffee Co.')
+    expect(rows).toContain(`Period,${startDay} – ${endDay}`)
+    const headerIndex = rows.indexOf('Line,Hours,Hourly rate,Currency,Amount')
+    expect(headerIndex).toBeGreaterThan(0)
+    const lines = rows.slice(headerIndex + 1).filter((row) => row && !row.startsWith('Total,'))
+    expect(lines.length).toBeGreaterThan(0)
+    for (const line of lines) expect(line).toMatch(/^(Website redesign|Loyalty app),\d+\.\d{2},150\.00,PLN,\d+\.\d{2}$/)
+    const amount = (row: string) => Math.round(Number(row.split(',').at(-1)) * 100)
+    const total = rows.find((row) => row.startsWith('Total,'))!
+    expect(total).toMatch(/^Total,\d+\.\d{2},,PLN,\d+\.\d{2}$/)
+    expect(amount(total)).toBe(lines.reduce((sum, line) => sum + amount(line), 0))
+    await expect(page.getByText(/^Downloaded the billable summary of [\d,]+ entr(y|ies)\./)).toBeVisible()
+  })
 
   expect(consoleErrors).toEqual([])
 })

@@ -213,21 +213,21 @@ describe('csvRow', () => {
     expect(csvRow({ ...reversed, endAt: reversed.endAt! }, 'UTC', 'Alice')).toContain(',00:00:00,')
   })
 
-  it('adds the amount and currency when amounts are exported', () => {
+  it('adds the rate, amount and currency when amounts are exported', () => {
     const completed = entry()
     const row = csvRow({ ...completed, endAt: completed.endAt! }, 'UTC', 'Alice', {
       amountMinor: 22563,
       currency: 'PLN',
       hourlyRateMinor: 15000,
     })
-    expect(row.endsWith(',01:30:15,Yes,225.63,PLN')).toBe(true)
-    expect(csvRow({ ...completed, endAt: completed.endAt! }, 'UTC', 'Alice', null).endsWith(',Yes,,')).toBe(true)
+    expect(row.endsWith(',01:30:15,Yes,150.00,225.63,PLN')).toBe(true)
+    expect(csvRow({ ...completed, endAt: completed.endAt! }, 'UTC', 'Alice', null).endsWith(',Yes,,,')).toBe(true)
   })
 })
 
 describe('csvHeader with amounts', () => {
-  it('adds the Amount and Currency columns', () => {
-    expect(csvHeader('UTC', true).endsWith(',Duration,Billable,Amount,Currency')).toBe(true)
+  it('adds the Hourly rate, Amount and Currency columns', () => {
+    expect(csvHeader('UTC', true).endsWith(',Duration,Billable,Hourly rate,Amount,Currency')).toBe(true)
     expect(csvHeader('UTC')).not.toContain('Amount')
   })
 })

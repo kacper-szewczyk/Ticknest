@@ -75,6 +75,11 @@ vi.mock('../../src/lib/rates', () => ({ loadEntryAmounts }))
 const renderReportPdf = vi.fn(async (_model: unknown) => new Blob(['%PDF-'], { type: 'application/pdf' }))
 vi.mock('../../src/lib/renderReportPdf', () => ({ renderReportPdf }))
 
+const { downloadBillableSummary } = vi.hoisted(() => ({
+  downloadBillableSummary: vi.fn(async () => ({ groups: [], entryCount: 1, withoutAmount: 2 })),
+}))
+vi.mock('../../src/lib/billableSummaryExport', () => ({ downloadBillableSummary }))
+
 vi.mock('../../src/lib/workspaces', () => ({
   subscribeToWorkspaceMembers: (_workspaceId: string, onChange: (members: WorkspaceMember[]) => void) => {
     onChange(MEMBERS)
@@ -82,7 +87,9 @@ vi.mock('../../src/lib/workspaces', () => ({
   },
 }))
 
-function renderPanel(canSeeAllEntries: boolean, user: Partial<User>) {
+const NO_CATALOG = { clients: [], projects: [], tasks: [] } as unknown as Catalog
+
+function renderPanel(canSeeAllEntries: boolean, user: Partial<User>, catalog: Catalog = NO_CATALOG) {
   return render(
     <ThemeProvider theme={createAppTheme(PALETTES.forest)}>
       <ReportsPanel
@@ -90,7 +97,7 @@ function renderPanel(canSeeAllEntries: boolean, user: Partial<User>) {
         workspaceId="w1"
         workspaceName="Northwind Studio"
         canSeeAllEntries={canSeeAllEntries}
-        catalog={{ clients: [], projects: [], tasks: [] } as unknown as Catalog}
+        catalog={catalog}
       />
     </ThemeProvider>,
   )
@@ -101,6 +108,7 @@ afterEach(() => {
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
   loadEntryAmounts.mockClear()
+  downloadBillableSummary.mockClear()
   reportEntries = [ENTRY]
   vi.mocked(loadReportSummary).mockClear()
 })
@@ -411,5 +419,55 @@ describe('ReportsPanel amounts (invoicing)', () => {
     await screen.findByRole('button', { name: /^Show \d+ entr/ })
     expect(screen.queryByText('Billable amount')).toBeNull()
     expect(loadEntryAmounts).not.toHaveBeenCalled()
+  })
+})
+
+describe('ReportsPanel billable summary (invoicing)', () => {
+  const ACME = { id: 'acme', name: 'Acme Corp', archived: false }
+  const catalog = { clients: [ACME], projects: [], tasks: [] } as unknown as Catalog
+
+  it('asks for a client before downloading', async () => {
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    renderPanel(true, { uid: 'manager', displayName: 'Manager' }, catalog)
+    const button = await screen.findByRole('button', { name: 'Billable summary' })
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(button)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'One per project' }))
+    expect(await screen.findByText(/Choose a client in the Client filter/)).toBeTruthy()
+    expect(downloadBillableSummary).not.toHaveBeenCalled()
+  })
+
+  it('downloads the chosen client with the loaded entries and the picked grouping', async () => {
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    reportEntries = [{ ...OTHER_ENTRY, clientId: 'acme', billable: true }]
+    renderPanel(true, { uid: 'manager', displayName: 'Manager' }, catalog)
+    fireEvent.change(screen.getByRole('combobox', { name: 'Client' }), { target: { value: 'acme' } })
+    const button = await screen.findByRole('button', { name: 'Billable summary' })
+    await waitFor(() => expect((button as HTMLButtonElement).disabled).toBe(false))
+    fireEvent.click(button)
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'One per project and task' }))
+    expect(
+      await screen.findByText(/Downloaded the billable summary of 1 entry\. 2 billable entries without/),
+    ).toBeTruthy()
+    expect(downloadBillableSummary).toHaveBeenCalledWith(
+      expect.objectContaining({
+        workspaceId: 'w1',
+        client: ACME,
+        grouping: 'projectTask',
+        entries: reportEntries,
+      }),
+    )
+  })
+
+  it('is not offered to members or when invoicing is off', async () => {
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    renderPanel(false, { uid: UID, displayName: 'Ada Lovelace', email: 'ada@example.com' }, catalog)
+    await screen.findByRole('button', { name: /^Show \d+ entr/ })
+    expect(screen.queryByRole('button', { name: 'Billable summary' })).toBeNull()
+    cleanup()
+    vi.unstubAllEnvs()
+    renderPanel(true, { uid: 'manager', displayName: 'Manager' }, catalog)
+    await screen.findByRole('button', { name: /^Show \d+ entr/ })
+    expect(screen.queryByRole('button', { name: 'Billable summary' })).toBeNull()
   })
 })

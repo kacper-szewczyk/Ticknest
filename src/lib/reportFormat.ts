@@ -62,7 +62,9 @@ export function localDateTime(date: Date, timeZone: string): string {
   }).format(date)
 }
 
-/** With `withAmounts`, the Amount and Currency columns are added (owners and managers, the invoicing feature). */
+/**
+ * With `withAmounts`, the Rate, Amount and Currency columns are added (owners and managers, the invoicing feature).
+ */
 export function csvHeader(timeZone: string, withAmounts = false): string {
   const { t } = i18n
   const headers = [
@@ -76,19 +78,19 @@ export function csvHeader(timeZone: string, withAmounts = false): string {
     t('reports.csv.end', { timeZone }),
     t('reports.columns.duration'),
     t('reports.columns.billable'),
-    ...(withAmounts ? [t('reports.columns.amount'), t('reports.columns.currency')] : []),
+    ...(withAmounts ? [t('reports.columns.rate'), t('reports.columns.amount'), t('reports.columns.currency')] : []),
   ]
   return headers.map(csvField).join(',')
 }
 
 /** An amount as a plain number for CSV: 15050 → "150.50". */
-function csvMoney(amountMinor: number): string {
+export function csvMoney(amountMinor: number): string {
   return (amountMinor / 100).toFixed(2)
 }
 
 /**
- * Formats a completed entry as one CSV line, with dates in the report's time zone. Pass `amount` to add the Amount and
- * Currency columns: null leaves them empty for an entry without an amount; leave it out to omit the columns.
+ * Formats a completed entry as one CSV line, with dates in the report's time zone. Pass `amount` to add the Rate, Amount
+ * and Currency columns: null leaves them empty for an entry without an amount; leave it out to omit the columns.
  */
 export function csvRow(
   entry: TimeEntry & { endAt: NonNullable<TimeEntry['endAt']> },
@@ -110,7 +112,11 @@ export function csvRow(
     localDateTime(end, timeZone),
     formatElapsed(seconds),
     entry.billable ? i18n.t('reports.yes') : i18n.t('reports.no'),
-    ...(amount === undefined ? [] : amount === null ? ['', ''] : [csvMoney(amount.amountMinor), amount.currency]),
+    ...(amount === undefined
+      ? []
+      : amount === null
+        ? ['', '', '']
+        : [csvMoney(amount.hourlyRateMinor), csvMoney(amount.amountMinor), amount.currency]),
   ]
     .map(csvField)
     .join(',')

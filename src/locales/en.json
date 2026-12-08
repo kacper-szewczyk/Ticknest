@@ -521,6 +521,30 @@
       "pdfFailed": "Could not export this report as a PDF.",
       "fontFailed": "Could not load the PDF font. Check your connection and try again."
     },
+    "billableSummary": {
+      "button": "Billable summary",
+      "preparing": "Preparing summary…",
+      "chooseClient": "Choose a client in the Client filter to download its billable summary.",
+      "exported_one": "Downloaded the billable summary of {{count, number}} entry.",
+      "exported_other": "Downloaded the billable summary of {{count, number}} entries.",
+      "withoutAmount_one": "{{count, number}} billable entry without an amount was left out.",
+      "withoutAmount_other": "{{count, number}} billable entries without an amount were left out.",
+      "failed": "Could not download the billable summary.",
+      "total": "Total",
+      "fields": {
+        "client": "Client",
+        "buyer": "Buyer",
+        "taxId": "Tax ID",
+        "address": "Address",
+        "country": "Country",
+        "email": "Email",
+        "period": "Period"
+      },
+      "columns": {
+        "line": "Line",
+        "hours": "Hours"
+      }
+    },
     "kicker": "WORKSPACE INSIGHTS",
     "title": "Reports",
     "datesIn": "Dates in {{timeZone}}",
@@ -600,6 +624,7 @@
       "entries": "Entries",
       "total": "Total",
       "share": "Share",
+      "rate": "Hourly rate",
       "amount": "Amount",
       "currency": "Currency"
     },
@@ -1027,6 +1052,7 @@
         "vat": "Create invoice",
         "proforma": "Create proforma"
       },
+      "downloadSummary": "Download summary CSV",
       "missing": "The client's billing details are missing: {{fields}}. Complete them on the Clients page first.",
       "empty": "There are no billable entries with an amount to invoice for this client and period.",
       "previewTable": "Invoice preview",

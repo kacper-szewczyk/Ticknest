@@ -58,7 +58,7 @@ export async function streamReportCsv(
   filters: ReportFilters,
   timeZone: string,
   members: readonly ReportMember[],
-  /** Entry amounts (owners and managers, the invoicing feature); adds the Amount and Currency columns. */
+  /** Entry amounts (owners and managers, the invoicing feature); adds the Rate, Amount and Currency columns. */
   amounts: ReadonlyMap<string, EntryAmount> | undefined,
   onChunk: (chunk: string, rowCount: number) => Promise<void>,
   onProgress: (rows: number) => void,

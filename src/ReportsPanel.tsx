@@ -4,6 +4,8 @@ import Button from '@mui/material/Button'
 import Collapse from '@mui/material/Collapse'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import { useTheme } from '@mui/material/styles'
@@ -26,6 +28,9 @@ import { IN_MEMORY_EXPORT_ROW_LIMIT, loadReportSummary, streamReportCsv } from '
 import { isFeatureEnabled } from './lib/featureFlags'
 import { amountTotals, formatMoney, type EntryAmount } from './lib/amounts'
 import { loadEntryAmounts } from './lib/rates'
+import { downloadBlob } from './lib/download'
+import { downloadBillableSummary } from './lib/billableSummaryExport'
+import { LINE_GROUPINGS, type LineGrouping } from '../shared/invoicing'
 import {
   reportUserName,
   searchReportEntries,
@@ -106,17 +111,6 @@ function filterKey(filters: ReportFilters) {
   ].join('|')
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 export function ReportsPanel({
   user,
   workspaceId,
@@ -147,6 +141,8 @@ export function ReportsPanel({
   const [exportProgress, setExportProgress] = useState(0)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [exportNotice, setExportNotice] = useState('')
+  const [summaryMenu, setSummaryMenu] = useState<HTMLElement | null>(null)
+  const [exportingSummary, setExportingSummary] = useState(false)
   const [errorState, setErrorState] = useState<{ key: string; message: string }>({ key: '', message: '' })
   // Amounts of billable entries, for owners and managers when invoicing is on; members cannot read them.
   const showAmounts = canSeeAllEntries && isFeatureEnabled('invoicing')
@@ -318,6 +314,45 @@ export function ReportsPanel({
     }
   }
 
+  // A client's billable hours as invoice lines, from the entries and amounts already loaded for the report's filters.
+  async function exportBillableSummary(grouping: LineGrouping) {
+    setSummaryMenu(null)
+    setExportNotice('')
+    setErrorState({ key, message: '' })
+    const client = catalog.clients.find((candidate) => candidate.id === filters.clientId)
+    if (!client) {
+      setErrorState({ key, message: t('reports.billableSummary.chooseClient') })
+      return
+    }
+    setExportingSummary(true)
+    try {
+      const summary = await downloadBillableSummary({
+        workspaceId,
+        client,
+        startDay: filters.startDay,
+        endDay: filters.endDay,
+        grouping,
+        entries: summaryEntries,
+        amounts,
+      })
+      setExportNotice(
+        [
+          t('reports.billableSummary.exported', { count: summary.entryCount }),
+          summary.withoutAmount > 0 ? t('reports.billableSummary.withoutAmount', { count: summary.withoutAmount }) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+    } catch (exportError) {
+      setErrorState({
+        key,
+        message: exportError instanceof Error ? exportError.message : t('reports.billableSummary.failed'),
+      })
+    } finally {
+      setExportingSummary(false)
+    }
+  }
+
   // The summary already holds every matching entry, so the PDF is built from it without reading Firestore again.
   async function exportPdf() {
     setExportNotice('')
@@ -353,7 +388,7 @@ export function ReportsPanel({
   }
 
   const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone || t('reports.localTime')
-  const exportBusy = exporting || exportingPdf
+  const exportBusy = exporting || exportingPdf || exportingSummary
   const filterCount = canSeeAllEntries ? 7 : 6
   return (
     <SectionCard labelledBy="reports-heading" sx={{ maxWidth: 'none' }}>
@@ -380,6 +415,35 @@ export function ReportsPanel({
                   ? t('reports.loadingEntries')
                   : t('reports.export.pdf')}
             </Button>
+            {showAmounts && (
+              <>
+                <Button
+                  variant="outlined"
+                  id="billable-summary-button"
+                  aria-haspopup="menu"
+                  aria-controls={summaryMenu ? 'billable-summary-menu' : undefined}
+                  aria-expanded={summaryMenu ? 'true' : undefined}
+                  onClick={(event) => setSummaryMenu(event.currentTarget)}
+                  // Built from the loaded entries, so it waits for them like the PDF.
+                  disabled={invalidRange || summaryLoading || exportBusy}
+                >
+                  {exportingSummary ? t('reports.billableSummary.preparing') : t('reports.billableSummary.button')}
+                </Button>
+                <Menu
+                  id="billable-summary-menu"
+                  anchorEl={summaryMenu}
+                  open={summaryMenu !== null}
+                  onClose={() => setSummaryMenu(null)}
+                  slotProps={{ list: { 'aria-labelledby': 'billable-summary-button' } }}
+                >
+                  {LINE_GROUPINGS.map((grouping) => (
+                    <MenuItem key={grouping} onClick={() => void exportBillableSummary(grouping)}>
+                      {t(`invoices.groupings.${grouping}`)}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </>
+            )}
           </Stack>
         }
       />
