@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.57.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.56.0...ticknest-v1.57.0) (2026-12-08)
+
+
+### Features
+
+* translate the clients, projects & tasks page ([#371](https://github.com/kacper-szewczyk/Ticknest/issues/371)) ([ac68a5a](https://github.com/kacper-szewczyk/Ticknest/commit/ac68a5aec49ddc454d53f362d50a36a53aa8a0d5)), closes [#367](https://github.com/kacper-szewczyk/Ticknest/issues/367)
+
 ## [1.56.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.55.0...ticknest-v1.56.0) (2026-12-08)
 
 
