@@ -113,8 +113,7 @@ test('an owner exports rates and amounts, and a billable summary per client', as
     await page.getByRole('combobox', { name: 'Default currency' }).selectOption('PLN')
     await page.getByRole('textbox', { name: 'Default hourly rate' }).fill('150')
     await page.getByRole('button', { name: 'Save defaults' }).click()
-    // Saving remounts the form with the stored values, so wait for the currency warning to go instead of the notice.
-    await expect(page.getByText('Choose a default currency above before setting rates.')).toBeHidden()
+    await expect(page.getByText(/^Rates saved\./)).toBeVisible()
     await page.getByLabel('From').fill(startDay)
     await page.getByLabel('Through').fill(endDay)
     await page.getByRole('button', { name: 'Preview', exact: true }).click()
