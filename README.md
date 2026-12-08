@@ -67,7 +67,7 @@ Connected apps can be disconnected at any time under **Settings → Connected ap
 - No integrations with other tools (calendars, issue trackers, invoicing).
 - No public REST API. AI agents can use the optional [MCP server](#connect-an-ai-agent) instead.
 - No mobile app or browser extension. The web app works in mobile browsers.
-- No invoicing or billable-rate calculations.
+- No invoicing. Hourly rates and billable amounts are experimental, behind the [`VITE_FEATURE_INVOICING_ENABLED` flag](docs/operations.md#billable-rates-optional).
 
 ## Deploy
 

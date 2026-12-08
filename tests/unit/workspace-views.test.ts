@@ -7,9 +7,27 @@ import {
   resolveView,
 } from '../../src/lib/workspaceViews'
 
-const OWNER: ViewAccess = { isOwner: true, seesAllEntries: true, budgetsEnabled: true, timeOffEnabled: false }
-const MANAGER: ViewAccess = { isOwner: false, seesAllEntries: true, budgetsEnabled: true, timeOffEnabled: false }
-const MEMBER: ViewAccess = { isOwner: false, seesAllEntries: false, budgetsEnabled: true, timeOffEnabled: false }
+const OWNER: ViewAccess = {
+  isOwner: true,
+  seesAllEntries: true,
+  budgetsEnabled: true,
+  timeOffEnabled: false,
+  invoicingEnabled: false,
+}
+const MANAGER: ViewAccess = {
+  isOwner: false,
+  seesAllEntries: true,
+  budgetsEnabled: true,
+  timeOffEnabled: false,
+  invoicingEnabled: false,
+}
+const MEMBER: ViewAccess = {
+  isOwner: false,
+  seesAllEntries: false,
+  budgetsEnabled: true,
+  timeOffEnabled: false,
+  invoicingEnabled: false,
+}
 
 function openViews(access: ViewAccess): string[] {
   return WORKSPACE_VIEWS.filter((view) => canOpenView(view, access))
@@ -24,8 +42,8 @@ describe('isWorkspaceView', () => {
 })
 
 describe('canOpenView with budgets on', () => {
-  it('opens every view to owners when time off is on too', () => {
-    expect(openViews({ ...OWNER, timeOffEnabled: true })).toEqual([...WORKSPACE_VIEWS])
+  it('opens every view to owners when time off and invoicing are on too', () => {
+    expect(openViews({ ...OWNER, timeOffEnabled: true, invoicingEnabled: true })).toEqual([...WORKSPACE_VIEWS])
   })
 
   it('opens budget management and the catalog but not members to managers', () => {
@@ -85,6 +103,15 @@ describe('canOpenView with time off on', () => {
     }
     expect(resolveView('time-off', MEMBER)).toBe('timesheet')
     expect(resolveView('time-off-approvals', { ...MEMBER, timeOffEnabled: true })).toBe('timesheet')
+  })
+})
+
+describe('canOpenView with invoicing', () => {
+  it('opens Rates to owners and managers only when the flag is on', () => {
+    expect(openViews({ ...OWNER, invoicingEnabled: true })).toContain('rates')
+    expect(openViews({ ...MANAGER, invoicingEnabled: true })).toContain('rates')
+    expect(openViews({ ...MEMBER, invoicingEnabled: true })).not.toContain('rates')
+    for (const access of [OWNER, MANAGER, MEMBER]) expect(openViews(access)).not.toContain('rates')
   })
 })
 

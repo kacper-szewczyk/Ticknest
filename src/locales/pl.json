@@ -145,7 +145,8 @@
     "pendingCount_one": "{{count}} wniosek czeka",
     "pendingCount_few": "{{count}} wnioski czekają",
     "pendingCount_many": "{{count}} wniosków czeka",
-    "pendingCount_other": "{{count}} wniosku czeka"
+    "pendingCount_other": "{{count}} wniosku czeka",
+    "rates": "Stawki"
   },
   "shell": {
     "sidebar": "Pasek boczny",
@@ -578,7 +579,8 @@
     "totals": {
       "totalTracked": "Łączny czas",
       "billable": "Płatne",
-      "entries": "Wpisy"
+      "entries": "Wpisy",
+      "amount": "Kwota do zafakturowania"
     },
     "updated": "Raport zaktualizowany: łącznie {{total}}, płatne {{billable}}, {{entries}}",
     "entryCount_one": "{{count, number}} wpis",
@@ -636,7 +638,9 @@
       "billable": "Płatny",
       "entries": "Wpisy",
       "total": "Łącznie",
-      "share": "Udział"
+      "share": "Udział",
+      "amount": "Kwota",
+      "currency": "Waluta"
     },
     "yes": "Tak",
     "no": "Nie",
@@ -669,7 +673,8 @@
       "unknownTask": "Nieznane zadanie",
       "billableOnly": "Tylko płatne",
       "nonBillableOnly": "Tylko niepłatne"
-    }
+    },
+    "noAmount": "Brak kwoty"
   },
   "timer": {
     "region": "Licznik czasu",
@@ -962,6 +967,74 @@
       "taxId": "identyfikatora podatkowego",
       "address": "adresu",
       "country": "kraju"
+    }
+  },
+  "rates": {
+    "kicker": "ROZLICZENIA",
+    "title": "Stawki godzinowe",
+    "description": "Stawki godzinowe za czas rozliczany. Stawki i kwoty widzą tylko właściciele i menedżerowie.",
+    "defaultCurrency": "Domyślna waluta",
+    "defaultCurrencyHelp": "Wpisy są rozliczane w walucie klienta albo w tej. Kwoty są liczone dopiero po jej ustawieniu.",
+    "chooseCurrency": "Wybierz walutę",
+    "defaultRate": "Domyślna stawka godzinowa",
+    "defaultRateHelp": "Opcjonalna. Obowiązuje, gdy nie ma stawki klienta, projektu ani osoby.",
+    "saveDefaults": "Zapisz ustawienia domyślne",
+    "saved": "Stawki zapisane. Używają ich nowe i edytowane wpisy rozliczane; wcześniejsze kwoty się nie zmieniają.",
+    "overridesKicker": "STAWKI",
+    "overridesTitle": "Stawki klientów, projektów i osób",
+    "precedence": "Wygrywa najbardziej szczegółowa stawka: osoba w projekcie, potem projekt, klient, osoba i domyślna stawka obszaru roboczego. Stawka jest zapisywana z każdym wpisem rozliczanym, więc jej zmiana tutaj nie zmienia wcześniejszych kwot.",
+    "needsCurrency": "Zanim ustawisz stawki, wybierz powyżej domyślną walutę.",
+    "groups": {
+      "clients": "Klienci",
+      "projects": "Projekty",
+      "members": "Osoby",
+      "memberProjects": "Osoby w projektach"
+    },
+    "noClients": "Brak aktywnych klientów.",
+    "noProjects": "Brak aktywnych projektów.",
+    "noMembers": "Brak osób.",
+    "noMemberProjects": "Nie ma jeszcze stawek osób w projektach.",
+    "billedIn": "Rozliczany w {{currency}}",
+    "hourlyRate": "Stawka godzinowa",
+    "inherit": "Dziedziczona",
+    "save": "Zapisz",
+    "clear": "Wyczyść",
+    "rateFor": "Stawka godzinowa: {{name}}",
+    "saveFor": "Zapisz stawkę: {{name}}",
+    "clearFor": "Wyczyść stawkę: {{name}}",
+    "member": "Osoba",
+    "project": "Projekt",
+    "chooseMember": "Wybierz osobę",
+    "chooseProject": "Wybierz projekt",
+    "addMemberProject": "Dodaj stawkę",
+    "errors": {
+      "currency": "Wybierz domyślną walutę.",
+      "rate": "Wpisz stawkę godzinową, np. 150 albo 150,50.",
+      "memberProject": "Wybierz osobę i projekt oraz wpisz stawkę godzinową.",
+      "percent": "Wpisz pełną liczbę procent od 1 do 100."
+    },
+    "recalculate": {
+      "kicker": "WCZEŚNIEJSZE KWOTY",
+      "title": "Przelicz kwoty",
+      "description": "Zmień kwoty zapisane już dla wpisów rozliczanych w wybranym okresie, np. żeby dać klientowi rabat po zakończeniu miesiąca. Stawki powyżej się nie zmieniają.",
+      "mode": "Sposób przeliczenia",
+      "reapply": "Zastosuj obecne stawki",
+      "setRate": "Ustaw stawkę",
+      "discount": "Rabat",
+      "reapplyHelp": "Używa stawek ustawionych teraz powyżej i usuwa wcześniejsze jednorazowe stawki lub rabaty. Przydaje się też dla wpisów zapisanych przed ustawieniem stawek.",
+      "rateHelp": "Rozlicza każdy pasujący wpis według tej stawki godzinowej.",
+      "discountHelp": "Obniża o podany procent zapisaną stawkę każdego pasującego wpisu, który ma kwotę.",
+      "percent": "Rabat (%)",
+      "preview": "Podgląd",
+      "apply": "Zastosuj",
+      "summary": "Wpisy rozliczane: {{count}}, zmienią się: {{changed}}, bez kwoty: {{skipped}}.",
+      "before": "Teraz: {{amount}}",
+      "after": "Po zmianie: {{amount}}",
+      "noAmount": "brak kwoty",
+      "applied_one": "Zaktualizowano {{count}} wpis.",
+      "applied_few": "Zaktualizowano {{count}} wpisy.",
+      "applied_many": "Zaktualizowano {{count}} wpisów.",
+      "applied_other": "Zaktualizowano {{count}} wpisu."
     }
   }
 }

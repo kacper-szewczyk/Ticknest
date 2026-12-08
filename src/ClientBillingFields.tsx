@@ -1,4 +1,3 @@
-import { useMemo } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Stack from '@mui/material/Stack'
@@ -6,13 +5,11 @@ import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
-import { useAppLanguage, useTranslation } from './i18n'
+import { useTranslation } from './i18n'
 import {
   BILLING_LIMITS,
   COUNTRY_CODES,
   TAX_ID_KINDS,
-  currencyCodes,
-  displayName,
   type BillingDraft,
   type BillingErrors,
   type BuyerType,
@@ -20,23 +17,7 @@ import {
   type TaxIdKind,
 } from './lib/clientBilling'
 import { SelectField } from './ui'
-
-const CURRENCY_CODES = currencyCodes()
-
-/** Options sorted by their name in the UI language, labelled "Name (CODE)". */
-function useCodeOptions(codes: readonly string[], type: 'region' | 'currency') {
-  const language = useAppLanguage()
-  return useMemo(
-    () =>
-      codes
-        .map((code) => {
-          const name = displayName(code, type, language)
-          return { code, label: name === code ? code : `${name} (${code})` }
-        })
-        .sort((a, b) => a.label.localeCompare(b.label, language)),
-    [codes, type, language],
-  )
-}
+import { useCodeOptions, useCurrencyOptions } from './useCodeOptions'
 
 /** The "Automatic invoices need: …" line for a client that lacks data, or nothing when it has all it needs. */
 export function MissingInvoiceNote({ missing, id }: { missing: readonly MissingInvoiceField[]; id?: string }) {
@@ -74,7 +55,7 @@ export function ClientBillingFields({
 }) {
   const { t } = useTranslation()
   const countries = useCodeOptions(COUNTRY_CODES, 'region')
-  const currencies = useCodeOptions(CURRENCY_CODES, 'currency')
+  const currencies = useCurrencyOptions()
   const headingId = 'client-billing-heading'
 
   const text = (
