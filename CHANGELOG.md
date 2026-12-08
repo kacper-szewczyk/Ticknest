@@ -1,5 +1,37 @@
 # Changelog
 
+## [1.56.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.55.0...ticknest-v1.56.0) (2026-12-08)
+
+
+### Features
+
+* add a skip link, move focus and set page titles on view change ([#311](https://github.com/kacper-szewczyk/Ticknest/issues/311)) ([980312b](https://github.com/kacper-szewczyk/Ticknest/commit/980312ba8f8a3db17eb842dda5bd531be21a47c4)), closes [#299](https://github.com/kacper-szewczyk/Ticknest/issues/299)
+* add billable rates and amounts behind the invoicing flag ([#368](https://github.com/kacper-szewczyk/Ticknest/issues/368)) ([2733342](https://github.com/kacper-szewczyk/Ticknest/commit/27333422ad9ee0231a020180a2d091fd9afbd54c))
+* add MCP read tools for time entries, catalog and hour totals ([#360](https://github.com/kacper-szewczyk/Ticknest/issues/360)) ([1409168](https://github.com/kacper-szewczyk/Ticknest/commit/1409168142337ba024a8f01c99ff9b19a401b6b1))
+* add MCP write tools for time entries, the timer and the catalog ([#361](https://github.com/kacper-szewczyk/Ticknest/issues/361)) ([f077e09](https://github.com/kacper-szewczyk/Ticknest/commit/f077e096e342ffd85713c358518986d5a4c6cc99))
+* add OAuth sign-in and revocable connections for the opt-in MCP server ([#354](https://github.com/kacper-szewczyk/Ticknest/issues/354)) ([290ab98](https://github.com/kacper-szewczyk/Ticknest/commit/290ab981aeb33f8b6185f1e3e31d399d6f49add2))
+* add optional client billing details behind an invoicing flag ([#366](https://github.com/kacper-szewczyk/Ticknest/issues/366)) ([c25a8c5](https://github.com/kacper-szewczyk/Ticknest/commit/c25a8c5fdb85c8c5dbc9ff7c5ebda1e5cd9888e0))
+* create invoices in Fakturownia from billable hours behind the invoicing flag ([#369](https://github.com/kacper-szewczyk/Ticknest/issues/369)) ([f2fa591](https://github.com/kacper-szewczyk/Ticknest/commit/f2fa591fe70384a626c10e3263a9350f7b79bfaa))
+* deploy Tickness with an AI agent through DEPLOY.md and /deploy-tickness ([#364](https://github.com/kacper-szewczyk/Ticknest/issues/364)) ([b6e1f1e](https://github.com/kacper-szewczyk/Ticknest/commit/b6e1f1edbfcf27853baa4c524fa5c75a24717850))
+* keep the language picker always visible and follow the browser language ([#334](https://github.com/kacper-szewczyk/Ticknest/issues/334)) ([df3c654](https://github.com/kacper-szewczyk/Ticknest/commit/df3c65495afc30f9cc918e78d02c56358f56ac8c)), closes [#331](https://github.com/kacper-szewczyk/Ticknest/issues/331)
+* make Tickness an installable PWA with an offline shell and update prompt ([#324](https://github.com/kacper-szewczyk/Ticknest/issues/324)) ([ef4d4ed](https://github.com/kacper-szewczyk/Ticknest/commit/ef4d4ed4f0707c268a7c2fbd6de5d8c1f77bd11f)), closes [#318](https://github.com/kacper-szewczyk/Ticknest/issues/318)
+* rename the product to Tickness with a new logo mark ([#314](https://github.com/kacper-szewczyk/Ticknest/issues/314)) ([f98aa1b](https://github.com/kacper-szewczyk/Ticknest/commit/f98aa1bcb4f0b6398381ff81e47ab06a832d8b5d))
+* seed holiday and sick leave in the demo ([#312](https://github.com/kacper-szewczyk/Ticknest/issues/312)) ([5cd972e](https://github.com/kacper-szewczyk/Ticknest/commit/5cd972e0da791eb29bf6fab375b1dbee680c3f09))
+* translate reports, exports and members, and regenerate the Polish screenshots ([#313](https://github.com/kacper-szewczyk/Ticknest/issues/313)) ([1000f74](https://github.com/kacper-szewczyk/Ticknest/commit/1000f7449299ef8d50cc04124c5f6e9c0628d1f6))
+* translate the timesheet dashboard into Spanish and Polish ([#332](https://github.com/kacper-szewczyk/Ticknest/issues/332)) ([2434bfe](https://github.com/kacper-szewczyk/Ticknest/commit/2434bfe53c4891704e8ef6ab9ffec70612951dce))
+
+
+### Bug Fixes
+
+* keep focus and announce start and stop in the timer bar ([#317](https://github.com/kacper-szewczyk/Ticknest/issues/317)) ([70ad434](https://github.com/kacper-szewczyk/Ticknest/commit/70ad4344c99b51be59cc56a27de97267b6cce61a))
+* make the dashboard day timeline readable without colour or hover ([#320](https://github.com/kacper-szewczyk/Ticknest/issues/320)) ([3f4cd38](https://github.com/kacper-szewczyk/Ticknest/commit/3f4cd38d4f208abc5f368ef8afcd1697f3e0d175)), closes [#302](https://github.com/kacper-szewczyk/Ticknest/issues/302)
+* meet AA contrast for sidebar text, sidebar focus ring and picker labels ([#319](https://github.com/kacper-szewczyk/Ticknest/issues/319)) ([e80936a](https://github.com/kacper-szewczyk/Ticknest/commit/e80936a3228bfe494b8bf4f652b4007456274bdf)), closes [#301](https://github.com/kacper-szewczyk/Ticknest/issues/301)
+* meet AA contrast on the hovered Stop button in dark palettes ([#328](https://github.com/kacper-szewczyk/Ticknest/issues/328)) ([6515413](https://github.com/kacper-szewczyk/Ticknest/commit/6515413634ff3047e07fc5d350d92d5cd1bd2432)), closes [#327](https://github.com/kacper-szewczyk/Ticknest/issues/327)
+* name the selected colour, use SVG arrows and drop the over-limit tab stop ([#322](https://github.com/kacper-szewczyk/Ticknest/issues/322)) ([debdccb](https://github.com/kacper-szewczyk/Ticknest/commit/debdccbc04c606f29be508a015b58022518999f2))
+* read nav badges to screen readers in both sidebar modes ([#321](https://github.com/kacper-szewczyk/Ticknest/issues/321)) ([c52a925](https://github.com/kacper-szewczyk/Ticknest/commit/c52a925174ab73f155a299783b90a67849f1de85))
+* revoke MCP connections when an account is deleted or disabled ([#363](https://github.com/kacper-szewczyk/Ticknest/issues/363)) ([ba87287](https://github.com/kacper-szewczyk/Ticknest/commit/ba87287e79ac3fecb5b1db5e15e2467ea89e330f))
+* use the Tickness name in the browser tab title ([#316](https://github.com/kacper-szewczyk/Ticknest/issues/316)) ([0fa21e0](https://github.com/kacper-szewczyk/Ticknest/commit/0fa21e0f2d35f4292956bdb93d9b62a9d7a6b8ee))
+
 ## [1.55.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.54.2...ticknest-v1.55.0) (2026-11-14)
 
 
