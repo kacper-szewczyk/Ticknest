@@ -31,10 +31,17 @@ export const WORKSPACE_VIEWS: readonly WorkspaceView[] = [
 /** Where a user lands when the requested view is unknown or not open to them. */
 export const DEFAULT_VIEW: WorkspaceView = 'timesheet'
 
-const OWNER_VIEWS: readonly WorkspaceView[] = ['catalog', 'members']
+const OWNER_VIEWS: readonly WorkspaceView[] = ['members']
 
-// Owners and managers manage budgets, follow everyone's progress on them, and decide time off.
-const MANAGER_VIEWS: readonly WorkspaceView[] = ['team-budgets', 'budgets', 'time-off-approvals', 'team-time-off']
+// Owners and managers manage budgets, follow everyone's progress on them, decide time off, and manage clients,
+// projects, and tasks.
+const MANAGER_VIEWS: readonly WorkspaceView[] = [
+  'team-budgets',
+  'budgets',
+  'time-off-approvals',
+  'team-time-off',
+  'catalog',
+]
 
 const BUDGET_VIEWS: readonly WorkspaceView[] = ['my-budgets', 'team-budgets', 'budgets']
 

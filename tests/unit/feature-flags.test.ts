@@ -56,3 +56,14 @@ describe('isFeatureEnabled for the MCP server (off by default)', () => {
     expect(isFeatureEnabled('mcp')).toBe(true)
   })
 })
+
+describe('isFeatureEnabled for invoicing (off by default)', () => {
+  it('stays off unless the flag is true', () => {
+    for (const value of ['', 'false', '1', 'TRUE']) {
+      vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', value)
+      expect(isFeatureEnabled('invoicing')).toBe(false)
+    }
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    expect(isFeatureEnabled('invoicing')).toBe(true)
+  })
+})

@@ -31,6 +31,11 @@ service cloud.firestore {
       return isOwner(workspaceId) || isManager(workspaceId);
     }
 
+    // Owners and managers manage clients, projects, and tasks.
+    function canManageCatalog(workspaceId) {
+      return isOwner(workspaceId) || isManager(workspaceId);
+    }
+
     function validWorkspace(data) {
       return data.keys().hasAll(['name', 'ownerUid', 'weekStartsOn', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['name', 'ownerUid', 'weekStartsOn', 'createdAt', 'updatedAt'])
@@ -72,6 +77,45 @@ service cloud.firestore {
 
     function optionalText(value, maxLength) {
       return value == null || (value is string && value.size() <= maxLength);
+    }
+
+    function boundedText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    // A client's billing details (the invoicing feature). A company keeps them all here, readable by every member.
+    // A private person keeps only the buyer type, country and currency here; their name, address and email are in
+    // clientPersonBilling, which only owners and managers can read.
+    function validClientBilling(billing) {
+      return billing is map
+        && billing.get('country', '') is string
+        && billing.get('country', '').matches('^[A-Z]{2}$')
+        && billing.get('currency', '') is string
+        && billing.get('currency', '').matches('^([A-Z]{3})?$')
+        && (
+          (billing.get('buyerType', '') == 'company'
+            && billing.keys().hasAll([
+              'buyerType', 'legalName', 'taxIdKind', 'taxId', 'street', 'postcode', 'city', 'country', 'email', 'currency'
+            ])
+            && billing.keys().hasOnly([
+              'buyerType', 'legalName', 'taxIdKind', 'taxId', 'street', 'postcode', 'city', 'country', 'email', 'currency'
+            ])
+            && boundedText(billing.legalName, 200)
+            && billing.taxIdKind in ['nip', 'euVat', 'other', 'none']
+            && boundedText(billing.taxId, 32)
+            && (billing.taxIdKind != 'none' || billing.taxId == '')
+            && boundedText(billing.street, 200)
+            && boundedText(billing.postcode, 16)
+            && boundedText(billing.city, 100)
+            && boundedText(billing.email, 254))
+          || (billing.get('buyerType', '') == 'person'
+            && billing.keys().hasAll(['buyerType', 'country', 'currency'])
+            && billing.keys().hasOnly(['buyerType', 'country', 'currency']))
+        );
+    }
+
+    function validOptionalClientBilling(data) {
+      return !('billing' in data) || validClientBilling(data.billing);
     }
 
     function optionalNonNegativeInt(value) {
@@ -175,23 +219,48 @@ service cloud.firestore {
 
       match /clients/{clientId} {
         allow read: if isMember(workspaceId);
-        allow create: if isOwner(workspaceId)
+        allow create: if canManageCatalog(workspaceId)
           && request.resource.data.keys().hasAll(['name', 'archived', 'createdAt', 'updatedAt'])
-          && request.resource.data.keys().hasOnly(['name', 'archived', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['name', 'archived', 'billing', 'createdAt', 'updatedAt'])
           && validName(request.resource.data)
           && request.resource.data.archived is bool
+          && validOptionalClientBilling(request.resource.data)
           && validCreateTimestamps(request.resource.data);
-        allow update: if isOwner(workspaceId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'archived', 'updatedAt'])
+        allow update: if canManageCatalog(workspaceId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'archived', 'billing', 'updatedAt'])
           && validName(request.resource.data)
           && request.resource.data.archived is bool
+          && validOptionalClientBilling(request.resource.data)
           && validUpdateTimestamps(request.resource.data);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if canManageCatalog(workspaceId);
+      }
+
+      // A private-person client's name, address and invoice email. Only owners and managers can read or write them,
+      // and only for a client that exists, or is created in the same batch, and is billed as a person.
+      match /clientPersonBilling/{clientId} {
+        function clientAfter() {
+          return getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/clients/$(clientId));
+        }
+
+        allow read: if canManageCatalog(workspaceId);
+        allow create, update: if canManageCatalog(workspaceId)
+          && request.resource.data.keys().hasAll(['firstName', 'lastName', 'street', 'postcode', 'city', 'email', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'street', 'postcode', 'city', 'email', 'updatedAt'])
+          && boundedText(request.resource.data.firstName, 100)
+          && boundedText(request.resource.data.lastName, 100)
+          && boundedText(request.resource.data.street, 200)
+          && boundedText(request.resource.data.postcode, 16)
+          && boundedText(request.resource.data.city, 100)
+          && boundedText(request.resource.data.email, 254)
+          && request.resource.data.updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/clients/$(clientId))
+          && clientAfter().data.get('billing', {}).get('buyerType', '') == 'person';
+        allow delete: if canManageCatalog(workspaceId);
       }
 
       match /projects/{projectId} {
         allow read: if isMember(workspaceId);
-        allow create: if isOwner(workspaceId)
+        allow create: if canManageCatalog(workspaceId)
           && request.resource.data.keys().hasAll([
             'name', 'clientId', 'description', 'color', 'estimateMinutes', 'archived', 'createdAt', 'updatedAt'
           ])
@@ -207,7 +276,7 @@ service cloud.firestore {
           && optionalNonNegativeInt(request.resource.data.estimateMinutes)
           && request.resource.data.archived is bool
           && validCreateTimestamps(request.resource.data);
-        allow update: if isOwner(workspaceId)
+        allow update: if canManageCatalog(workspaceId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'clientId', 'description', 'color', 'estimateMinutes', 'archived', 'updatedAt'
           ])
@@ -220,12 +289,12 @@ service cloud.firestore {
           && optionalNonNegativeInt(request.resource.data.estimateMinutes)
           && request.resource.data.archived is bool
           && validUpdateTimestamps(request.resource.data);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if canManageCatalog(workspaceId);
       }
 
       match /tasks/{taskId} {
         allow read: if isMember(workspaceId);
-        allow create: if isOwner(workspaceId)
+        allow create: if canManageCatalog(workspaceId)
           && request.resource.data.keys().hasAll(['name', 'projectId', 'estimateMinutes', 'billable', 'archived', 'createdAt', 'updatedAt'])
           && request.resource.data.keys().hasOnly(['name', 'projectId', 'estimateMinutes', 'billable', 'archived', 'createdAt', 'updatedAt'])
           && validName(request.resource.data)
@@ -236,7 +305,7 @@ service cloud.firestore {
           && request.resource.data.archived is bool
           && validCreateTimestamps(request.resource.data);
         // Tasks created before the billable flag existed may still lack it.
-        allow update: if isOwner(workspaceId)
+        allow update: if canManageCatalog(workspaceId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'projectId', 'estimateMinutes', 'billable', 'archived', 'updatedAt'])
           && request.resource.data.get('billable', false) is bool
           && validName(request.resource.data)
@@ -245,7 +314,7 @@ service cloud.firestore {
           && optionalNonNegativeInt(request.resource.data.estimateMinutes)
           && request.resource.data.archived is bool
           && validUpdateTimestamps(request.resource.data);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if canManageCatalog(workspaceId);
       }
 
       match /timeEntries/{entryId} {

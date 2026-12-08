@@ -65,6 +65,7 @@ jobs:
           VITE_DEMO_PAUSED: ${{ vars.VITE_DEMO_PAUSED }}
           VITE_FEATURE_BUDGETS_ENABLED: ${{ vars.VITE_FEATURE_BUDGETS_ENABLED }}
           VITE_FEATURE_TIME_OFF_ENABLED: ${{ vars.VITE_FEATURE_TIME_OFF_ENABLED }}
+          VITE_FEATURE_INVOICING_ENABLED: ${{ vars.VITE_FEATURE_INVOICING_ENABLED }}
           # One variable turns on the MCP server (Functions) and its Connected apps card (web app).
           VITE_FEATURE_MCP_ENABLED: ${{ vars.ENABLE_MCP }}
       - name: Authenticate to Google Cloud

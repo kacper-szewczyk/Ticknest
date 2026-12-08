@@ -870,5 +870,50 @@
     "loading": "Loading members…",
     "pastMembers": "Past members",
     "removedMember": "{{email}} · Removed"
+  },
+  "clientBilling": {
+    "heading": "Billing details",
+    "intro": "Optional. Invoices need the legal name, tax ID and address of who you bill.",
+    "add": "Add billing details",
+    "remove": "Remove billing details",
+    "buyerType": "Billed as",
+    "company": "Company",
+    "person": "Private person",
+    "legalName": "Legal name",
+    "legalNameHelp": "Leave empty to use the client name.",
+    "taxIdKind": "Tax ID type",
+    "taxIdKinds": {
+      "nip": "Polish NIP",
+      "euVat": "EU VAT number",
+      "other": "Other tax number",
+      "none": "No tax ID"
+    },
+    "taxId": "Tax ID",
+    "firstName": "First name",
+    "lastName": "Last name",
+    "street": "Street and number",
+    "postcode": "Postcode",
+    "city": "City",
+    "country": "Country",
+    "email": "Invoice email",
+    "currency": "Currency",
+    "currencyDefault": "Workspace default",
+    "currencyHelp": "Leave as the workspace default unless this client pays in another currency.",
+    "personPrivacy": "A private person's name, address and email are visible only to owners and managers.",
+    "errors": {
+      "nip": "Enter a valid NIP: 10 digits with a correct check digit.",
+      "euVat": "Enter an EU VAT number that starts with its country code, like DE123456789.",
+      "email": "Enter a valid email address.",
+      "country": "Choose a country.",
+      "currency": "Choose a currency."
+    },
+    "missingNote": "Automatic invoices need: {{fields}}",
+    "missing": {
+      "billingDetails": "billing details",
+      "name": "first and last name",
+      "taxId": "tax ID",
+      "address": "address",
+      "country": "country"
+    }
   }
 }
