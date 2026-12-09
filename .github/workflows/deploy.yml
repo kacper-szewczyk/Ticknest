@@ -31,7 +31,8 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    # Add required reviewers to this environment to approve each production deploy.
+    # Deploys run without approval unless the environment has required reviewers. Add some under
+    # Settings → Environments → production to approve each deploy before it runs.
     environment: production
     # One deploy at a time; a newer pending deploy replaces an older pending one.
     concurrency:
