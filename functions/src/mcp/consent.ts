@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp, type DocumentData, type Firestore } from 'firebase-admin/firestore'
-import { HttpsError } from 'firebase-functions/v2/https'
+import { appError } from '../errors'
 import { MCP_AUTH_CODES, MCP_AUTH_REQUESTS, MCP_GRANTS } from './collections'
 import { AUTHORIZATION_CODE_TTL_MS, authorizationRedirect, hashSecret, newSecret } from './tokens'
 
@@ -11,12 +11,11 @@ export type McpConnection = { id: string; clientName: string; createdAt: number 
 
 const REQUEST_ID_PATTERN = /^[A-Za-z0-9_-]{43}$/
 const GRANT_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/
-const EXPIRED_MESSAGE = 'This connection request has expired. Start connecting again from your AI app.'
 
 export function getRequestId(data: Record<string, unknown>): string {
   const requestId = data.requestId
   if (typeof requestId !== 'string' || !REQUEST_ID_PATTERN.test(requestId)) {
-    throw new HttpsError('invalid-argument', 'Enter a valid requestId.')
+    throw appError('invalid-argument', 'invalidField', { field: 'requestId' })
   }
   return requestId
 }
@@ -24,7 +23,7 @@ export function getRequestId(data: Record<string, unknown>): string {
 export function getGrantId(data: Record<string, unknown>): string {
   const grantId = data.connectionId
   if (typeof grantId !== 'string' || !GRANT_ID_PATTERN.test(grantId)) {
-    throw new HttpsError('invalid-argument', 'Enter a valid connectionId.')
+    throw appError('invalid-argument', 'invalidField', { field: 'connectionId' })
   }
   return grantId
 }
@@ -43,7 +42,7 @@ export async function describeAuthorizationRequest(
   requestId: string,
 ): Promise<AuthorizationRequestSummary> {
   const request = (await db.collection(MCP_AUTH_REQUESTS).doc(hashSecret(requestId)).get()).data()
-  if (!isLive(request)) throw new HttpsError('not-found', EXPIRED_MESSAGE)
+  if (!isLive(request)) throw appError('not-found', 'connectionRequestExpired')
   return { clientName: request.clientName as string, redirectHost: redirectHost(request.redirectUri as string) }
 }
 
@@ -61,7 +60,7 @@ export async function approveAuthorizationRequest(
   const codeRef = db.collection(MCP_AUTH_CODES).doc(hashSecret(code))
   return db.runTransaction(async (transaction) => {
     const request = (await transaction.get(requestRef)).data()
-    if (!isLive(request)) throw new HttpsError('not-found', EXPIRED_MESSAGE)
+    if (!isLive(request)) throw appError('not-found', 'connectionRequestExpired')
     transaction.delete(requestRef)
     transaction.create(codeRef, {
       uid,
@@ -84,7 +83,7 @@ export async function denyAuthorizationRequest(db: Firestore, requestId: string)
   const requestRef = db.collection(MCP_AUTH_REQUESTS).doc(hashSecret(requestId))
   return db.runTransaction(async (transaction) => {
     const request = (await transaction.get(requestRef)).data()
-    if (!isLive(request)) throw new HttpsError('not-found', EXPIRED_MESSAGE)
+    if (!isLive(request)) throw appError('not-found', 'connectionRequestExpired')
     transaction.delete(requestRef)
     return {
       redirectUrl: authorizationRedirect(
@@ -116,7 +115,7 @@ export async function revokeConnection(db: Firestore, uid: string, grantId: stri
   const grantRef = db.collection(MCP_GRANTS).doc(grantId)
   await db.runTransaction(async (transaction) => {
     const grant = (await transaction.get(grantRef)).data()
-    if (!grant || grant.uid !== uid) throw new HttpsError('not-found', 'That connected app no longer exists.')
+    if (!grant || grant.uid !== uid) throw appError('not-found', 'connectedAppNotFound')
     transaction.delete(grantRef)
   })
 }

@@ -1,5 +1,22 @@
 import { i18n } from '../i18n'
+import en from '../locales/en.json'
 import { DEMO_SOURCE_URL } from './demo'
+
+export type ServerErrorReason = keyof typeof en.serverErrors
+
+/**
+ * The reason a Cloud Function sent with an expected failure (`details.reason`, see functions/src/errors.ts) and the
+ * values for its message, or null for other errors and for reasons this version of the app does not know.
+ */
+export function serverErrorReason(
+  error: unknown,
+): { reason: ServerErrorReason; values: Record<string, unknown> } | null {
+  const details = (error as { details?: unknown } | null)?.details
+  if (!details || typeof details !== 'object') return null
+  const { reason, ...values } = details as { reason?: unknown }
+  if (typeof reason !== 'string' || !Object.hasOwn(en.serverErrors, reason)) return null
+  return { reason: reason as ServerErrorReason, values }
+}
 
 // Quota, rate-limit, and overload errors: Firestore codes have no prefix, callable Functions codes do.
 const BUSY_CODES = new Set([
@@ -13,6 +30,8 @@ const BUSY_CODES = new Set([
 export function readableError(error: unknown): string {
   const { t } = i18n
   if (!(error instanceof Error)) return t('errors.generic')
+  const server = serverErrorReason(error)
+  if (server) return t(`serverErrors.${server.reason}`, server.values)
   const code = 'code' in error ? String(error.code) : ''
   const messages: Record<string, () => string> = {
     'auth/email-already-in-use': () => t('errors.emailAlreadyInUse'),
