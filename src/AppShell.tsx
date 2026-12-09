@@ -9,6 +9,7 @@ import { alpha, type Theme } from '@mui/material/styles'
 import { DemoResetBanner } from './DemoMode'
 import { useTranslation } from './i18n'
 import { loadSidebarCollapsed, saveSidebarCollapsed } from './lib/sidebarPreference'
+import { testIdProps } from './lib/testIds'
 import { SidebarControlsContext } from './sidebarControls'
 
 const SIDEBAR_WIDTH = 264
@@ -132,6 +133,7 @@ export function AppShell<V extends string>({
             event.preventDefault()
             document.getElementById(mainId)?.focus()
           }}
+          data-testid="skip-link"
           sx={skipLinkSx}
         >
           {t('shell.skipToContent')}
@@ -224,6 +226,7 @@ export function AppShell<V extends string>({
       >
         <IconButton
           aria-label={t('shell.openNavigation')}
+          data-testid="nav-open"
           aria-expanded={drawerOpen}
           aria-controls={drawerId}
           onClick={() => setDrawerOpen(true)}
@@ -249,6 +252,7 @@ export function AppShell<V extends string>({
             id: drawerId,
             role: 'dialog',
             'aria-modal': true,
+            ...testIdProps('nav-drawer'),
             'aria-label': t('shell.mainNavigation'),
             sx: { width: SIDEBAR_WIDTH, maxWidth: '85vw', border: 0, ...sidebarFocusSx },
           },
@@ -392,7 +396,12 @@ function SidebarContent<V extends string>({
         {toggle}
       </Box>
       {header && <Box sx={{ px: 1.5, pb: 1.5, borderBottom: 1, borderColor: sidebarColors.border }}>{header}</Box>}
-      <Box component="nav" aria-label={t('shell.mainNavigation')} sx={{ flex: 1, overflowY: 'auto', px: 1.5, pb: 2 }}>
+      <Box
+        component="nav"
+        aria-label={t('shell.mainNavigation')}
+        data-testid="nav"
+        sx={{ flex: 1, overflowY: 'auto', px: 1.5, pb: 2 }}
+      >
         {/* Group labels name their lists rather than being headings, so the page's h1 leads the outline. */}
         {sectionsOf(items).map((section, index) => (
           <Box key={section} sx={{ mt: 2 }}>
@@ -424,6 +433,7 @@ function SidebarContent<V extends string>({
                       <ButtonBase
                         onClick={() => onNavigate(item.value)}
                         aria-current={isActive ? 'page' : undefined}
+                        data-testid={`nav-${item.value}`}
                         sx={navButtonSx(isActive)}
                       >
                         <Box
@@ -511,6 +521,7 @@ function SidebarRail<V extends string>({
       <Box
         component="nav"
         aria-label={t('shell.mainNavigation')}
+        data-testid="nav"
         sx={{ flex: 1, width: '100%', overflowY: 'auto', overflowX: 'hidden', px: 1.5, pb: 2 }}
       >
         {sectionsOf(items).map((section, index) => (
@@ -542,6 +553,7 @@ function SidebarRail<V extends string>({
                         onClick={() => onNavigate(item.value)}
                         aria-label={navItemLabel(item)}
                         aria-current={isActive ? 'page' : undefined}
+                        data-testid={`nav-${item.value}`}
                         sx={{ ...navButtonSx(isActive), justifyContent: 'center', px: 0 }}
                       >
                         <Box

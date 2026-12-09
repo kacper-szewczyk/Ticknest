@@ -54,7 +54,7 @@ export function WorkspaceSettingsPanel({ workspace, onSaved }: Props) {
   }
 
   return (
-    <SectionCard labelledBy="workspace-settings-heading">
+    <SectionCard labelledBy="workspace-settings-heading" testId="workspace-settings">
       <SectionHeading id="workspace-settings-heading" kicker="WORKSPACE SETTINGS" title="Name and week start" />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
         {isOwner

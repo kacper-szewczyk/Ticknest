@@ -187,7 +187,12 @@ export function TeamBudgetsPanel({
             <Button variant="outlined" onClick={onManageBudgets}>
               Manage budgets
             </Button>
-            <Button variant="outlined" onClick={() => setReloads((count) => count + 1)} disabled={loading}>
+            <Button
+              variant="outlined"
+              onClick={() => setReloads((count) => count + 1)}
+              disabled={loading}
+              data-testid="team-budgets-refresh"
+            >
               Refresh
             </Button>
           </Stack>

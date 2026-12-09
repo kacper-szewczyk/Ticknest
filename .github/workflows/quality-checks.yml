@@ -112,9 +112,15 @@ jobs:
         run: npm run test:emulators
 
   e2e-tests:
-    name: End-to-end tests
+    # The English run keeps the plain name, which branch protection may require.
+    name: ${{ matrix.locale == 'en-GB' && 'End-to-end tests' || format('End-to-end tests ({0})', matrix.locale) }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The specs select elements by test id, so the whole suite runs in each language; see playwright.config.ts.
+        locale: [en-GB, pl-PL]
     steps:
       - name: Check out repository
         uses: actions/checkout@v7
@@ -157,11 +163,13 @@ jobs:
         run: npx playwright install-deps chromium
       - name: Run end-to-end tests
         run: npm run test:e2e
+        env:
+          E2E_LOCALE: ${{ matrix.locale }}
       - name: Upload Playwright report and traces
         if: failure()
         uses: actions/upload-artifact@v7
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.locale }}
           path: |
             playwright-report/
             test-results/

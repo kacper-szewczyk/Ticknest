@@ -12,10 +12,13 @@ import { useTranslation } from './i18n'
 
 export function SectionCard({
   labelledBy,
+  testId,
   sx,
   children,
 }: {
   labelledBy: string
+  /** Names the section for the e2e tests. */
+  testId?: string
   sx?: SxProps<Theme>
   children: ReactNode
 }) {
@@ -24,6 +27,7 @@ export function SectionCard({
       component="section"
       variant="outlined"
       aria-labelledby={labelledBy}
+      data-testid={testId}
       sx={[
         { maxWidth: 750, mx: 'auto', mt: 2.25, p: { xs: 2.25, sm: 4 }, borderRadius: '18px', minWidth: 0 },
         ...(Array.isArray(sx) ? sx : [sx]),
@@ -73,9 +77,23 @@ export function SectionHeading({
   )
 }
 
-export function FormMessage({ severity, children }: { severity: 'error' | 'success'; children: ReactNode }) {
+/** `testId` names the message for the e2e tests; it defaults to `message-error` or `message-success`. */
+export function FormMessage({
+  severity,
+  testId,
+  children,
+}: {
+  severity: 'error' | 'success'
+  testId?: string
+  children: ReactNode
+}) {
   return (
-    <Alert severity={severity} role={severity === 'error' ? 'alert' : 'status'} sx={{ my: 1.5 }}>
+    <Alert
+      severity={severity}
+      role={severity === 'error' ? 'alert' : 'status'}
+      data-testid={testId ?? `message-${severity}`}
+      sx={{ my: 1.5 }}
+    >
       {children}
     </Alert>
   )
@@ -88,10 +106,11 @@ export function SelectField({ slotProps, ...props }: TextFieldProps) {
   )
 }
 
-export function ListRow({ children, sx }: { children: ReactNode; sx?: SxProps<Theme> }) {
+export function ListRow({ children, testId, sx }: { children: ReactNode; testId?: string; sx?: SxProps<Theme> }) {
   return (
     <Box
       component="article"
+      data-testid={testId}
       sx={[
         {
           display: 'flex',

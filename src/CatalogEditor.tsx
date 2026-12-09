@@ -26,6 +26,7 @@ import {
 import { readableError } from './lib/errors'
 import { ESTIMATE_HOURS, formatHoursInput, parseHoursInput } from './lib/hours'
 import { DEFAULT_PROJECT_COLOR } from './lib/projectColors'
+import { testIdProps } from './lib/testIds'
 import { ProjectColorField } from './ProjectColorField'
 import { FormMessage } from './ui'
 
@@ -230,7 +231,13 @@ export function CatalogEditor({
       anchor="right"
       open={open}
       onClose={requestClose}
-      slotProps={{ paper: { 'aria-labelledby': headingId, sx: { width: { xs: '100%', sm: 460 } } } }}
+      slotProps={{
+        paper: {
+          ...testIdProps('catalog-editor', { 'data-kind': kind, 'data-mode': record ? 'edit' : 'new' }),
+          'aria-labelledby': headingId,
+          sx: { width: { xs: '100%', sm: 460 } },
+        },
+      }}
     >
       <Box
         component="form"
@@ -286,7 +293,7 @@ export function CatalogEditor({
             autoFocus
             error={!!fieldErrors.name}
             helperText={fieldErrors.name}
-            slotProps={{ htmlInput: { maxLength: 120 } }}
+            slotProps={{ htmlInput: { maxLength: 120, 'data-testid': 'catalog-editor-name' } }}
           />
           {kind === 'projects' && (
             <>
@@ -401,7 +408,7 @@ export function CatalogEditor({
           <Button onClick={requestClose} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="contained" type="submit" disabled={pending}>
+          <Button variant="contained" type="submit" disabled={pending} data-testid="catalog-editor-save">
             {pending ? t('common.saving') : record ? t('catalog.editor.saveChanges') : t(`catalog.kinds.${kind}.add`)}
           </Button>
         </Stack>

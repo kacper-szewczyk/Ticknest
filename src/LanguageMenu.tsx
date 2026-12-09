@@ -70,6 +70,8 @@ export function LanguageMenu({
 
   const triggerProps = {
     'aria-label': label,
+    'data-testid': 'language-menu',
+    'data-language': language,
     'aria-haspopup': 'menu' as const,
     'aria-expanded': anchor ? true : undefined,
     disabled: disabled || loading,
@@ -99,6 +101,7 @@ export function LanguageMenu({
             aria-checked={option === language}
             selected={option === language}
             onClick={() => void choose(option)}
+            data-testid={`language-option-${option}`}
           >
             {LANGUAGE_NAMES[option]}
           </MenuItem>

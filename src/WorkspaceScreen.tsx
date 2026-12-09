@@ -399,7 +399,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
       >
         ✳
       </Box>
-      <Typography variant="h2" sx={{ fontSize: 23 }}>
+      <Typography variant="h2" data-testid="onboarding-heading" sx={{ fontSize: 23 }}>
         Create a workspace
       </Typography>
       <Typography variant="body2" color="text.secondary">
@@ -411,7 +411,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
         onChange={(event) => setWorkspaceName(event.target.value)}
         required
         placeholder="e.g. Acme Studio"
-        slotProps={{ htmlInput: { maxLength: 80 } }}
+        slotProps={{ htmlInput: { maxLength: 80, 'data-testid': 'onboarding-workspace-name' } }}
       />
       <div>
         <Typography id="week-start-label" variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
@@ -437,7 +437,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
           </ToggleButton>
         </ToggleButtonGroup>
       </div>
-      <Button variant="contained" type="submit" disabled={pending}>
+      <Button variant="contained" type="submit" disabled={pending} data-testid="onboarding-submit">
         Create workspace
       </Button>
     </Paper>
@@ -610,6 +610,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
       <Tooltip title={t('shell.signOut')} placement="right">
         <IconButton
           aria-label={t('shell.signOut')}
+          data-testid="sign-out"
           onClick={() => void signOutUser()}
           sx={{
             color: 'app.sidebar.text',
@@ -650,6 +651,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
       />
       <Button
         size="small"
+        data-testid="sign-out"
         onClick={() => void signOutUser()}
         sx={{
           minHeight: 36,
@@ -689,6 +691,8 @@ export function WorkspaceScreen({ user }: { user: User }) {
         component="main"
         id={MAIN_ID}
         ref={mainRef}
+        data-testid="main"
+        data-view={activeWorkspace ? currentView : undefined}
         tabIndex={-1}
         sx={{
           // Focus lands here (and on the view's h1) only from the skip link or after navigating, never by Tab.
@@ -701,7 +705,11 @@ export function WorkspaceScreen({ user }: { user: User }) {
         }}
       >
         {error && <FormMessage severity="error">{error}</FormMessage>}
-        {notice && <FormMessage severity="success">{notice}</FormMessage>}
+        {notice && (
+          <FormMessage severity="success" testId="workspace-notice">
+            {notice}
+          </FormMessage>
+        )}
         {!emailVerified && <EmailVerificationNotice user={user} />}
         {activeWorkspace && setupWorkspaceId === activeWorkspace.id ? (
           <Suspense fallback={<LoadingState label={t('common.loading')} sx={{ py: 8 }} />}>

@@ -223,7 +223,11 @@ function DefaultsForm({
       sx={{ display: 'grid', gap: 2, mt: 2.5, maxWidth: 460 }}
     >
       {error && <FormMessage severity="error">{error}</FormMessage>}
-      {notice && <FormMessage severity="success">{notice}</FormMessage>}
+      {notice && (
+        <FormMessage severity="success" testId="rates-defaults-notice">
+          {notice}
+        </FormMessage>
+      )}
       <SelectField
         label={t('rates.defaultCurrency')}
         value={currencyDraft}
@@ -231,6 +235,7 @@ function DefaultsForm({
         helperText={t('rates.defaultCurrencyHelp')}
         required
         disabled={pending}
+        slotProps={{ htmlInput: { 'data-testid': 'rates-default-currency' } }}
       >
         <option value="">{t('rates.chooseCurrency')}</option>
         {currencies.map((option) => (
@@ -245,10 +250,10 @@ function DefaultsForm({
         onChange={(event) => setRateDraft(event.target.value)}
         helperText={t('rates.defaultRateHelp')}
         disabled={pending}
-        slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 13 } }}
+        slotProps={{ htmlInput: { inputMode: 'decimal', maxLength: 13, 'data-testid': 'rates-default-rate' } }}
       />
       <div>
-        <Button variant="contained" type="submit" disabled={pending}>
+        <Button variant="contained" type="submit" disabled={pending} data-testid="rates-save-defaults">
           {t('rates.saveDefaults')}
         </Button>
       </div>
@@ -558,21 +563,25 @@ function RecalculateSection({
         description={t('rates.recalculate.description')}
       />
       {error && <FormMessage severity="error">{error}</FormMessage>}
-      {notice && <FormMessage severity="success">{notice}</FormMessage>}
+      {notice && (
+        <FormMessage severity="success" testId="rates-recalculate-notice">
+          {notice}
+        </FormMessage>
+      )}
       <Box sx={{ display: 'grid', gap: 1.5, mt: 2.5, gridTemplateColumns: { xs: '1fr', sm: 'repeat(2, 1fr)' } }}>
         <TextField
           label={t('reports.filters.from')}
           type="date"
           value={range.startDay}
           onChange={(event) => setRange((current) => ({ ...current, startDay: event.target.value }))}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'rates-recalculate-from' } }}
         />
         <TextField
           label={t('reports.filters.through')}
           type="date"
           value={range.endDay}
           onChange={(event) => setRange((current) => ({ ...current, endDay: event.target.value }))}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'rates-recalculate-through' } }}
         />
         <SelectField
           label={t('reports.filters.client')}
@@ -645,13 +654,19 @@ function RecalculateSection({
         />
       )}
       <Stack direction="row" spacing={1.5} sx={{ mt: 2 }}>
-        <Button variant="outlined" onClick={() => void run(false)} disabled={disabled || pending}>
+        <Button
+          variant="outlined"
+          onClick={() => void run(false)}
+          disabled={disabled || pending}
+          data-testid="rates-recalculate-preview"
+        >
           {t('rates.recalculate.preview')}
         </Button>
         <Button
           variant="contained"
           onClick={() => void run(true)}
           disabled={disabled || pending || !currentPreview || currentPreview.changedCount === 0}
+          data-testid="rates-recalculate-apply"
         >
           {t('rates.recalculate.apply')}
         </Button>

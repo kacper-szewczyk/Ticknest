@@ -150,7 +150,7 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
         kicker="HOUR TARGETS"
         title="Budgets"
         action={
-          <Button variant="contained" onClick={() => openEditor()}>
+          <Button variant="contained" onClick={() => openEditor()} data-testid="budgets-new">
             New budget
           </Button>
         }
