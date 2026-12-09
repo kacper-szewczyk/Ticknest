@@ -1,12 +1,14 @@
 import Box from '@mui/material/Box'
 import Link from '@mui/material/Link'
+import { useTranslation } from './i18n'
 
 /** `compact` shows only the logo mark, for the collapsed sidebar rail. */
 export function Brand({ tone = 'dark', compact = false }: { tone?: 'dark' | 'light'; compact?: boolean }) {
+  const { t } = useTranslation()
   return (
     <Link
       href="/"
-      aria-label="Tickness home"
+      aria-label={t('shell.home')}
       underline="none"
       sx={{
         display: 'inline-flex',

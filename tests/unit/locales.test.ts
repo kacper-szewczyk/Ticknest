@@ -6,6 +6,9 @@ import pl from '../../src/locales/pl.json'
 import mcpEn from '../../src/locales/mcp/en.json'
 import mcpEs from '../../src/locales/mcp/es.json'
 import mcpPl from '../../src/locales/mcp/pl.json'
+import budgetsEn from '../../src/locales/budgets/en.json'
+import budgetsEs from '../../src/locales/budgets/es.json'
+import budgetsPl from '../../src/locales/budgets/pl.json'
 
 type Catalog = { [key: string]: string | Catalog }
 
@@ -42,13 +45,13 @@ function tags(text: string): string[] {
   return [...text.matchAll(/<\/?(\w+)>/g)].map((match) => match[0]).sort()
 }
 
-// The lazily loaded `mcp` namespace is checked as if it were part of the main catalog.
-const source = flatten({ ...en, mcp: mcpEn })
+// The lazily loaded `mcp` and `budgets` namespaces are checked as if they were part of the main catalog.
+const source = flatten({ ...en, mcp: mcpEn, budgets: budgetsEn })
 const sourceBases = baseKeys(source)
 
 describe.each([
-  ['es', { ...es, mcp: mcpEs }],
-  ['pl', { ...pl, mcp: mcpPl }],
+  ['es', { ...es, mcp: mcpEs, budgets: budgetsEs }],
+  ['pl', { ...pl, mcp: mcpPl, budgets: budgetsPl }],
 ])('the %s catalog', (language, catalog) => {
   const target = flatten(catalog as Catalog)
   const targetBases = baseKeys(target)
@@ -82,6 +85,7 @@ describe.each([
 
 describe('Polish wording', () => {
   it('avoids "ewidencja czasu pracy", which has a specific meaning under the Polish Labour Code', () => {
-    for (const [key, text] of flatten({ ...pl, mcp: mcpPl })) expect(text.toLowerCase(), key).not.toContain('ewidencj')
+    for (const [key, text] of flatten({ ...pl, mcp: mcpPl, budgets: budgetsPl }))
+      expect(text.toLowerCase(), key).not.toContain('ewidencj')
   })
 })

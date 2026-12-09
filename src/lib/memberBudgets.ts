@@ -1,3 +1,5 @@
+import { currentLanguage } from '../i18n'
+import { budgetsT } from '../i18n/budgetsNamespace'
 import type { Budget } from './budgets'
 import { weekdaySummary } from './budgetForm'
 import { groupBudgets, type BudgetDayProgress } from './budgetProgress'
@@ -26,41 +28,43 @@ export function memberBudgetGroups(budgets: Budget[], today: string): MemberBudg
   return { active: active.sort(byTargetName), upcoming: upcoming.sort(byTargetName) }
 }
 
-/** Formats minutes as `2h 30m`, `2h`, `45m`, or `0h`, ignoring the sign. */
+/** Formats minutes as `2h 30m`, `2h`, `45m`, or `0h` (in English), ignoring the sign. */
 export function formatBudgetMinutes(minutes: number): string {
+  const t = budgetsT()
   const absolute = Math.abs(minutes)
   const hours = Math.floor(absolute / 60)
   const rest = absolute % 60
-  if (hours && rest) return `${hours}h ${rest}m`
-  if (hours) return `${hours}h`
-  return rest ? `${rest}m` : '0h'
+  if (hours && rest) return t('duration.hoursMinutes', { hours, minutes: rest })
+  if (rest) return t('duration.minutes', { minutes: rest })
+  return t('duration.hours', { hours })
 }
 
 /** Formats a running balance with its sign: `−2h 30m` behind, `+1h` ahead, `0h` on track. */
 export function formatBudgetBalance(minutes: number): string {
-  if (minutes === 0) return '0h'
+  if (minutes === 0) return formatBudgetMinutes(0)
   return `${minutes < 0 ? '−' : '+'}${formatBudgetMinutes(minutes)}`
 }
 
 /** Describes a day's status in words, so it does not rely on color. */
 export function budgetDayLabel(day: BudgetDayProgress): string {
+  const t = budgetsT()
   const shortfall = day.expectedMinutes - day.actualMinutes
   switch (day.status) {
     case 'under':
-      return `${formatBudgetMinutes(shortfall)} under`
+      return t('day.under', { duration: formatBudgetMinutes(shortfall) })
     case 'over':
-      return `${formatBudgetMinutes(-shortfall)} over`
+      return t('day.over', { duration: formatBudgetMinutes(-shortfall) })
     case 'met':
-      return 'Met'
+      return t('day.met')
     case 'off':
-      return 'No target'
+      return t('day.noTarget')
     case 'time-off':
-      return 'Time off'
+      return t('day.timeOff')
     case 'in-progress':
-      if (day.expectedMinutes === 0) return 'No target'
-      return shortfall > 0 ? `${formatBudgetMinutes(shortfall)} to go` : 'Met so far'
+      if (day.expectedMinutes === 0) return t('day.noTarget')
+      return shortfall > 0 ? t('day.toGo', { duration: formatBudgetMinutes(shortfall) }) : t('day.metSoFar')
     case 'upcoming':
-      return day.expectedMinutes === 0 ? 'No target' : 'Upcoming'
+      return day.expectedMinutes === 0 ? t('day.noTarget') : t('day.upcoming')
   }
 }
 
@@ -78,9 +82,9 @@ export function budgetDaysInWeek(days: BudgetDayProgress[], weekStart: string): 
   return days.filter((day) => day.day >= weekStart && day.day <= weekEnd)
 }
 
-/** Formats a `YYYY-MM-DD` budget day as a short date with the year. */
-export function formatBudgetDay(day: string): string {
-  return dayDate(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+/** Formats a `YYYY-MM-DD` budget day as a short date with the year, in the active language. */
+export function formatBudgetDay(day: string, language: string = currentLanguage()): string {
+  return dayDate(day).toLocaleDateString(language, { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
 /** Returns the first and last day covered by a target group's budgets. */
@@ -92,5 +96,7 @@ export function budgetGroupRange(group: Budget[]): [string, string] {
 
 /** Describes a target group's weekday targets, or how many budgets overlap on it. */
 export function budgetGroupSchedule(group: Budget[]): string {
-  return group.length === 1 ? weekdaySummary(group[0].weekdayMinutes) : `${group.length} overlapping budgets`
+  return group.length === 1
+    ? weekdaySummary(group[0].weekdayMinutes)
+    : budgetsT()('overlapping', { count: group.length })
 }
