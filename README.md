@@ -87,13 +87,15 @@ The shortest path to your own instance: host the web app on Vercel and keep the 
 3. Import the repository into [Vercel](https://vercel.com/new), add the `VITE_FIREBASE_*` values from your Web app as environment variables, and deploy.
 4. Add the Vercel domain to the authorised domains under Authentication → Settings in the Firebase console.
 
-**With an AI agent:** clone this repository and open [Claude Code](https://claude.com/claude-code) in it, then run `/deploy-tickness`. The skill ships in the repository (`.claude/skills/deploy-tickness`), so there is nothing to install. It follows [DEPLOY.md](DEPLOY.md), deploys to Firebase Hosting and stops for the steps only you can do, such as signing in and turning on billing. It asks before anything that costs money or can't be undone. Add a project ID, a region or `vercel` to answer those questions up front, for example `/deploy-tickness europe-west1`.
+**With an AI agent:** in [Claude Code](https://claude.com/claude-code), add this repository as a plugin marketplace, install the `tickness` plugin and run `/deploy-tickness` from any folder. The skill offers to clone the repository first. Then it follows [DEPLOY.md](DEPLOY.md), deploys to Firebase Hosting and stops for the steps only you can do, such as signing in and turning on billing. It asks before anything that costs money or can't be undone. Add a project ID, a region or `vercel` to answer those questions up front, for example `/deploy-tickness europe-west1`.
 
 ```sh
-git clone https://github.com/kacper-szewczyk/Ticknest.git
-cd Ticknest
+claude plugin marketplace add kacper-szewczyk/Ticknest
+claude plugin install tickness@tickness
 claude "/deploy-tickness"
 ```
+
+Inside a Claude Code session, the same two steps are `/plugin marketplace add kacper-szewczyk/Ticknest` and `/plugin install tickness@tickness`. If `/deploy-tickness` clashes with another skill, use `/tickness:deploy-tickness`. If you already have a clone, you don't need the plugin. The skill also ships in the repository (`.claude/skills/deploy-tickness`), so `/deploy-tickness` works in a clone with nothing to install.
 
 With Cursor, Codex or another agent, ask it to "deploy Tickness" in the clone. It finds [DEPLOY.md](DEPLOY.md) through `AGENTS.md`.
 

@@ -49,3 +49,32 @@ describe('DEPLOY.md', () => {
     expect(skill).toContain('(../../../DEPLOY.md)')
   })
 })
+
+// The tickness Claude Code plugin ships the same SKILL.md as the project skill, so there is
+// one copy of the skill. These checks fail when the plugin stops pointing at it.
+describe('tickness Claude Code plugin', () => {
+  const plugin = JSON.parse(readRepoFile('.claude-plugin/plugin.json')) as {
+    name: string
+    skills: string
+  }
+  const marketplace = JSON.parse(readRepoFile('.claude-plugin/marketplace.json')) as {
+    name: string
+    plugins: { name: string; source: string }[]
+  }
+
+  it('loads the project skill from .claude/skills/deploy-tickness', () => {
+    expect(plugin.skills).toBe('./.claude/skills/deploy-tickness')
+    const skill = readRepoFile(`${plugin.skills.slice(2)}/SKILL.md`)
+    expect(skill).toMatch(/^name: deploy-tickness$/m)
+  })
+
+  it('is listed by the marketplace with the repository root as its source', () => {
+    expect(marketplace.plugins).toEqual([expect.objectContaining({ name: plugin.name, source: './' })])
+  })
+
+  it('has the install commands in the README', () => {
+    const readme = readRepoFile('README.md')
+    expect(readme).toContain('plugin marketplace add kacper-szewczyk/Ticknest')
+    expect(readme).toContain(`plugin install ${plugin.name}@${marketplace.name}`)
+  })
+})
