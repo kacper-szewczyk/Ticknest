@@ -58,7 +58,7 @@ Las apps conectadas se pueden desconectar en cualquier momento en **Configuraci�
 
 ## Lo que (todavía) no hace
 
-- No tiene integraciones con otras herramientas, API REST pública (los agentes de IA pueden usar el [servidor MCP](#conecta-un-agente-de-ia) opcional), aplicación móvil ni extensión de navegador. La aplicación web funciona en navegadores móviles.
+- No tiene integraciones con calendarios ni gestores de incidencias (la única es la facturación experimental con Fakturownia, más abajo), API REST pública (los agentes de IA pueden usar el [servidor MCP](#conecta-un-agente-de-ia) opcional), aplicación móvil ni extensión de navegador. La aplicación web funciona en navegadores móviles.
 - No tiene facturación propia. Las tarifas por hora, los importes facturables, un resumen facturable en CSV por cliente y las facturas creadas en Fakturownia son experimentales, detrás de la [opción `VITE_FEATURE_INVOICING_ENABLED`](docs/operations.md#billable-rates-optional) (en inglés).
 
 ## Despliegue
