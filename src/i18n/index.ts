@@ -24,6 +24,12 @@ void i18n.use(initReactI18next).init({
   returnNull: false,
 })
 
+// The messages for Cloud Function failure reasons load in the background, off the first page load; see
+// ./serverErrorsNamespace.
+void import('./serverErrorsNamespace').catch((error: unknown) =>
+  console.error('Could not load the server error messages.', error instanceof Error ? error.name : error),
+)
+
 async function loadLanguage(language: AppLanguage): Promise<void> {
   if (language === 'en' || i18n.hasResourceBundle(language, 'translation')) return
   const { default: catalog } = await LOADERS[language]()
