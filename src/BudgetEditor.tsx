@@ -11,11 +11,12 @@ import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
+import { useTranslation } from './i18n'
+import { BUDGETS_NAMESPACE } from './i18n/budgetsNamespace'
 import { type Budget, type BudgetInput, type Weekday, type WeekdayMinutes, saveBudget } from './lib/budgets'
 import {
   type BudgetTargetOption,
   type HoursPreset,
-  WEEKDAY_LABELS,
   budgetTargetKey,
   buildBudgetTargetOptions,
   detectHoursPreset,
@@ -25,10 +26,10 @@ import {
 } from './lib/budgetForm'
 import { type BudgetField, BudgetFieldError, WEEKDAYS } from './lib/budgetValidation'
 import type { Catalog } from './lib/catalog'
-import { dayDate } from './lib/dates'
+import { weekdayName } from './lib/dates'
 import { readableError } from './lib/errors'
 import { formatHoursInput, parseHoursInput } from './lib/hours'
-import { formatBudgetMinutes } from './lib/memberBudgets'
+import { formatBudgetDay, formatBudgetMinutes } from './lib/memberBudgets'
 import { testIdProps } from './lib/testIds'
 import { FormMessage, SelectField } from './ui'
 
@@ -48,11 +49,7 @@ type Draft = {
 
 export type MemberOption = { uid: string; label: string }
 
-const PRESET_LABELS: Record<HoursPreset, string> = { weekdays: 'Mon–Fri', everyday: 'Every day', custom: 'Custom' }
-
-function formatDay(day: string): string {
-  return dayDate(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-}
+const PRESETS: readonly HoursPreset[] = ['weekdays', 'everyday', 'custom']
 
 function hoursDraft(minutes: WeekdayMinutes): HoursDraft {
   return Object.fromEntries(WEEKDAYS.map((weekday) => [weekday, formatHoursInput(minutes[weekday])])) as HoursDraft
@@ -120,6 +117,7 @@ export function BudgetEditor({
   onClose: () => void
   onSaved: (message: string) => void
 }) {
+  const { t } = useTranslation(BUDGETS_NAMESPACE)
   const [initial] = useState(() => initialDraft(budget))
   const [draft, setDraft] = useState(initial)
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({})
@@ -133,7 +131,7 @@ export function BudgetEditor({
   // An edited budget may belong to a member who has since been removed.
   const memberOptions =
     budget && !members.some((member) => member.uid === budget.userId)
-      ? [...members, { uid: budget.userId, label: `${budget.userDisplayName} (removed)` }]
+      ? [...members, { uid: budget.userId, label: t('removedMember', { name: budget.userDisplayName }) }]
       : members
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial) || exceptionDraft !== ''
@@ -167,7 +165,7 @@ export function BudgetEditor({
 
   function requestClose() {
     if (pending) return
-    if (dirty && !window.confirm('Discard your changes to this budget?')) return
+    if (dirty && !window.confirm(t('editor.discardConfirm'))) return
     onClose()
   }
 
@@ -184,11 +182,11 @@ export function BudgetEditor({
     setError('')
     if (!weekdayMinutes) {
       const hourErrors: FieldErrors = {}
-      if (draft.preset !== 'custom') hourErrors.daily = 'Use hours like 7.5 or 7:30.'
+      if (draft.preset !== 'custom') hourErrors.daily = t('editor.hoursFormat')
       else {
         for (const weekday of WEEKDAYS) {
           if (parseHoursInput(draft.hours[weekday]) === null) {
-            hourErrors[weekday] = `Use hours like 7.5 or 7:30 for ${WEEKDAY_LABELS[weekday].long}.`
+            hourErrors[weekday] = t('editor.hoursFormatFor', { weekday: weekdayName(weekday, 'long') })
           }
         }
       }
@@ -207,7 +205,7 @@ export function BudgetEditor({
     setPending(true)
     try {
       await saveBudget(workspaceId, input, budget?.id)
-      onSaved(budget ? 'Budget updated.' : 'Budget created.')
+      onSaved(budget ? t('updatedNotice') : t('createdNotice'))
     } catch (issue) {
       if (issue instanceof BudgetFieldError) {
         setFieldErrors({ [issue.field]: issue.message })
@@ -280,15 +278,15 @@ export function BudgetEditor({
         >
           <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography variant="h3" id="budget-editor-heading" sx={{ overflowWrap: 'anywhere' }}>
-              {budget ? `${budget.userDisplayName} · ${budget.target.name}` : 'New budget'}
+              {budget ? `${budget.userDisplayName} · ${budget.target.name}` : t('editor.newTitle')}
             </Typography>
             {budget && (
               <Typography variant="caption" color="text.secondary">
-                Edits apply to the whole date range, including past days.
+                {t('editor.editNote')}
               </Typography>
             )}
           </Box>
-          <IconButton aria-label="Close" onClick={requestClose} sx={{ mt: -0.5 }}>
+          <IconButton aria-label={t('editor.close')} onClick={requestClose} sx={{ mt: -0.5 }}>
             ×
           </IconButton>
         </Stack>
@@ -306,14 +304,14 @@ export function BudgetEditor({
         >
           {error && <FormMessage severity="error">{error}</FormMessage>}
           <SelectField
-            label="Member"
+            label={t('editor.member')}
             value={draft.userId}
             onChange={(event) => update({ userId: event.target.value }, 'userId')}
             required
             error={!!fieldErrors.userId}
             helperText={fieldErrors.userId}
           >
-            <option value="">Choose a member</option>
+            <option value="">{t('editor.chooseMember')}</option>
             {memberOptions.map((option) => (
               <option key={option.uid} value={option.uid}>
                 {option.label}
@@ -328,7 +326,7 @@ export function BudgetEditor({
             getOptionLabel={(option) => option.name}
             isOptionEqualToValue={(option, current) => option.key === current.key}
             getOptionDisabled={(option) => option.archived && option.key !== draft.targetKey}
-            noOptionsText="No matching projects or clients"
+            noOptionsText={t('editor.noTargets')}
             autoHighlight
             renderOption={({ key, ...props }, option) => (
               <Box
@@ -348,20 +346,20 @@ export function BudgetEditor({
                   }}
                 />
                 <Typography variant="body2" noWrap sx={{ flex: 1, fontWeight: option.type === 'client' ? 650 : 400 }}>
-                  {option.type === 'client' ? 'Whole client' : option.name}
-                  {option.archived ? ' (archived)' : ''}
+                  {option.type === 'client' ? t('editor.wholeClient') : option.name}
+                  {option.archived ? ` ${t('editor.archivedSuffix')}` : ''}
                 </Typography>
                 <Typography variant="overline" color="text.secondary" sx={{ fontSize: 10, lineHeight: 1 }}>
-                  {option.type === 'client' ? 'Client' : 'Project'}
+                  {option.type === 'client' ? t('client') : t('project')}
                 </Typography>
               </Box>
             )}
             renderInput={(params) => (
               <TextField
                 {...params}
-                label="Project or client"
+                label={t('editor.target')}
                 required
-                placeholder="Search projects and clients"
+                placeholder={t('editor.targetPlaceholder')}
                 error={!!fieldErrors.target}
                 helperText={fieldErrors.target}
                 slotProps={{ ...params.slotProps, inputLabel: { ...params.slotProps?.inputLabel, shrink: true } }}
@@ -371,7 +369,7 @@ export function BudgetEditor({
           />
           <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 1.5 }}>
             <TextField
-              label="Start date"
+              label={t('editor.startDate')}
               type="date"
               value={draft.startDay}
               onChange={(event) => update({ startDay: event.target.value }, 'startDay')}
@@ -381,7 +379,7 @@ export function BudgetEditor({
               slotProps={{ inputLabel: { shrink: true } }}
             />
             <TextField
-              label="End date"
+              label={t('editor.endDate')}
               type="date"
               value={draft.endDay}
               onChange={(event) => update({ endDay: event.target.value }, 'endDay')}
@@ -394,19 +392,19 @@ export function BudgetEditor({
 
           <Box component="fieldset" sx={{ m: 0, p: 0, border: 0, minWidth: 0 }}>
             <Typography component="legend" variant="body2" sx={{ fontWeight: 600, mb: 1 }}>
-              Hours
+              {t('editor.hours')}
             </Typography>
             <ToggleButtonGroup
               exclusive
               size="small"
               value={draft.preset}
               onChange={(_, preset: HoursPreset | null) => changePreset(preset)}
-              aria-label="Which days have a target"
+              aria-label={t('editor.presetsLabel')}
               sx={{ mb: 1.5 }}
             >
-              {(Object.keys(PRESET_LABELS) as HoursPreset[]).map((preset) => (
+              {PRESETS.map((preset) => (
                 <ToggleButton key={preset} value={preset} sx={{ textTransform: 'none', px: 1.75 }}>
-                  {PRESET_LABELS[preset]}
+                  {t(`editor.preset.${preset}`)}
                 </ToggleButton>
               ))}
             </ToggleButtonGroup>
@@ -419,15 +417,19 @@ export function BudgetEditor({
                 }}
               >
                 {WEEKDAYS.map((weekday) =>
-                  hoursField(weekday, WEEKDAY_LABELS[weekday].short, `${WEEKDAY_LABELS[weekday].long} hours`),
+                  hoursField(
+                    weekday,
+                    weekdayName(weekday, 'short'),
+                    t('editor.weekdayHours', { weekday: weekdayName(weekday, 'long') }),
+                  ),
                 )}
               </Box>
             ) : (
               <Box sx={{ maxWidth: 160 }}>
                 {hoursField(
                   'daily',
-                  'Hours per day',
-                  draft.preset === 'weekdays' ? 'Hours each day, Monday to Friday' : 'Hours each day of the week',
+                  t('editor.hoursPerDay'),
+                  draft.preset === 'weekdays' ? t('editor.hoursEachWeekday') : t('editor.hoursEachDay'),
                 )}
               </Box>
             )}
@@ -441,11 +443,17 @@ export function BudgetEditor({
             >
               {hoursError ??
                 (weekdayMinutes && weeklyMinutes(weekdayMinutes) > 0
-                  ? `${formatBudgetMinutes(weeklyMinutes(weekdayMinutes))} per week` +
-                    (total !== null ? ` · ${formatBudgetMinutes(total)} in total` : '')
+                  ? total !== null
+                    ? t('editor.summaryTotal', {
+                        weekly: formatBudgetMinutes(weeklyMinutes(weekdayMinutes)),
+                        total: formatBudgetMinutes(total),
+                      })
+                    : t('editor.summaryWeekly', {
+                        duration: formatBudgetMinutes(weeklyMinutes(weekdayMinutes)),
+                      })
                   : draft.preset === 'custom'
-                    ? 'Enter 7.5 or 7:30. Leave a day blank for no target.'
-                    : 'Enter 7.5 or 7:30.')}
+                    ? t('editor.hintCustom')
+                    : t('editor.hint'))}
             </Typography>
           </Box>
 
@@ -457,17 +465,17 @@ export function BudgetEditor({
               aria-controls="budget-days-off"
               sx={{ px: 0.5, ml: -0.5, fontWeight: 600 }}
             >
-              {daysOffOpen ? '▾' : '▸'}&nbsp;Days off
+              {daysOffOpen ? '▾' : '▸'}&nbsp;{t('editor.daysOff')}
               {draft.exceptions.length > 0 && ` · ${draft.exceptions.length}`}
             </Button>
             <Collapse in={daysOffOpen} id="budget-days-off">
               <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5 }}>
-                Dates inside the range with no target, such as holidays or leave.
+                {t('editor.daysOffHint')}
               </Typography>
               <Stack direction="row" spacing={1.25} sx={{ mt: 1.5, alignItems: 'flex-start' }}>
                 <TextField
                   size="small"
-                  label="Day off"
+                  label={t('editor.dayOff')}
                   type="date"
                   value={exceptionDraft}
                   onChange={(event) => setExceptionDraft(event.target.value)}
@@ -480,20 +488,20 @@ export function BudgetEditor({
                   sx={{ flex: 1, maxWidth: 220 }}
                 />
                 <Button variant="outlined" onClick={addException} disabled={!exceptionDraft} sx={{ flex: '0 0 auto' }}>
-                  Add
+                  {t('editor.add')}
                 </Button>
               </Stack>
               {draft.exceptions.length > 0 && (
                 <Box
                   component="ul"
-                  aria-label="Days off"
+                  aria-label={t('editor.daysOff')}
                   sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, listStyle: 'none', m: 0, mt: 1.5, p: 0 }}
                 >
                   {draft.exceptions.map((day) => (
                     <li key={day}>
                       <Chip
-                        label={formatDay(day)}
-                        aria-label={`${formatDay(day)}, press Delete to remove`}
+                        label={formatBudgetDay(day)}
+                        aria-label={t('editor.removeDayOff', { day: formatBudgetDay(day) })}
                         onDelete={() =>
                           update({ exceptions: draft.exceptions.filter((item) => item !== day) }, 'exceptions')
                         }
@@ -512,10 +520,10 @@ export function BudgetEditor({
           sx={{ justifyContent: 'flex-end', px: { xs: 2, sm: 3 }, py: 2, borderTop: 1, borderColor: 'divider' }}
         >
           <Button onClick={requestClose} disabled={pending}>
-            Cancel
+            {t('editor.cancel')}
           </Button>
           <Button variant="contained" type="submit" disabled={pending}>
-            {pending ? 'Saving…' : budget ? 'Save changes' : 'Create budget'}
+            {pending ? t('editor.saving') : budget ? t('editor.saveChanges') : t('editor.create')}
           </Button>
         </Stack>
       </Box>

@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import {
   collection,
   collectionGroup,
@@ -118,7 +119,7 @@ export async function acceptWorkspaceInvitation(
   token: string,
 ): Promise<void> {
   if (!user.emailVerified || !user.email) {
-    throw new Error('Verify your email address before accepting a workspace invitation.')
+    throw new Error(i18n.t('errors.verifyEmailBeforeInvite'))
   }
 
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'

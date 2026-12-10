@@ -1,23 +1,14 @@
+import { budgetsT } from '../i18n/budgetsNamespace'
 import type { Budget, BudgetTarget, BudgetTargetType, Weekday, WeekdayMinutes } from './budgets'
 import type { Catalog } from './catalog'
 import { MAX_BUDGET_DAYS, WEEKDAYS, calendarDayMillis } from './budgetValidation'
+import { weekdayName } from './dates'
 import { formatHoursInput } from './hours'
-import { NO_CLIENT_GROUP } from './workOptions'
-
-export const WEEKDAY_LABELS: Record<keyof WeekdayMinutes, { short: string; long: string }> = {
-  mon: { short: 'Mon', long: 'Monday' },
-  tue: { short: 'Tue', long: 'Tuesday' },
-  wed: { short: 'Wed', long: 'Wednesday' },
-  thu: { short: 'Thu', long: 'Thursday' },
-  fri: { short: 'Fri', long: 'Friday' },
-  sat: { short: 'Sat', long: 'Saturday' },
-  sun: { short: 'Sun', long: 'Sunday' },
-}
 
 /** Summarises the weekday targets as `Mon 8:00 · Tue 4:00`, skipping weekdays without a target. */
 export function weekdaySummary(weekdayMinutes: WeekdayMinutes): string {
   return WEEKDAYS.filter((weekday) => weekdayMinutes[weekday] > 0)
-    .map((weekday) => `${WEEKDAY_LABELS[weekday].short} ${formatHoursInput(weekdayMinutes[weekday])}`)
+    .map((weekday) => `${weekdayName(weekday, 'short')} ${formatHoursInput(weekdayMinutes[weekday])}`)
     .join(' · ')
 }
 
@@ -196,10 +187,17 @@ export function buildBudgetTargetOptions(catalog: Catalog, current?: BudgetTarge
     ]
     options.push(...rows.filter((row) => !row.archived || row.key === currentKey))
   }
-  options.push(...projectRows(null, NO_CLIENT_GROUP).filter((row) => !row.archived || row.key === currentKey))
+  const noClient = budgetsT()('editor.noClientGroup')
+  options.push(...projectRows(null, noClient).filter((row) => !row.archived || row.key === currentKey))
 
   if (current && currentKey && !options.some((option) => option.key === currentKey)) {
-    options.push({ ...current, key: currentKey, group: 'Archived', color: null, archived: true })
+    options.push({
+      ...current,
+      key: currentKey,
+      group: budgetsT()('editor.archivedGroup'),
+      color: null,
+      archived: true,
+    })
   }
   return options
 }

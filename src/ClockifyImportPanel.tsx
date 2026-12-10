@@ -6,7 +6,7 @@ import Radio from '@mui/material/Radio'
 import RadioGroup from '@mui/material/RadioGroup'
 import Typography from '@mui/material/Typography'
 import { type ChangeEvent, useEffect, useMemo, useState } from 'react'
-import { useTranslation } from './i18n'
+import { currentLanguage, useTranslation } from './i18n'
 import type { Catalog } from './lib/catalog'
 import {
   type ClockifyFile,
@@ -69,7 +69,8 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
 
   function fileErrorMessage(fileError: ClockifyFileError): string {
     if (fileError.kind === 'empty') return t('import.fileEmpty')
-    if (fileError.kind === 'tooManyRows') return t('import.fileTooManyRows', { max: fileError.max.toLocaleString() })
+    if (fileError.kind === 'tooManyRows')
+      return t('import.fileTooManyRows', { max: fileError.max.toLocaleString(currentLanguage()) })
     return t('import.fileMissingColumns', { columns: fileError.columns.join(', ') })
   }
 

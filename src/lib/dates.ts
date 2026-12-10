@@ -1,3 +1,5 @@
+import { currentLanguage, i18n } from '../i18n'
+
 export function localDayString(date: Date): string {
   const year = date.getFullYear()
   const month = (date.getMonth() + 1).toString().padStart(2, '0')
@@ -10,7 +12,7 @@ export function localDayBounds(day: string): [Date, Date] {
   const [year, month, date] = day.split('-').map(Number)
   const start = new Date(year, month - 1, date)
   const end = new Date(year, month - 1, date + 1)
-  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new Error('Choose a valid date.')
+  if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime())) throw new Error(i18n.t('errors.invalidDate'))
   return [start, end]
 }
 
@@ -90,4 +92,17 @@ export function localeWeekStart(locale: string): WeekStart {
   } catch {
     return 1
   }
+}
+
+const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
+
+/** The weekday's name in a language (`Mon` / `Monday` in English), from `Intl`. */
+export function weekdayName(
+  weekday: (typeof WEEKDAY_KEYS)[number],
+  width: 'short' | 'long',
+  language: string = currentLanguage(),
+): string {
+  // 1 January 2024 was a Monday, so it starts a week in WEEKDAY_KEYS order.
+  const date = new Date(Date.UTC(2024, 0, 1 + WEEKDAY_KEYS.indexOf(weekday)))
+  return new Intl.DateTimeFormat(language, { weekday: width, timeZone: 'UTC' }).format(date)
 }

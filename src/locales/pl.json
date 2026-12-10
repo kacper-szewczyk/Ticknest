@@ -77,7 +77,15 @@
     "permissionDenied": "Nie masz dostępu do tego obszaru roboczego.",
     "authFallback": "Nie udało się Cię zalogować. Spróbuj ponownie. Jeśli problem się powtarza, sprawdź ustawienia Firebase Authentication.",
     "busy": "Tickness jest teraz przeciążony lub nieosiągalny. Sprawdź połączenie i spróbuj ponownie za kilka minut.",
-    "busyDemo": "Publiczna wersja demo jest teraz przeciążona lub nieosiągalna. Spróbuj ponownie za kilka minut albo uruchom własną kopię z {{url}}."
+    "busyDemo": "Publiczna wersja demo jest teraz przeciążona lub nieosiągalna. Spróbuj ponownie za kilka minut albo uruchom własną kopię z {{url}}.",
+    "overlapsEntry": "Ten czas nakłada się na inny wpis tego użytkownika. Zmień godzinę rozpoczęcia lub zakończenia.",
+    "overlapsTimer": "Ten czas nakłada się na działający licznik użytkownika. Zatrzymaj licznik lub wybierz inną godzinę.",
+    "timerAlreadyRunning": "Masz już działający licznik w tym obszarze roboczym. Zatrzymaj go, zanim uruchomisz kolejny.",
+    "stopTimerBeforeDelete": "Zatrzymaj działający licznik, zanim usuniesz jego wpis.",
+    "timerNotRunning": "Ten licznik już nie działa. Odśwież stronę i spróbuj ponownie.",
+    "verifyEmailBeforeInvite": "Potwierdź adres e-mail, zanim przyjmiesz zaproszenie do obszaru roboczego.",
+    "invalidDate": "Wybierz poprawną datę.",
+    "invalidInviteLink": "Ten link z zaproszeniem jest nieprawidłowy."
   },
   "appearance": {
     "kicker": "WYGLĄD",
@@ -161,7 +169,8 @@
     "signOut": "Wyloguj się",
     "skipToContent": "Przejdź do treści głównej",
     "documentTitle": "{{view}} · {{workspace}} · Tickness",
-    "installApp": "Zainstaluj aplikację"
+    "installApp": "Zainstaluj aplikację",
+    "home": "Strona główna Tickness"
   },
   "common": {
     "billable": "Płatny",
@@ -1357,5 +1366,74 @@
         "slate": "Łupkowy"
       }
     }
+  },
+  "workspace": {
+    "kicker": "TWÓJ OBSZAR ROBOCZY",
+    "createTitle": "Utwórz obszar roboczy",
+    "createIntro": "Zostaniesz jego właścicielem i później zaprosisz inne osoby.",
+    "name": "Nazwa obszaru roboczego",
+    "namePlaceholder": "np. Studio Acme",
+    "weekStartsOn": "Tydzień zaczyna się w",
+    "create": "Utwórz obszar roboczy",
+    "joinTeamTitle": "Dołącz do obszaru roboczego zespołu",
+    "joinTitle": "Dołącz do obszaru roboczego",
+    "joinInvitedIntro": "Masz zaproszenie do obszaru roboczego. Przyjmij je, aby dołączyć.",
+    "joinIntro": "Wklej link z zaproszeniem z wiadomości e-mail.",
+    "invitationLink": "Link z zaproszeniem",
+    "verifyBeforeAccepting": "Potwierdź adres e-mail, zanim przyjmiesz zaproszenie.",
+    "acceptInvitation": "Przyjmij zaproszenie",
+    "joinAnotherTitle": "Dołącz do innego obszaru roboczego",
+    "joinAnotherIntro": "Wklej link z zaproszeniem z wiadomości e-mail.",
+    "joined": "Dołączono do obszaru roboczego.",
+    "loading": "Wczytywanie obszaru roboczego…",
+    "setupKicker": "OSTATNI KROK",
+    "setupTitle": "Skonfiguruj obszar roboczy",
+    "switchCompact": "Zmień obszar roboczy (obecny: {{name}})",
+    "switchCompactNone": "Zmień obszar roboczy (nie wybrano)",
+    "role": {
+      "owner": "Właściciel obszaru",
+      "manager": "Menedżer obszaru",
+      "member": "Członek obszaru"
+    },
+    "setupDone": "Wszystko gotowe. Uruchom licznik powyżej, aby rejestrować czas dla: {{target}}.",
+    "invitationsPending_one": "Twoje zaproszenie czeka w sekcji Członkowie.",
+    "invitationsPending_few": "{{count}} zaproszenia czekają w sekcji Członkowie.",
+    "invitationsPending_many": "{{count}} zaproszeń czeka w sekcji Członkowie.",
+    "invitationsPending_other": "{{count}} zaproszenia czeka w sekcji Członkowie.",
+    "finishSetup": "Dokończ konfigurację",
+    "dismiss": "Zamknij",
+    "setupItem": {
+      "projectText": "Dodaj pierwszy projekt, aby mieć do czego rejestrować czas.",
+      "projectAction": "Dodaj projekt",
+      "inviteText": "Zaproś osobę z zespołu, aby też mogła rejestrować czas w tym obszarze roboczym.",
+      "inviteAction": "Zaproś osobę"
+    },
+    "verification": {
+      "sent": "Sprawdź skrzynkę i kliknij link weryfikacyjny. Potwierdź adres e-mail, zanim przyjmiesz zaproszenie.",
+      "resent": "Wysłaliśmy nowy link weryfikacyjny.",
+      "resend": "Wyślij ponownie"
+    },
+    "deleteAccount": {
+      "action": "Usuń konto",
+      "dataStays": "Dane obszaru roboczego zostają w projekcie Firebase wybranym przez jego właściciela.",
+      "needsReauthMethod": "Do usunięcia konta potrzebne jest logowanie przez Google lub e-mail i hasło. Wyloguj się, zaloguj jedną z tych metod i spróbuj ponownie.",
+      "confirm": "Usunąć to konto Tickness? Nastąpi wylogowanie. Dane obszaru roboczego pozostaną w projekcie Firebase.",
+      "confirmGoogle": "Za chwilę poprosimy o potwierdzenie przez Google.",
+      "confirmPassword": "Za chwilę poprosimy o hasło.",
+      "enterPassword": "Wpisz hasło, aby potwierdzić usunięcie konta.",
+      "failed": "Konto nie zostało usunięte. {{reason}}"
+    }
+  },
+  "workspaceSettings": {
+    "kicker": "USTAWIENIA OBSZARU ROBOCZEGO",
+    "title": "Nazwa i początek tygodnia",
+    "introOwnerWithBudgets": "Te ustawienia dotyczą wszystkich w obszarze roboczym. Początek tygodnia wyznacza, od którego dnia zaczynają się tygodnie w karcie czasu, na pulpicie i w budżetach.",
+    "introOwner": "Te ustawienia dotyczą wszystkich w obszarze roboczym. Początek tygodnia wyznacza, od którego dnia zaczynają się tygodnie w karcie czasu i na pulpicie.",
+    "introMember": "Tylko właściciel obszaru roboczego może zmienić te ustawienia.",
+    "saved": "Zapisano ustawienia. Wszyscy w obszarze roboczym zobaczą zmianę po ponownym wczytaniu.",
+    "save": "Zapisz ustawienia",
+    "nameRequired": "Wpisz nazwę obszaru roboczego.",
+    "nameTooLong": "Nazwa obszaru roboczego może mieć najwyżej {{max}} znaków.",
+    "invalidWeekStart": "Wybierz poniedziałek lub niedzielę jako początek tygodnia."
   }
 }
