@@ -6,14 +6,17 @@ disable-model-invocation: true
 
 # Deploy Tickness
 
-Walk the user from this clone of the repository to a running Tickness in their own Firebase project.
+Walk the user from a clone of the repository to a running Tickness in their own Firebase project.
 
-[DEPLOY.md](../../../DEPLOY.md) at the repository root is the runbook and the only source of the steps. This skill doesn't repeat them, so read it whole before you run anything, and follow its rules for the agent exactly.
+[DEPLOY.md](../../../DEPLOY.md) at the root of the clone is the runbook and the only source of the steps. This skill doesn't repeat them, so read it whole before you run anything, and follow its rules for the agent exactly.
+
+This skill runs in two ways: as a project skill inside a clone, or from the `tickness` Claude Code plugin in any folder. Step 0 makes sure you work in a clone either way.
 
 `$ARGUMENTS` may name a project ID, a region or `vercel`. Use them as answers to the matching questions in DEPLOY.md, but still confirm them with the user at the step that needs them.
 
 ## How to run it
 
+0. **Find or make the clone.** The clone is the current directory if it has `DEPLOY.md` and a `package.json` whose `name` is `tickness`. Otherwise ask the user where to clone, and suggest `./Ticknest` in the current directory. If that folder already holds a clone, use it as it is; don't pull or reset it. If not, ask before you run `git clone https://github.com/kacper-szewczyk/Ticknest.git <folder>`. Then run every command from DEPLOY.md inside that folder. Use the `DEPLOY.md` in that folder, never the copy in the plugin's own install directory. The plugin copy can be a different version, and the deploy must run from the clone.
 1. **Read `DEPLOY.md`.** Then tell the user in a few lines what will happen. Cover the steps they must do themselves, roughly how long it takes, and that the Firebase Blaze plan needs a billing account. Ask whether to start.
 2. **Track the steps.** Make one task per numbered section of DEPLOY.md, and mark each one done as you finish it, so the user can see where you are.
 3. **🧑 steps — the human does them.** Give the exact link or command from DEPLOY.md with `<project-id>` filled in. Then stop and wait for them to say it's done. Ask them to run interactive commands such as `npx firebase login` in the prompt with a leading `!` (for example `! npx firebase login`), so the output comes back to you. Never open the browser to sign in, accept terms or change billing for them.
