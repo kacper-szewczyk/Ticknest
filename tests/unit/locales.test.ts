@@ -12,6 +12,9 @@ import serverErrorsPl from '../../src/locales/serverErrors/pl.json'
 import budgetsEn from '../../src/locales/budgets/en.json'
 import budgetsEs from '../../src/locales/budgets/es.json'
 import budgetsPl from '../../src/locales/budgets/pl.json'
+import calendarEn from '../../src/locales/calendar/en.json'
+import calendarEs from '../../src/locales/calendar/es.json'
+import calendarPl from '../../src/locales/calendar/pl.json'
 
 type Catalog = { [key: string]: string | Catalog }
 
@@ -48,13 +51,13 @@ function tags(text: string): string[] {
   return [...text.matchAll(/<\/?(\w+)>/g)].map((match) => match[0]).sort()
 }
 
-// The lazily loaded `mcp`, `budgets` and `serverErrors` namespaces are checked as if they were part of the main catalog.
-const source = flatten({ ...en, mcp: mcpEn, budgets: budgetsEn, serverErrors: serverErrorsEn })
+// The lazily loaded `mcp`, `budgets`, `serverErrors` and `calendar` namespaces are checked as if they were part of the main catalog.
+const source = flatten({ ...en, mcp: mcpEn, budgets: budgetsEn, serverErrors: serverErrorsEn, calendar: calendarEn })
 const sourceBases = baseKeys(source)
 
 describe.each([
-  ['es', { ...es, mcp: mcpEs, budgets: budgetsEs, serverErrors: serverErrorsEs }],
-  ['pl', { ...pl, mcp: mcpPl, budgets: budgetsPl, serverErrors: serverErrorsPl }],
+  ['es', { ...es, mcp: mcpEs, budgets: budgetsEs, serverErrors: serverErrorsEs, calendar: calendarEs }],
+  ['pl', { ...pl, mcp: mcpPl, budgets: budgetsPl, serverErrors: serverErrorsPl, calendar: calendarPl }],
 ])('the %s catalog', (language, catalog) => {
   const target = flatten(catalog as Catalog)
   const targetBases = baseKeys(target)
@@ -88,7 +91,13 @@ describe.each([
 
 describe('Polish wording', () => {
   it('avoids "ewidencja czasu pracy", which has a specific meaning under the Polish Labour Code', () => {
-    for (const [key, text] of flatten({ ...pl, mcp: mcpPl, budgets: budgetsPl, serverErrors: serverErrorsPl }))
+    for (const [key, text] of flatten({
+      ...pl,
+      mcp: mcpPl,
+      budgets: budgetsPl,
+      serverErrors: serverErrorsPl,
+      calendar: calendarPl,
+    }))
       expect(text.toLowerCase(), key).not.toContain('ewidencj')
   })
 })

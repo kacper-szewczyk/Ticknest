@@ -20,6 +20,8 @@ interface ImportMetaEnv {
   readonly VITE_FEATURE_BUDGETS_ENABLED?: string
   /** `true` shows the time-off feature (Time off, Time-off approvals, leave settings). Anything else (or unset) hides it. */
   readonly VITE_FEATURE_TIME_OFF_ENABLED?: string
+  /** OAuth client ID for Google Calendar suggestions. Unset hides the feature; it is always hidden in demo mode. */
+  readonly VITE_GOOGLE_CALENDAR_CLIENT_ID?: string
   /** `true` shows Connected apps in Settings. Set it with `ENABLE_MCP=true` in `functions/.env`. Anything else hides it. */
   readonly VITE_FEATURE_MCP_ENABLED?: string
   /** `true` shows clients' billing details for invoicing. Anything else hides them. */

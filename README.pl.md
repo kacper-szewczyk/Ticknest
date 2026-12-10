@@ -57,7 +57,7 @@ Połączone aplikacje można w każdej chwili odłączyć w **Ustawienia → Po�
 
 ## Czego (jeszcze) nie ma
 
-- Integracji z kalendarzami ani systemami zgłoszeń (jedyna to eksperymentalne fakturowanie w Fakturowni, opisane niżej), publicznego REST API (agenci AI mogą korzystać z opcjonalnego [serwera MCP](#połącz-agenta-ai)), aplikacji mobilnej ani rozszerzenia przeglądarki. Aplikacja webowa działa w przeglądarkach mobilnych.
+- Integracji z systemami zgłoszeń ani innymi kalendarzami (są tylko opcjonalne podpowiedzi z Kalendarza Google, tylko do odczytu, i eksperymentalne fakturowanie w Fakturowni, opisane niżej), publicznego REST API (agenci AI mogą korzystać z opcjonalnego [serwera MCP](#połącz-agenta-ai)), aplikacji mobilnej ani rozszerzenia przeglądarki. Aplikacja webowa działa w przeglądarkach mobilnych.
 - Własnego fakturowania. Stawki godzinowe, kwoty do zafakturowania, zestawienie CSV dla klienta i faktury wystawiane w Fakturowni są eksperymentalne, za [flagą `VITE_FEATURE_INVOICING_ENABLED`](docs/operations.md#billable-rates-optional) (po angielsku).
 
 ## Wdrożenie
