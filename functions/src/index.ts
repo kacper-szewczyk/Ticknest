@@ -5,6 +5,7 @@ import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Trans
 import { defineBoolean, defineString } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
 import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https'
+import { appError, type CallableErrorCode } from './errors'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
 import { onDocumentWritten } from 'firebase-functions/v2/firestore'
 import { region as regionV1 } from 'firebase-functions/v1'
@@ -112,7 +113,7 @@ const ASSIGNABLE_ROLES: WorkspaceRole[] = ['manager', 'member']
 
 function getData(value: unknown): CallableData {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new HttpsError('invalid-argument', 'The request body must be an object.')
+    throw appError('invalid-argument', 'invalidRequestBody')
   }
   return value as CallableData
 }
@@ -120,11 +121,11 @@ function getData(value: unknown): CallableData {
 function getRequiredText(data: CallableData, field: string, maxLength: number): string {
   const value = data[field]
   if (typeof value !== 'string') {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   const normalizedValue = value.trim()
   if (normalizedValue.length === 0 || normalizedValue.length > maxLength) {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   return normalizedValue
 }
@@ -133,11 +134,11 @@ function getRequiredText(data: CallableData, field: string, maxLength: number): 
 function getOptionalText(data: CallableData, field: string, maxLength: number): string {
   const value = data[field]
   if (typeof value !== 'string') {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   const normalizedValue = value.trim()
   if (normalizedValue.length > maxLength) {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   return normalizedValue
 }
@@ -145,7 +146,7 @@ function getOptionalText(data: CallableData, field: string, maxLength: number): 
 function getTimeZone(data: CallableData): string {
   const timezone = data.timezone
   if (typeof timezone !== 'string' || timezone.length > 100) {
-    throw new HttpsError('invalid-argument', 'Enter a valid time zone.')
+    throw appError('invalid-argument', 'invalidTimeZone')
   }
   try {
     // Constructing a formatter throws a RangeError for an unknown time zone.
@@ -153,14 +154,14 @@ function getTimeZone(data: CallableData): string {
     new Intl.DateTimeFormat('en', { timeZone: timezone })
     return timezone
   } catch {
-    throw new HttpsError('invalid-argument', 'Enter a valid time zone.')
+    throw appError('invalid-argument', 'invalidTimeZone')
   }
 }
 
 function getDisplayName(data: CallableData): string {
   const displayName = data.displayName
   if (typeof displayName !== 'string' || displayName.trim().length > 80) {
-    throw new HttpsError('invalid-argument', 'Enter a valid display name.')
+    throw appError('invalid-argument', 'invalidDisplayName')
   }
   return displayName.trim()
 }
@@ -170,7 +171,7 @@ function getWeekStartsOn(data: CallableData): 0 | 1 {
   const weekStartsOn = data.weekStartsOn
   if (weekStartsOn === undefined) return 1
   if (weekStartsOn !== 0 && weekStartsOn !== 1) {
-    throw new HttpsError('invalid-argument', 'Choose Monday or Sunday as the week start.')
+    throw appError('invalid-argument', 'invalidWeekStart')
   }
   return weekStartsOn
 }
@@ -178,13 +179,13 @@ function getWeekStartsOn(data: CallableData): 0 | 1 {
 function getDocumentId(data: CallableData, field: string): string {
   const value = getRequiredText(data, field, 128)
   if (!/^[A-Za-z0-9_-]+$/.test(value)) {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   return value
 }
 
 function getAuthenticatedUser(request: CallableRequest<unknown>) {
-  if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in to continue.')
+  if (!request.auth) throw appError('unauthenticated', 'signInRequired')
 
   const email = request.auth.token.email
   return {
@@ -196,7 +197,7 @@ function getAuthenticatedUser(request: CallableRequest<unknown>) {
 
 export const createWorkspace = onCall(FUNCTION_OPTIONS, async (request) => {
   const user = getAuthenticatedUser(request)
-  if (!user.email) throw new HttpsError('failed-precondition', 'Your account needs an email address.')
+  if (!user.email) throw appError('failed-precondition', 'accountEmailRequired')
   const data = getData(request.data)
   const name = getRequiredText(data, 'name', 80)
   const timezone = getTimeZone(data)
@@ -246,7 +247,7 @@ export const createWorkspace = onCall(FUNCTION_OPTIONS, async (request) => {
 export const acceptWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request) => {
   const user = getAuthenticatedUser(request)
   if (!user.email || !user.emailVerified) {
-    throw new HttpsError('failed-precondition', 'Verify your email address before accepting an invitation.')
+    throw appError('failed-precondition', 'verifyEmailBeforeInvitation')
   }
 
   const data = getData(request.data)
@@ -254,7 +255,7 @@ export const acceptWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request
   const invitationId = getDocumentId(data, 'invitationId')
   const invitationToken = getRequiredText(data, 'token', 128)
   if (invitationToken.length < 43) {
-    throw new HttpsError('invalid-argument', 'The invitation link is not valid.')
+    throw appError('invalid-argument', 'invitationInvalid')
   }
   const timezone = getTimeZone(data)
   const displayName = getDisplayName(data)
@@ -272,10 +273,10 @@ export const acceptWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request
     ])
 
     if (!workspaceSnapshot.exists || !invitationSnapshot.exists) {
-      throw new HttpsError('not-found', 'This invitation is no longer available.')
+      throw appError('not-found', 'invitationUnavailable')
     }
     if (memberSnapshot.exists && memberSnapshot.data()?.status !== 'removed') {
-      throw new HttpsError('already-exists', 'You already belong to this workspace.')
+      throw appError('already-exists', 'alreadyInWorkspace')
     }
 
     const invitation = invitationSnapshot.data()
@@ -290,7 +291,7 @@ export const acceptWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request
       !(expiresAt instanceof Timestamp) ||
       expiresAt.toMillis() <= Date.now()
     ) {
-      throw new HttpsError('failed-precondition', 'This invitation has expired or is not for your account.')
+      throw appError('failed-precondition', 'invitationExpired')
     }
 
     const now = FieldValue.serverTimestamp()
@@ -326,7 +327,7 @@ export const createWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request
   const workspaceId = getDocumentId(data, 'workspaceId')
   const email = getRequiredText(data, 'email', 254).toLowerCase()
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-    throw new HttpsError('invalid-argument', 'Enter a valid email address.')
+    throw appError('invalid-argument', 'invalidEmail')
   }
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
   const ownerRef = workspaceRef.collection('members').doc(user.uid)
@@ -344,13 +345,13 @@ export const createWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request
       transaction.get(invitationsQuery),
     ])
     if (!owner.exists || owner.data()?.role !== 'owner' || owner.data()?.status === 'removed') {
-      throw new HttpsError('permission-denied', 'Only the workspace owner can manage members.')
+      throw appError('permission-denied', 'ownerManagesMembers')
     }
     if (members.docs.some((member) => member.data().status !== 'removed')) {
-      throw new HttpsError('already-exists', 'This person is already a workspace member.')
+      throw appError('already-exists', 'personAlreadyMember')
     }
     if (invitations.docs.some((invitation) => invitation.data().status === 'pending')) {
-      throw new HttpsError('already-exists', 'A pending invitation already exists for this email.')
+      throw appError('already-exists', 'invitationAlreadyPending')
     }
     transaction.create(invitationRef, {
       email,
@@ -376,10 +377,10 @@ export const revokeWorkspaceInvitation = onCall(FUNCTION_OPTIONS, async (request
   await db.runTransaction(async (transaction) => {
     const [owner, invitation] = await Promise.all([transaction.get(ownerRef), transaction.get(invitationRef)])
     if (!owner.exists || owner.data()?.role !== 'owner' || owner.data()?.status === 'removed') {
-      throw new HttpsError('permission-denied', 'Only the workspace owner can manage members.')
+      throw appError('permission-denied', 'ownerManagesMembers')
     }
     if (!invitation.exists || invitation.data()?.status !== 'pending') {
-      throw new HttpsError('failed-precondition', 'This invitation is no longer pending.')
+      throw appError('failed-precondition', 'invitationNotPending')
     }
     transaction.update(invitationRef, { status: 'revoked', revokedAt: FieldValue.serverTimestamp() })
   })
@@ -391,8 +392,7 @@ export const removeWorkspaceMember = onCall(FUNCTION_OPTIONS, async (request) =>
   const data = getData(request.data)
   const workspaceId = getDocumentId(data, 'workspaceId')
   const memberUid = getDocumentId(data, 'memberUid')
-  if (memberUid === user.uid)
-    throw new HttpsError('failed-precondition', 'The workspace owner cannot remove themselves.')
+  if (memberUid === user.uid) throw appError('failed-precondition', 'ownerCannotLeave')
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
   const ownerRef = workspaceRef.collection('members').doc(user.uid)
   const memberRef = workspaceRef.collection('members').doc(memberUid)
@@ -404,10 +404,10 @@ export const removeWorkspaceMember = onCall(FUNCTION_OPTIONS, async (request) =>
       transaction.get(timerRef),
     ])
     if (!owner.exists || owner.data()?.role !== 'owner' || owner.data()?.status === 'removed') {
-      throw new HttpsError('permission-denied', 'Only the workspace owner can manage members.')
+      throw appError('permission-denied', 'ownerManagesMembers')
     }
     if (!member.exists || !ASSIGNABLE_ROLES.includes(member.data()?.role)) {
-      throw new HttpsError('not-found', 'This workspace member no longer exists.')
+      throw appError('not-found', 'memberNotFound')
     }
     if (timer.exists && typeof timer.data()?.entryId === 'string') {
       const entryRef = workspaceRef.collection('timeEntries').doc(timer.data()!.entryId as string)
@@ -429,7 +429,7 @@ export const setWorkspaceMemberRole = onCall(FUNCTION_OPTIONS, async (request) =
   const memberUid = getDocumentId(data, 'memberUid')
   const role = data.role
   if (typeof role !== 'string' || !(ASSIGNABLE_ROLES as string[]).includes(role)) {
-    throw new HttpsError('invalid-argument', 'Choose manager or member.')
+    throw appError('invalid-argument', 'invalidRole')
   }
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
   const ownerRef = workspaceRef.collection('members').doc(user.uid)
@@ -437,13 +437,13 @@ export const setWorkspaceMemberRole = onCall(FUNCTION_OPTIONS, async (request) =
   await db.runTransaction(async (transaction) => {
     const [owner, member] = await Promise.all([transaction.get(ownerRef), transaction.get(memberRef)])
     if (!owner.exists || owner.data()?.role !== 'owner' || owner.data()?.status === 'removed') {
-      throw new HttpsError('permission-denied', 'Only the workspace owner can manage members.')
+      throw appError('permission-denied', 'ownerManagesMembers')
     }
     if (memberUid === user.uid) {
-      throw new HttpsError('failed-precondition', 'The workspace owner cannot change their own role.')
+      throw appError('failed-precondition', 'ownerCannotChangeOwnRole')
     }
     if (!member.exists || member.data()?.status === 'removed' || !ASSIGNABLE_ROLES.includes(member.data()?.role)) {
-      throw new HttpsError('not-found', 'This workspace member no longer exists.')
+      throw appError('not-found', 'memberNotFound')
     }
     transaction.update(memberRef, { role: role as WorkspaceRole })
   })
@@ -457,7 +457,7 @@ function getOptionalDocumentId(data: CallableData, field: string): string | null
 function getInstant(data: CallableData, field: string): Timestamp {
   const value = data[field]
   if (typeof value !== 'number' || !Number.isFinite(value)) {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   return Timestamp.fromMillis(value)
 }
@@ -480,7 +480,7 @@ export const saveManualTimeEntry = onCall(FUNCTION_OPTIONS, async (request) => {
   const clientId = getOptionalDocumentId(data, 'clientId')
   const projectId = getOptionalDocumentId(data, 'projectId')
   const taskId = getOptionalDocumentId(data, 'taskId')
-  if (typeof data.billable !== 'boolean') throw new HttpsError('invalid-argument', 'Enter a valid billable value.')
+  if (typeof data.billable !== 'boolean') throw appError('invalid-argument', 'invalidBillable')
   const billable = data.billable
   const startAt = getInstant(data, 'startAt')
   const endAt = getInstant(data, 'endAt')
@@ -565,17 +565,17 @@ export const importTimeEntries = onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 1
   const data = getData(request.data)
   const workspaceId = getDocumentId(data, 'workspaceId')
   if (!Array.isArray(data.rows) || data.rows.length === 0 || data.rows.length > IMPORT_CHUNK_SIZE) {
-    throw new HttpsError('invalid-argument', `Send between 1 and ${IMPORT_CHUNK_SIZE} rows at a time.`)
+    throw appError('invalid-argument', 'importChunkSize', { max: IMPORT_CHUNK_SIZE })
   }
   const requestRows = (data.rows as unknown[]).map((value) => {
     const line = typeof value === 'object' && value !== null ? (value as CallableData).line : undefined
     if (typeof line !== 'number' || !Number.isInteger(line) || line < 1) {
-      throw new HttpsError('invalid-argument', 'Every row needs its line number.')
+      throw appError('invalid-argument', 'importLineRequired')
     }
     return { line, row: getImportRow(line, value) }
   })
   if (new Set(requestRows.map(({ line }) => line)).size !== requestRows.length) {
-    throw new HttpsError('invalid-argument', 'Every row needs a different line number.')
+    throw appError('invalid-argument', 'importLineDuplicate')
   }
 
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
@@ -587,7 +587,7 @@ export const importTimeEntries = onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 1
   ])
   const caller = members.docs.find((member) => member.id === user.uid)?.data()
   if (!caller || caller.status === 'removed' || (caller.role !== 'owner' && caller.role !== 'manager')) {
-    throw new HttpsError('permission-denied', 'Only the workspace owner and managers can import time entries.')
+    throw appError('permission-denied', 'importNotAllowed')
   }
   const activeMembers = new Map(
     members.docs.filter((member) => member.data().status !== 'removed').map((member) => [member.id, member.data()]),
@@ -761,7 +761,7 @@ export const importTimeEntries = onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 1
     })
   } catch (error) {
     if (isAbortedError(error)) {
-      throw new HttpsError('aborted', 'Other time entries were saved at the same moment. Try the import again.')
+      throw appError('aborted', 'importChangedConcurrently')
     }
     throw error
   }
@@ -780,12 +780,12 @@ type BudgetTargetType = 'project' | 'client'
 // Parses a `YYYY-MM-DD` calendar date to its UTC midnight, rejecting dates such as 2026-02-30.
 function getCalendarDay(value: unknown, field: string): { day: string; millis: number } {
   const match = typeof value === 'string' ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(value) : null
-  if (!match) throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+  if (!match) throw appError('invalid-argument', 'invalidField', { field })
   const [year, month, date] = match.slice(1).map(Number)
   const millis = Date.UTC(year, month - 1, date)
   const parsed = new Date(millis)
   if (parsed.getUTCFullYear() !== year || parsed.getUTCMonth() !== month - 1 || parsed.getUTCDate() !== date) {
-    throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+    throw appError('invalid-argument', 'invalidField', { field })
   }
   return { day: value as string, millis }
 }
@@ -793,23 +793,23 @@ function getCalendarDay(value: unknown, field: string): { day: string; millis: n
 function getWeekdayMinutes(data: CallableData): Record<(typeof WEEKDAYS)[number], number> {
   const value = data.weekdayMinutes
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
-    throw new HttpsError('invalid-argument', 'Enter target minutes for each weekday.')
+    throw appError('invalid-argument', 'weekdayTargetsRequired')
   }
   const input = value as Record<string, unknown>
   if (Object.keys(input).some((key) => !(WEEKDAYS as readonly string[]).includes(key))) {
-    throw new HttpsError('invalid-argument', 'Enter target minutes for each weekday.')
+    throw appError('invalid-argument', 'weekdayTargetsRequired')
   }
   const minutes = Object.fromEntries(
     WEEKDAYS.map((weekday) => {
       const dayMinutes = input[weekday]
       if (typeof dayMinutes !== 'number' || !Number.isInteger(dayMinutes) || dayMinutes < 0 || dayMinutes > 1440) {
-        throw new HttpsError('invalid-argument', 'Weekday targets must be whole minutes between 0 and 1440.')
+        throw appError('invalid-argument', 'weekdayTargetsRange')
       }
       return [weekday, dayMinutes]
     }),
   ) as Record<(typeof WEEKDAYS)[number], number>
   if (WEEKDAYS.every((weekday) => minutes[weekday] === 0)) {
-    throw new HttpsError('invalid-argument', 'Set a target above zero for at least one weekday.')
+    throw appError('invalid-argument', 'weekdayTargetMissing')
   }
   return minutes
 }
@@ -817,7 +817,7 @@ function getWeekdayMinutes(data: CallableData): Record<(typeof WEEKDAYS)[number]
 function getBudgetTarget(data: CallableData): { type: BudgetTargetType; id: string } {
   const target = getData(data.target)
   if (target.type !== 'project' && target.type !== 'client') {
-    throw new HttpsError('invalid-argument', 'Choose a project or a client.')
+    throw appError('invalid-argument', 'budgetTargetRequired')
   }
   return { type: target.type, id: getDocumentId(target, 'id') }
 }
@@ -827,18 +827,18 @@ function getBudgetDays(data: CallableData) {
   const start = getCalendarDay(data.startDay, 'start date')
   const end = getCalendarDay(data.endDay, 'end date')
   if (end.millis < start.millis) {
-    throw new HttpsError('invalid-argument', 'The end date must be on or after the start date.')
+    throw appError('invalid-argument', 'endDateBeforeStart')
   }
   if ((end.millis - start.millis) / DAY_MS + 1 > MAX_BUDGET_DAYS) {
-    throw new HttpsError('invalid-argument', `A budget can span at most ${MAX_BUDGET_DAYS} days.`)
+    throw appError('invalid-argument', 'budgetTooLong', { max: MAX_BUDGET_DAYS })
   }
   if (!Array.isArray(data.exceptions) || data.exceptions.length > MAX_BUDGET_DAYS) {
-    throw new HttpsError('invalid-argument', 'Enter valid exception dates.')
+    throw appError('invalid-argument', 'budgetExceptionsInvalid')
   }
   const exceptions = data.exceptions.map((value: unknown) => {
     const exception = getCalendarDay(value, 'exception date')
     if (exception.millis < start.millis || exception.millis > end.millis) {
-      throw new HttpsError('invalid-argument', 'Exception dates must fall between the start and end dates.')
+      throw appError('invalid-argument', 'budgetExceptionsOutside')
     }
     return exception.day
   })
@@ -848,7 +848,7 @@ function getBudgetDays(data: CallableData) {
 async function requireBudgetManager(transaction: Transaction, callerRef: DocumentReference) {
   const caller = (await transaction.get(callerRef)).data()
   if (!caller || caller.status === 'removed' || (caller.role !== 'owner' && caller.role !== 'manager')) {
-    throw new HttpsError('permission-denied', 'Only the workspace owner and managers can manage budgets.')
+    throw appError('permission-denied', 'budgetsNotAllowed')
   }
 }
 
@@ -871,15 +871,14 @@ export const saveBudget = onCall(FUNCTION_OPTIONS, async (request) => {
   await db.runTransaction(async (transaction) => {
     await requireBudgetManager(transaction, workspaceRef.collection('members').doc(user.uid))
     const existing = budgetId ? (await transaction.get(budgetRef)).data() : undefined
-    if (budgetId && !existing) throw new HttpsError('not-found', 'This budget no longer exists.')
-    if (existing?.archived === true)
-      throw new HttpsError('failed-precondition', 'Restore this budget before editing it.')
+    if (budgetId && !existing) throw appError('not-found', 'budgetNotFound')
+    if (existing?.archived === true) throw appError('failed-precondition', 'budgetArchived')
 
     let userDisplayName = existing?.userDisplayName as string | undefined
     if (!existing || existing.userId !== userId) {
       const member = (await transaction.get(workspaceRef.collection('members').doc(userId))).data()
       if (!member || member.status === 'removed') {
-        throw new HttpsError('failed-precondition', 'Choose an active workspace member.')
+        throw appError('failed-precondition', 'activeMemberRequired')
       }
       const name =
         typeof member.displayName === 'string' && member.displayName.trim() ? member.displayName : member.email
@@ -893,7 +892,7 @@ export const saveBudget = onCall(FUNCTION_OPTIONS, async (request) => {
       const collectionName = target.type === 'project' ? 'projects' : 'clients'
       const item = (await transaction.get(workspaceRef.collection(collectionName).doc(target.id))).data()
       if (!item || item.archived !== false || typeof item.name !== 'string') {
-        throw new HttpsError('failed-precondition', 'Choose an active project or client.')
+        throw appError('failed-precondition', 'activeTargetRequired')
       }
       targetName = item.name.slice(0, 120)
     }
@@ -922,14 +921,14 @@ export const setBudgetArchived = onCall(FUNCTION_OPTIONS, async (request) => {
   const data = getData(request.data)
   const workspaceId = getDocumentId(data, 'workspaceId')
   const budgetId = getDocumentId(data, 'budgetId')
-  if (typeof data.archived !== 'boolean') throw new HttpsError('invalid-argument', 'Enter a valid archived value.')
+  if (typeof data.archived !== 'boolean') throw appError('invalid-argument', 'invalidArchived')
   const archived = data.archived
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
   const budgetRef = workspaceRef.collection('budgets').doc(budgetId)
 
   await db.runTransaction(async (transaction) => {
     await requireBudgetManager(transaction, workspaceRef.collection('members').doc(user.uid))
-    if (!(await transaction.get(budgetRef)).exists) throw new HttpsError('not-found', 'This budget no longer exists.')
+    if (!(await transaction.get(budgetRef)).exists) throw appError('not-found', 'budgetNotFound')
     transaction.update(budgetRef, { archived, updatedAt: FieldValue.serverTimestamp() })
   })
   return { budgetId, archived }
@@ -947,8 +946,8 @@ export const deleteBudget = onCall(FUNCTION_OPTIONS, async (request) => {
   await db.runTransaction(async (transaction) => {
     await requireBudgetManager(transaction, workspaceRef.collection('members').doc(user.uid))
     const budget = (await transaction.get(budgetRef)).data()
-    if (!budget) throw new HttpsError('not-found', 'This budget no longer exists.')
-    if (budget.archived !== true) throw new HttpsError('failed-precondition', 'Archive this budget before deleting it.')
+    if (!budget) throw appError('not-found', 'budgetNotFound')
+    if (budget.archived !== true) throw appError('failed-precondition', 'budgetNotArchived')
     transaction.delete(budgetRef)
   })
   return { budgetId }
@@ -965,14 +964,14 @@ type MemberData = { role?: string; status?: string; displayName?: string; email?
 
 function getBoolean(data: CallableData, field: string): boolean {
   const value = data[field]
-  if (typeof value !== 'boolean') throw new HttpsError('invalid-argument', `Enter a valid ${field}.`)
+  if (typeof value !== 'boolean') throw appError('invalid-argument', 'invalidField', { field })
   return value
 }
 
 function getLeaveYear(data: CallableData): number {
   const year = data.year
   if (typeof year !== 'number' || !Number.isInteger(year) || year < 2000 || year > 2100) {
-    throw new HttpsError('invalid-argument', 'Enter a valid year.')
+    throw appError('invalid-argument', 'invalidYear')
   }
   return year
 }
@@ -981,7 +980,7 @@ function getAllowanceDays(data: CallableData, field: string): number | null {
   const value = data[field]
   if (value === null) return null
   if (!isHalfDayAmount(value, 0, MAX_LEAVE_DAYS)) {
-    throw new HttpsError('invalid-argument', `Allowances are whole or half days between 0 and ${MAX_LEAVE_DAYS}.`)
+    throw appError('invalid-argument', 'allowanceRange', { max: MAX_LEAVE_DAYS })
   }
   return value
 }
@@ -989,10 +988,10 @@ function getAllowanceDays(data: CallableData, field: string): number | null {
 function getLeaveTypeSettings(data: CallableData): LeaveTypeSettings {
   const color = data.color
   if (typeof color !== 'string' || !/^#[0-9a-fA-F]{6}$/.test(color)) {
-    throw new HttpsError('invalid-argument', 'Choose a valid color.')
+    throw appError('invalid-argument', 'invalidColor')
   }
   if (typeof data.unit !== 'string' || !(LEAVE_UNITS as readonly string[]).includes(data.unit)) {
-    throw new HttpsError('invalid-argument', 'Choose full days or half days.')
+    throw appError('invalid-argument', 'invalidLeaveUnit')
   }
   return {
     name: getRequiredText(data, 'name', 60),
@@ -1058,14 +1057,14 @@ async function readLeaveBalance(
 async function requireLeaveManager(transaction: Transaction, workspaceRef: DocumentReference, uid: string) {
   const caller = await readActiveMember(transaction, workspaceRef, uid)
   if (!caller || (caller.role !== 'owner' && caller.role !== 'manager')) {
-    throw new HttpsError('permission-denied', 'Only the workspace owner and managers can manage time off.')
+    throw appError('permission-denied', 'timeOffNotAllowed')
   }
   return caller
 }
 
 function rethrowAborted(error: unknown): never {
   if (isAbortedError(error)) {
-    throw new HttpsError('aborted', 'Another time-off change for this member was saved at the same moment. Try again.')
+    throw appError('aborted', 'timeOffChangedConcurrently')
   }
   throw error
 }
@@ -1084,7 +1083,7 @@ export const saveLeaveType = onCall(FUNCTION_OPTIONS, async (request) => {
   await db.runTransaction(async (transaction) => {
     const caller = await readActiveMember(transaction, workspaceRef, user.uid)
     if (caller?.role !== 'owner') {
-      throw new HttpsError('permission-denied', 'Only the workspace owner can manage leave types.')
+      throw appError('permission-denied', 'leaveTypesOwnerOnly')
     }
     const existing = await transaction.get(typeRef)
     const now = FieldValue.serverTimestamp()
@@ -1092,15 +1091,12 @@ export const saveLeaveType = onCall(FUNCTION_OPTIONS, async (request) => {
       transaction.update(typeRef, { ...settings, updatedAt: now })
       return
     }
-    if (typeId && !isBuiltInLeaveType(typeId)) throw new HttpsError('not-found', 'This leave type no longer exists.')
+    if (typeId && !isBuiltInLeaveType(typeId)) throw appError('not-found', 'leaveTypeNotFound')
     if (!typeId) {
       const stored = await transaction.get(typesRef)
       const customCount = stored.docs.filter((item) => !isBuiltInLeaveType(item.id)).length
       if (customCount >= MAX_CUSTOM_LEAVE_TYPES) {
-        throw new HttpsError(
-          'resource-exhausted',
-          `A workspace can have at most ${MAX_CUSTOM_LEAVE_TYPES} custom types.`,
-        )
+        throw appError('resource-exhausted', 'leaveTypesLimit', { max: MAX_CUSTOM_LEAVE_TYPES })
       }
     }
     transaction.create(typeRef, { ...settings, createdAt: now, updatedAt: now })
@@ -1127,14 +1123,14 @@ async function prepareAllowanceEdit(
   const workspaceRef = db.collection('workspaces').doc(target.workspaceId)
   const caller = await requireLeaveManager(transaction, workspaceRef, callerUid)
   if (caller.role !== 'owner' && caller.uid === target.uid) {
-    throw new HttpsError('permission-denied', 'Ask the workspace owner to change your own allowance.')
+    throw appError('permission-denied', 'ownAllowance')
   }
   const [type, member] = await Promise.all([
     readLeaveType(transaction, workspaceRef, target.typeId),
     readActiveMember(transaction, workspaceRef, target.uid),
   ])
-  if (!type) throw new HttpsError('not-found', 'This leave type no longer exists.')
-  if (!member) throw new HttpsError('failed-precondition', 'Choose an active workspace member.')
+  if (!type) throw appError('not-found', 'leaveTypeNotFound')
+  if (!member) throw appError('failed-precondition', 'activeMemberRequired')
   const allowanceRef = workspaceRef
     .collection('leaveAllowances')
     .doc(allowanceDocumentId(target.uid, target.typeId, target.year))
@@ -1177,7 +1173,7 @@ export const addLeaveAdjustment = onCall(FUNCTION_OPTIONS, async (request) => {
   const target = getAllowanceTarget(data)
   const days = data.days
   if (!isHalfDayAmount(days, -MAX_LEAVE_DAYS, MAX_LEAVE_DAYS) || days === 0) {
-    throw new HttpsError('invalid-argument', 'Adjust by a whole or half number of days other than zero.')
+    throw appError('invalid-argument', 'adjustmentInvalid')
   }
   const note = getRequiredText(data, 'note', 200)
 
@@ -1185,7 +1181,7 @@ export const addLeaveAdjustment = onCall(FUNCTION_OPTIONS, async (request) => {
     const { allowanceRef, existing } = await prepareAllowanceEdit(transaction, user.uid, target)
     const adjustments = Array.isArray(existing?.adjustments) ? existing.adjustments : []
     if (adjustments.length >= MAX_ADJUSTMENTS) {
-      throw new HttpsError('resource-exhausted', `A member can have at most ${MAX_ADJUSTMENTS} adjustments a year.`)
+      throw appError('resource-exhausted', 'adjustmentsLimit', { max: MAX_ADJUSTMENTS })
     }
     // Server timestamps cannot go inside arrays, so the adjustment records the commit time instead.
     const adjustment = { days, note, by: user.uid, at: Timestamp.now() }
@@ -1206,9 +1202,9 @@ export const submitLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
   const typeId = getDocumentId(data, 'typeId')
   const startDate = getCalendarDay(data.startDate, 'start date').day
   const endDate = getCalendarDay(data.endDate, 'end date').day
-  if (endDate < startDate) throw new HttpsError('invalid-argument', 'The end date must be on or after the start date.')
+  if (endDate < startDate) throw appError('invalid-argument', 'endDateBeforeStart')
   if (startDate.slice(0, 4) !== endDate.slice(0, 4)) {
-    throw new HttpsError('invalid-argument', 'Leave that crosses the new year needs one request for each year.')
+    throw appError('invalid-argument', 'leaveCrossesYear')
   }
   const startHalf = getBoolean(data, 'startHalf')
   const endHalf = getBoolean(data, 'endHalf')
@@ -1220,15 +1216,15 @@ export const submitLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
   try {
     const status = await db.runTransaction(async (transaction) => {
       const caller = await readActiveMember(transaction, workspaceRef, user.uid)
-      if (!caller) throw new HttpsError('permission-denied', 'You are not a member of this workspace.')
+      if (!caller) throw appError('permission-denied', 'notWorkspaceMember')
       const type = await readLeaveType(transaction, workspaceRef, typeId)
-      if (!type || type.archived) throw new HttpsError('failed-precondition', 'Choose an active leave type.')
+      if (!type || type.archived) throw appError('failed-precondition', 'activeLeaveTypeRequired')
       if (type.unit === 'day' && (startHalf || endHalf)) {
-        throw new HttpsError('invalid-argument', 'This leave type is taken in full days.')
+        throw appError('invalid-argument', 'leaveFullDaysOnly')
       }
       const days = countLeaveDays({ startDate, endDate, startHalf, endHalf })
       if (days === null || days === 0) {
-        throw new HttpsError('invalid-argument', 'Choose dates that include at least one working day.')
+        throw appError('invalid-argument', 'leaveNoWorkingDays')
       }
 
       const lockRef = workspaceRef.collection('leaveLocks').doc(user.uid)
@@ -1245,7 +1241,7 @@ export const submitLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
         )
       })
       if (overlaps) {
-        throw new HttpsError('failed-precondition', 'These dates overlap another pending or approved request of yours.')
+        throw appError('failed-precondition', 'leaveOverlaps')
       }
       const approvers = members.docs.map(
         (item) => ({ uid: item.id, ...(item.data() as MemberData) }) as ApproverCandidate,
@@ -1294,7 +1290,7 @@ export const decideLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
   const requestId = getDocumentId(data, 'requestId')
   const decision = data.decision
   if (decision !== 'approve' && decision !== 'reject') {
-    throw new HttpsError('invalid-argument', 'Choose to approve or reject the request.')
+    throw appError('invalid-argument', 'invalidDecision')
   }
   const note = getOptionalText(data, 'note', 500)
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
@@ -1304,12 +1300,11 @@ export const decideLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
     const status = await db.runTransaction(async (transaction) => {
       const caller = await requireLeaveManager(transaction, workspaceRef, user.uid)
       const leave = (await transaction.get(requestRef)).data()
-      if (!leave) throw new HttpsError('not-found', 'This request no longer exists.')
+      if (!leave) throw appError('not-found', 'leaveRequestNotFound')
       if (!canDecideLeave(caller, leave.uid)) {
-        throw new HttpsError('permission-denied', 'Someone else has to decide your own time off.')
+        throw appError('permission-denied', 'ownLeaveDecision')
       }
-      if (leave.status !== 'pending')
-        throw new HttpsError('failed-precondition', 'This request has already been decided.')
+      if (leave.status !== 'pending') throw appError('failed-precondition', 'leaveAlreadyDecided')
       const now = FieldValue.serverTimestamp()
       const values: Record<string, unknown> = {
         status: decision === 'approve' ? 'approved' : 'rejected',
@@ -1322,7 +1317,7 @@ export const decideLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
         const lockRef = workspaceRef.collection('leaveLocks').doc(leave.uid)
         // Archived types still resolve, so leave requested before archiving can be decided.
         const type = await readLeaveType(transaction, workspaceRef, leave.typeId)
-        if (!type) throw new HttpsError('not-found', 'This leave type no longer exists.')
+        if (!type) throw appError('not-found', 'leaveTypeNotFound')
         const [, { balance }] = await Promise.all([
           transaction.get(lockRef),
           readLeaveBalance(transaction, workspaceRef, leave.uid, leave.typeId, leave.year, type, requestId),
@@ -1353,9 +1348,9 @@ export const cancelLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
   try {
     await db.runTransaction(async (transaction) => {
       const caller = await readActiveMember(transaction, workspaceRef, user.uid)
-      if (!caller) throw new HttpsError('permission-denied', 'You are not a member of this workspace.')
+      if (!caller) throw appError('permission-denied', 'notWorkspaceMember')
       const leave = (await transaction.get(requestRef)).data()
-      if (!leave) throw new HttpsError('not-found', 'This request no longer exists.')
+      if (!leave) throw appError('not-found', 'leaveRequestNotFound')
       const lockRef = workspaceRef.collection('leaveLocks').doc(leave.uid)
       const [, requester] = await Promise.all([
         transaction.get(lockRef),
@@ -1365,9 +1360,9 @@ export const cancelLeaveRequest = onCall(FUNCTION_OPTIONS, async (request) => {
       const today = zonedDay(Date.now(), resolveTimeZone((requester.data() as MemberData | undefined)?.timezone))
       if (!canCancelLeave(leave as { uid: string; status: LeaveStatus; startDate: string }, caller, today)) {
         if (leave.uid === user.uid && leave.status === 'approved') {
-          throw new HttpsError('failed-precondition', 'This leave has started. Ask an approver to cancel it.')
+          throw appError('failed-precondition', 'leaveStarted')
         }
-        throw new HttpsError('failed-precondition', 'This request can no longer be cancelled.')
+        throw appError('failed-precondition', 'leaveNotCancellable')
       }
       const now = FieldValue.serverTimestamp()
       transaction.set(lockRef, { updatedAt: now })
@@ -1464,18 +1459,18 @@ function getRecalculationMode(data: CallableData): RecalculationMode {
   if (mode === 'rate') {
     const rate = data.hourlyRateMinor
     if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 0 || rate > MAX_RATE_MINOR) {
-      throw new HttpsError('invalid-argument', 'Enter a valid hourly rate.')
+      throw appError('invalid-argument', 'invalidHourlyRate')
     }
     return { kind: 'rate', hourlyRateMinor: rate }
   }
   if (mode === 'discount') {
     const percent = data.percent
     if (typeof percent !== 'number' || !Number.isInteger(percent) || percent < 1 || percent > 100) {
-      throw new HttpsError('invalid-argument', 'Enter a discount from 1 to 100 percent.')
+      throw appError('invalid-argument', 'invalidDiscount')
     }
     return { kind: 'discount', percent }
   }
-  throw new HttpsError('invalid-argument', 'Choose how to recalculate the amounts.')
+  throw appError('invalid-argument', 'invalidRecalculation')
 }
 
 // Owners and managers preview (apply: false) or apply a change to the stored amounts of past billable entries.
@@ -1487,13 +1482,13 @@ export const recalculateEntryRates = INVOICING_ENABLED
       const timezone = getTimeZone(data)
       const { startDay, endDay } = data
       if (!isCalendarDay(startDay) || !isCalendarDay(endDay) || startDay > endDay) {
-        throw new HttpsError('invalid-argument', 'Choose a valid date range.')
+        throw appError('invalid-argument', 'invalidDateRange')
       }
       const mode = getRecalculationMode(data)
       const workspaceRef = db.collection('workspaces').doc(workspaceId)
       const caller = (await workspaceRef.collection('members').doc(user.uid).get()).data() as MemberData | undefined
       if (!caller || caller.status === 'removed' || (caller.role !== 'owner' && caller.role !== 'manager')) {
-        throw new HttpsError('permission-denied', 'Only workspace owners and managers can recalculate amounts.')
+        throw appError('permission-denied', 'recalculateNotAllowed')
       }
       const [startMs, endMs] = zonedRange(startDay, endDay, timezone)
       try {
@@ -1514,10 +1509,7 @@ export const recalculateEntryRates = INVOICING_ENABLED
         )
       } catch (error) {
         if (error instanceof TooManyEntriesError) {
-          throw new HttpsError(
-            'failed-precondition',
-            `This range has more than ${MAX_RECALCULATION_ENTRIES} entries. Choose a shorter range.`,
-          )
+          throw appError('failed-precondition', 'recalculationTooLarge', { max: MAX_RECALCULATION_ENTRIES })
         }
         throw error
       }
@@ -1536,12 +1528,10 @@ async function requireInvoicingOwner(request: CallableRequest<unknown>) {
   const workspaceRef = db.collection('workspaces').doc(getDocumentId(data, 'workspaceId'))
   const caller = (await workspaceRef.collection('members').doc(user.uid).get()).data() as MemberData | undefined
   if (!caller || caller.status === 'removed' || caller.role !== 'owner') {
-    throw new HttpsError('permission-denied', 'Only workspace owners can manage invoices.')
+    throw appError('permission-denied', 'invoicesOwnerOnly')
   }
   return { user, data, workspaceRef }
 }
-
-type CallableErrorCode = ConstructorParameters<typeof HttpsError>[0]
 
 const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCode, string]> = {
   notConnected: ['failed-precondition', 'Connect a Fakturownia account first.'],
@@ -1595,18 +1585,18 @@ function getInvoiceRequest(data: CallableData): InvoiceRequest {
   const timezone = getTimeZone(data)
   const { startDay, endDay } = data
   if (!isCalendarDay(startDay) || !isCalendarDay(endDay) || startDay > endDay) {
-    throw new HttpsError('invalid-argument', 'Choose a valid date range.')
+    throw appError('invalid-argument', 'invalidDateRange')
   }
   const grouping = data.grouping
   if (typeof grouping !== 'string' || !(LINE_GROUPINGS as readonly string[]).includes(grouping)) {
-    throw new HttpsError('invalid-argument', 'Choose how to group the invoice lines.')
+    throw appError('invalid-argument', 'invalidInvoiceGrouping')
   }
   const kind = data.kind
   if (typeof kind !== 'string' || !(INVOICE_KINDS as readonly string[]).includes(kind)) {
-    throw new HttpsError('invalid-argument', 'Choose a VAT invoice or a proforma.')
+    throw appError('invalid-argument', 'invalidInvoiceKind')
   }
   const taxRate = data.taxRate
-  if (!isInvoiceTaxRate(taxRate)) throw new HttpsError('invalid-argument', 'Choose a VAT rate.')
+  if (!isInvoiceTaxRate(taxRate)) throw appError('invalid-argument', 'invalidTaxRate')
   const [startMs, endMs] = zonedRange(startDay, endDay, timezone)
   return {
     clientId: getDocumentId(data, 'clientId'),
@@ -1630,9 +1620,9 @@ function getInvoiceRequest(data: CallableData): InvoiceRequest {
 export const connectFakturownia = invoicingCallable(async (request) => {
   const { user, data, workspaceRef } = await requireInvoicingOwner(request)
   const subdomain = normalizeSubdomain(getRequiredText(data, 'subdomain', 200))
-  if (!subdomain) throw new HttpsError('invalid-argument', 'Enter your Fakturownia account address.')
+  if (!subdomain) throw appError('invalid-argument', 'fakturowniaAddressRequired')
   const apiToken = getRequiredText(data, 'apiToken', 200)
-  if (!/^[\x21-\x7e]{8,200}$/.test(apiToken)) throw new HttpsError('invalid-argument', 'Enter a valid API token.')
+  if (!/^[\x21-\x7e]{8,200}$/.test(apiToken)) throw appError('invalid-argument', 'invalidApiToken')
   return invoicingErrors(() => runConnectFakturownia(db, workspaceRef, { subdomain, apiToken }, user.uid))
 })
 
@@ -1657,7 +1647,7 @@ export const createFakturowniaInvoice = invoicingCallable(async (request) => {
     entryIds.length > MAX_INVOICE_ENTRIES ||
     !entryIds.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id))
   ) {
-    throw new HttpsError('invalid-argument', 'Preview the invoice first.')
+    throw appError('invalid-argument', 'previewInvoiceFirst')
   }
   return invoicingErrors(() =>
     runCreateFakturowniaInvoice(db, workspaceRef, invoiceRequest, entryIds as string[], user.uid),

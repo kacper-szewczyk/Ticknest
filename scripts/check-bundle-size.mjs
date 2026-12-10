@@ -7,7 +7,9 @@ import { gzipSync } from 'node:zlib'
 // Raised from 400 kB for i18n (#242): i18next and react-i18next add about 25 kB, and the bundled English catalog
 // grows as every screen's text moves into src/locales/en.json. Other languages load lazily and do not count.
 // Raised from 440 kB for the MCP server (#349): the initial load reached about 440 kB in CI, leaving no room to grow.
-const INITIAL_GZIP_BUDGET_KB = 450
+// Raised from 450 kB for the e2e test ids (#384) and the Google Calendar suggestions (#337, #338): main reached about
+// 449 kB in CI, so the calendar features no longer fit even with their code and strings loaded lazily.
+const INITIAL_GZIP_BUDGET_KB = 460
 // Minified size of any single chunk, matching Vite's large-chunk warning.
 const CHUNK_BUDGET_KB = 500
 // App is imported dynamically by main.tsx but always loads, so it counts as initial.

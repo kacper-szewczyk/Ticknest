@@ -119,6 +119,13 @@ describe('inviteFailureKind', () => {
     ).toBe('already-invited')
   })
 
+  it('tells them apart by details.reason, whatever the message says', () => {
+    const withReason = (reason: string) =>
+      Object.assign(new Error('Ya existe.'), { code: 'functions/already-exists', details: { reason } })
+    expect(inviteFailureKind(withReason('personAlreadyMember'))).toBe('already-member')
+    expect(inviteFailureKind(withReason('invitationAlreadyPending'))).toBe('already-invited')
+  })
+
   it('reports rejected addresses as invalid', () => {
     expect(inviteFailureKind(callableError('functions/invalid-argument', 'Enter a valid email address.'))).toBe(
       'invalid',
