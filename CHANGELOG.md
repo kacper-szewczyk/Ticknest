@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.61.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.60.0...ticknest-v1.61.0) (2026-12-10)
+
+
+### Features
+
+* suggest timesheet entries from Google Calendar events ([#337](https://github.com/kacper-szewczyk/Ticknest/issues/337)) ([3198a02](https://github.com/kacper-szewczyk/Ticknest/commit/3198a0243d7e0d7537d367fc82a9ee0b8f999b40))
+
 ## [1.60.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.59.1...ticknest-v1.60.0) (2026-12-10)
 
 
