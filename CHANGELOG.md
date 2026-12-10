@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.64.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.64.0...ticknest-v1.64.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* give the tickness plugin its own folder so installs skip the app's package.json ([#402](https://github.com/kacper-szewczyk/Ticknest/issues/402)) ([567a0e5](https://github.com/kacper-szewczyk/Ticknest/commit/567a0e535eca262313e3a5286a5c608b05e4ac56))
+
 ## [1.64.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.63.0...ticknest-v1.64.0) (2026-12-10)
 
 
