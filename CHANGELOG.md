@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.60.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.59.1...ticknest-v1.60.0) (2026-12-10)
+
+
+### Features
+
+* send reason codes with Cloud Functions errors so the app shows them in Spanish and Polish ([#382](https://github.com/kacper-szewczyk/Ticknest/issues/382)) ([a3e350d](https://github.com/kacper-szewczyk/Ticknest/commit/a3e350d5fbac781aac2caa8cf9dec2d1e758fb3d))
+
 ## [1.59.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.59.0...ticknest-v1.59.1) (2026-12-10)
 
 
