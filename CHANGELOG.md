@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.62.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.61.0...ticknest-v1.62.0) (2026-12-10)
+
+
+### Features
+
+* choose calendars, add keyword rules and Accept all for calendar suggestions ([#338](https://github.com/kacper-szewczyk/Ticknest/issues/338)) ([aee2b7e](https://github.com/kacper-szewczyk/Ticknest/commit/aee2b7e50ce451154435b0fc8b233dbb2a67a556))
+
 ## [1.61.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.60.0...ticknest-v1.61.0) (2026-12-10)
 
 
