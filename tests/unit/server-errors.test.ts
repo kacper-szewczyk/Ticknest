@@ -3,7 +3,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { ERROR_MESSAGES, errorMessage, type ErrorReason, type ErrorValues } from '../../functions/src/errorMessages'
 import { changeAppLanguage } from '../../src/i18n'
 import { readableError, serverErrorReason } from '../../src/lib/errors'
-import en from '../../src/locales/en.json'
+import '../../src/i18n/serverErrorsNamespace'
+import en from '../../src/locales/serverErrors/en.json'
 
 /** What the Firebase client SDK throws for a failed callable: appError's code, message and details. */
 function callableFailure(code: string, reason: ErrorReason, values: ErrorValues = {}): Error {
@@ -19,7 +20,7 @@ describe('server error reasons', () => {
   })
 
   it('has an English message in the app for every reason, worded as the function sends it', () => {
-    expect(en.serverErrors).toEqual(ERROR_MESSAGES)
+    expect(en).toEqual(ERROR_MESSAGES)
   })
 
   it('fills the placeholders of the English message, the fallback for older clients', () => {

@@ -5,7 +5,7 @@
  * The expected ways a callable can fail, with their English message. A failure is sent with `details.reason` set to
  * its key (plus any `{{placeholder}}` values), so the web app shows it in the user's language from `serverErrors` in
  * src/locales. The English message is the fallback for older clients and for logs. tests/unit/server-errors.test.ts
- * checks this table matches `serverErrors` in src/locales/en.json, so add new reasons in both places.
+ * checks this table matches src/locales/serverErrors/en.json, so add new reasons in both places.
  */
 export const ERROR_MESSAGES = {
   // Request shape: the web app sends valid values, so these mostly reach other callers.
