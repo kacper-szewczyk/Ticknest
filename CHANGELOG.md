@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.59.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.58.0...ticknest-v1.59.0) (2026-12-10)
+
+
+### Features
+
+* translate budgets, workspace settings and the workspace screen into Spanish and Polish ([#381](https://github.com/kacper-szewczyk/Ticknest/issues/381)) ([1f5ca33](https://github.com/kacper-szewczyk/Ticknest/commit/1f5ca33ede546009463af3c982d583756e8a648f))
+
 ## [1.58.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.57.0...ticknest-v1.58.0) (2026-12-08)
 
 
