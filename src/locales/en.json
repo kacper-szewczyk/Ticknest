@@ -170,7 +170,15 @@
     "permissionDenied": "You do not have access to this workspace.",
     "authFallback": "We couldn’t sign you in. Please try again. If the problem continues, check the Firebase Authentication settings.",
     "busy": "Tickness is busy or unreachable right now. Check your connection and try again in a few minutes.",
-    "busyDemo": "The public demo is busy or unreachable right now. Try again in a few minutes, or run your own copy from {{url}}."
+    "busyDemo": "The public demo is busy or unreachable right now. Try again in a few minutes, or run your own copy from {{url}}.",
+    "overlapsEntry": "This time overlaps another entry for this user. Adjust the start or end time.",
+    "overlapsTimer": "This time overlaps the user’s running timer. Stop the timer or choose a different time.",
+    "timerAlreadyRunning": "You already have a running timer in this workspace. Stop it before starting another.",
+    "stopTimerBeforeDelete": "Stop a running timer before deleting its entry.",
+    "timerNotRunning": "This timer is no longer running. Refresh the page and try again.",
+    "verifyEmailBeforeInvite": "Verify your email address before accepting a workspace invitation.",
+    "invalidDate": "Choose a valid date.",
+    "invalidInviteLink": "That invitation link is not valid."
   },
   "appearance": {
     "kicker": "APPEARANCE",
@@ -252,7 +260,8 @@
     "signOut": "Sign out",
     "skipToContent": "Skip to main content",
     "documentTitle": "{{view}} · {{workspace}} · Tickness",
-    "installApp": "Install app"
+    "installApp": "Install app",
+    "home": "Tickness home"
   },
   "common": {
     "billable": "Billable",
@@ -1366,5 +1375,72 @@
         "slate": "Slate"
       }
     }
+  },
+  "workspace": {
+    "kicker": "YOUR WORKSPACE",
+    "createTitle": "Create a workspace",
+    "createIntro": "You’ll be the owner and can invite people later.",
+    "name": "Workspace name",
+    "namePlaceholder": "e.g. Acme Studio",
+    "weekStartsOn": "Week starts on",
+    "create": "Create workspace",
+    "joinTeamTitle": "Join your team’s workspace",
+    "joinTitle": "Join a workspace",
+    "joinInvitedIntro": "You’ve been invited to a workspace. Accept the invitation to join it.",
+    "joinIntro": "Paste the invitation link sent to your email.",
+    "invitationLink": "Invitation link",
+    "verifyBeforeAccepting": "Verify your email before accepting an invitation.",
+    "acceptInvitation": "Accept invitation",
+    "joinAnotherTitle": "Join another workspace",
+    "joinAnotherIntro": "Paste an invitation link sent to your email.",
+    "joined": "You joined the workspace.",
+    "loading": "Loading your workspace…",
+    "setupKicker": "ONE LAST STEP",
+    "setupTitle": "Set up your workspace",
+    "switchCompact": "Switch workspace (current: {{name}})",
+    "switchCompactNone": "Switch workspace (no workspace selected)",
+    "role": {
+      "owner": "Workspace owner",
+      "manager": "Workspace manager",
+      "member": "Workspace member"
+    },
+    "setupDone": "You’re all set. Start the timer above to track time on {{target}}.",
+    "invitationsPending_one": "Your invitation is pending under Members.",
+    "invitationsPending_other": "{{count}} invitations are pending under Members.",
+    "finishSetup": "Finish setup",
+    "dismiss": "Dismiss",
+    "setupItem": {
+      "projectText": "Add a first project so you have something to track time against.",
+      "projectAction": "Add a project",
+      "inviteText": "Invite a teammate so they can track time in this workspace too.",
+      "inviteAction": "Invite a teammate"
+    },
+    "verification": {
+      "sent": "Check your inbox for a verification link. Verify your email before accepting an invitation.",
+      "resent": "A new verification link has been sent.",
+      "resend": "Resend email"
+    },
+    "deleteAccount": {
+      "action": "Delete account",
+      "dataStays": "Workspace data stays in the Firebase project selected by its owner.",
+      "needsReauthMethod": "Account deletion needs a Google or email/password sign-in. Sign out and sign in with one of those methods, then try again.",
+      "confirm": "Delete this Tickness account? This will sign you out. Workspace data is retained in the Firebase project.",
+      "confirmGoogle": "You’ll be asked to confirm with Google next.",
+      "confirmPassword": "You’ll be asked for your password next.",
+      "enterPassword": "Enter your password to confirm account deletion.",
+      "failed": "Your account was not deleted. {{reason}}"
+    }
+  },
+  "workspaceSettings": {
+    "kicker": "WORKSPACE SETTINGS",
+    "title": "Name and week start",
+    "introOwnerWithBudgets": "These settings apply to everyone in the workspace. The week start sets where timesheet, dashboard and budget weeks begin.",
+    "introOwner": "These settings apply to everyone in the workspace. The week start sets where timesheet and dashboard weeks begin.",
+    "introMember": "Only the workspace owner can change these settings.",
+    "saved": "Workspace settings saved. Everyone in the workspace sees the change the next time they load it.",
+    "save": "Save settings",
+    "nameRequired": "Enter a workspace name.",
+    "nameTooLong": "Keep the workspace name to {{max}} characters or fewer.",
+    "invalidWeekStart": "Choose Monday or Sunday as the week start."
   }
 }

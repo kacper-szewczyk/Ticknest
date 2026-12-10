@@ -16,7 +16,7 @@ import type { User } from 'firebase/auth'
 import { type ChangeEvent, type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { deleteCurrentAccount, getReauthMethod, sendVerificationEmail, signOutUser } from './lib/auth'
 import { type Catalog, subscribeToCatalog } from './lib/catalog'
-import { localeWeekStart, type WeekStart } from './lib/dates'
+import { localeWeekStart, type WeekStart, weekdayName } from './lib/dates'
 import { setPageTitle } from './lib/documentTitle'
 import { readableError } from './lib/errors'
 import { isFeatureEnabled } from './lib/featureFlags'
@@ -48,7 +48,7 @@ import { useSidebarControls } from './sidebarControls'
 import { AppearancePanel } from './AppearancePanel'
 import { LanguagePanel } from './LanguagePanel'
 import { ProfileLanguageMenu } from './ProfileLanguageMenu'
-import { useTranslation } from './i18n'
+import { i18n, useAppLanguage, useTranslation } from './i18n'
 import { Brand } from './Brand'
 import { CatalogPanel } from './CatalogPanel'
 import type { SetupSummary } from './SetupWizard'
@@ -112,6 +112,7 @@ function viewFromHash(): WorkspaceView | null {
 
 export function WorkspaceScreen({ user }: { user: User }) {
   const { t } = useTranslation()
+  const language = useAppLanguage()
   // undefined until the first membership read finishes, so an empty list really means "no workspace yet".
   const [workspaces, setWorkspaces] = useState<Workspace[] | undefined>()
   const [activeId, setActiveId] = useState<string | null>(getSavedWorkspaceId(user.uid))
@@ -220,13 +221,13 @@ export function WorkspaceScreen({ user }: { user: User }) {
       const workspaceId = url.searchParams.get('workspace')
       const invitationId = url.searchParams.get('invite')
       const token = url.searchParams.get('token')
-      if (!workspaceId || !invitationId || !token) throw new Error('That invitation link is not valid.')
+      if (!workspaceId || !invitationId || !token) throw new Error(t('errors.invalidInviteLink'))
       await acceptWorkspaceInvitation(user, workspaceId, invitationId, token)
       // The token is single-use and secret, so it should not stay in the address bar or browser history.
       clearInviteParamsFromAddressBar()
       setInviteLink('')
       await refreshWorkspaces()
-      setNotice('You joined the workspace.')
+      setNotice(t('workspace.joined'))
     } catch (requestError) {
       setError(readableError(requestError))
     } finally {
@@ -238,21 +239,19 @@ export function WorkspaceScreen({ user }: { user: User }) {
     const method = getReauthMethod(user)
     setError('')
     if (!method) {
-      setError(
-        'Account deletion needs a Google or email/password sign-in. Sign out and sign in with one of those methods, then try again.',
-      )
+      setError(t('workspace.deleteAccount.needsReauthMethod'))
       return
     }
     const confirmed = window.confirm(
-      `Delete this Tickness account? This will sign you out. Workspace data is retained in the Firebase project.\n\n${method === 'google' ? 'You’ll be asked to confirm with Google next.' : 'You’ll be asked for your password next.'}`,
+      `${t('workspace.deleteAccount.confirm')}\n\n${method === 'google' ? t('workspace.deleteAccount.confirmGoogle') : t('workspace.deleteAccount.confirmPassword')}`,
     )
     if (!confirmed) return
     let password: string | undefined
     if (method === 'password') {
-      const entered = window.prompt('Enter your password to confirm account deletion.')
+      const entered = window.prompt(t('workspace.deleteAccount.enterPassword'))
       if (entered === null) return
       if (!entered) {
-        setError('Enter your password to confirm account deletion.')
+        setError(t('workspace.deleteAccount.enterPassword'))
         return
       }
       password = entered
@@ -261,7 +260,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
     try {
       await deleteCurrentAccount(user, method, password)
     } catch (requestError) {
-      setError(`Your account was not deleted. ${readableError(requestError)}`)
+      setError(t('workspace.deleteAccount.failed', { reason: readableError(requestError) }))
     } finally {
       setPending(false)
     }
@@ -400,22 +399,22 @@ export function WorkspaceScreen({ user }: { user: User }) {
         ✳
       </Box>
       <Typography variant="h2" sx={{ fontSize: 23 }}>
-        Create a workspace
+        {t('workspace.createTitle')}
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        You’ll be the owner and can invite people later.
+        {t('workspace.createIntro')}
       </Typography>
       <TextField
-        label="Workspace name"
+        label={t('workspace.name')}
         value={workspaceName}
         onChange={(event) => setWorkspaceName(event.target.value)}
         required
-        placeholder="e.g. Acme Studio"
+        placeholder={t('workspace.namePlaceholder')}
         slotProps={{ htmlInput: { maxLength: 80 } }}
       />
       <div>
         <Typography id="week-start-label" variant="body2" color="text.secondary" sx={{ mb: 0.75 }}>
-          Week starts on
+          {t('workspace.weekStartsOn')}
         </Typography>
         <ToggleButtonGroup
           aria-labelledby="week-start-label"
@@ -430,15 +429,15 @@ export function WorkspaceScreen({ user }: { user: User }) {
           disabled={pending}
         >
           <ToggleButton value={1} sx={{ px: 2 }}>
-            Monday
+            {weekdayName('mon', 'long', language)}
           </ToggleButton>
           <ToggleButton value={0} sx={{ px: 2 }}>
-            Sunday
+            {weekdayName('sun', 'long', language)}
           </ToggleButton>
         </ToggleButtonGroup>
       </div>
       <Button variant="contained" type="submit" disabled={pending}>
-        Create workspace
+        {t('workspace.create')}
       </Button>
     </Paper>
   )
@@ -453,24 +452,22 @@ export function WorkspaceScreen({ user }: { user: User }) {
         ↗
       </Box>
       <Typography variant="h2" sx={{ fontSize: 23 }}>
-        {arrivedWithInvite ? 'Join your team’s workspace' : 'Join a workspace'}
+        {arrivedWithInvite ? t('workspace.joinTeamTitle') : t('workspace.joinTitle')}
       </Typography>
       <Typography variant="body2" color="text.secondary">
-        {arrivedWithInvite
-          ? 'You’ve been invited to a workspace. Accept the invitation to join it.'
-          : 'Paste the invitation link sent to your email.'}
+        {arrivedWithInvite ? t('workspace.joinInvitedIntro') : t('workspace.joinIntro')}
       </Typography>
       <TextField
-        label="Invitation link"
+        label={t('workspace.invitationLink')}
         type="url"
         value={inviteLink}
         onChange={(event) => setInviteLink(event.target.value)}
         required
         placeholder="https://…?workspace=…&invite=…&token=…"
-        helperText={emailVerified ? undefined : 'Verify your email before accepting an invitation.'}
+        helperText={emailVerified ? undefined : t('workspace.verifyBeforeAccepting')}
       />
       <Button variant={arrivedWithInvite ? 'contained' : 'outlined'} type="submit" disabled={pending || !emailVerified}>
-        Accept invitation
+        {t('workspace.acceptInvitation')}
       </Button>
     </Paper>
   )
@@ -492,10 +489,10 @@ export function WorkspaceScreen({ user }: { user: User }) {
     >
       <div>
         <Typography variant="h2" sx={{ fontSize: 22 }}>
-          Join another workspace
+          {t('workspace.joinAnotherTitle')}
         </Typography>
         <Typography variant="body2" color="text.secondary">
-          Paste an invitation link sent to your email.
+          {t('workspace.joinAnotherIntro')}
         </Typography>
       </div>
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.25}>
@@ -505,10 +502,10 @@ export function WorkspaceScreen({ user }: { user: User }) {
           onChange={(event) => setInviteLink(event.target.value)}
           required
           placeholder="https://…?workspace=…&invite=…&token=…"
-          slotProps={{ htmlInput: { 'aria-label': 'Invitation link' } }}
+          slotProps={{ htmlInput: { 'aria-label': t('workspace.invitationLink') } }}
         />
         <Button variant="outlined" type="submit" disabled={pending || !emailVerified} sx={{ flex: '0 0 auto' }}>
-          Accept invitation
+          {t('workspace.acceptInvitation')}
         </Button>
       </Stack>
     </Paper>
@@ -859,7 +856,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
                   sx={{ maxWidth: 750, mx: 'auto', mt: 2.25, p: { xs: 2.25, sm: 4 }, borderRadius: '18px' }}
                 >
                   <Typography variant="overline" component="p">
-                    YOUR WORKSPACE
+                    {t('workspace.kicker')}
                   </Typography>
                   <Typography variant="h2" component="h1" sx={{ my: 1, overflowWrap: 'anywhere' }}>
                     {activeWorkspace.name}
@@ -883,7 +880,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
                         }}
                       />
                     }
-                    label={`Workspace ${activeWorkspace.role}`}
+                    label={t(`workspace.role.${activeWorkspace.role}`)}
                     sx={{ mt: 2, pl: 0.75 }}
                   />
                 </Paper>
@@ -938,25 +935,25 @@ export function WorkspaceScreen({ user }: { user: User }) {
                   }}
                 >
                   <Button size="small" color="error" onClick={() => void handleDeleteAccount()} disabled={pending}>
-                    Delete account
+                    {t('workspace.deleteAccount.action')}
                   </Button>
                   <Typography variant="caption" color="text.secondary">
-                    Workspace data stays in the Firebase project selected by its owner.
+                    {t('workspace.deleteAccount.dataStays')}
                   </Typography>
                 </Stack>
               </>
             )}
           </>
         ) : workspaces === undefined ? (
-          <LoadingState label="Loading your workspace…" sx={{ py: 8 }} />
+          <LoadingState label={t('workspace.loading')} sx={{ py: 8 }} />
         ) : (
           <Box component="section" sx={{ maxWidth: 860, mx: 'auto', mt: 3 }}>
             <Box sx={{ mb: 3.75 }}>
               <Typography variant="overline" component="p">
-                ONE LAST STEP
+                {t('workspace.setupKicker')}
               </Typography>
               <Typography variant="h1" sx={{ my: 1.5 }}>
-                Set up your workspace
+                {t('workspace.setupTitle')}
               </Typography>
               <Typography color="text.secondary" sx={{ maxWidth: 530, lineHeight: 1.6 }}>
                 Hi {user.displayName?.trim().split(/\s+/)[0] || 'there'} —{' '}
@@ -998,10 +995,10 @@ export function WorkspaceScreen({ user }: { user: User }) {
               }}
             >
               <Button size="small" color="error" onClick={() => void handleDeleteAccount()} disabled={pending}>
-                Delete account
+                {t('workspace.deleteAccount.action')}
               </Button>
               <Typography variant="caption" color="text.secondary">
-                Workspace data stays in the Firebase project selected by its owner.
+                {t('workspace.deleteAccount.dataStays')}
               </Typography>
             </Stack>
           </Box>
@@ -1018,7 +1015,8 @@ function initialOf(name: string | null | undefined): string {
 /** Collapsed-rail stand-in for the workspace switcher: expands the sidebar to reveal the select. */
 function CompactWorkspaceButton({ name }: { name: string | undefined }) {
   const { expand } = useSidebarControls()
-  const label = `Switch workspace (current: ${name ?? 'none'})`
+  const { t } = useTranslation()
+  const label = name ? t('workspace.switchCompact', { name }) : t('workspace.switchCompactNone')
   return (
     <Tooltip title={label} placement="right">
       <ButtonBase
@@ -1139,17 +1137,10 @@ const EMPTY_CATALOG: Catalog = { clients: [], projects: [], tasks: [] }
 // Without a project there is nothing to track yet; the setup reminder covers that case instead.
 function setupNotice({ projectName, taskName, invitedCount = 0 }: SetupSummary): string {
   const target = taskName ?? projectName
-  const invited =
-    invitedCount > 0
-      ? `${invitedCount === 1 ? 'Your invitation is' : `${invitedCount} invitations are`} pending under Members.`
-      : ''
-  const tracking = target ? `You’re all set. Start the timer above to track time on ${target}.` : ''
+  const { t } = i18n
+  const invited = invitedCount > 0 ? t('workspace.invitationsPending', { count: invitedCount }) : ''
+  const tracking = target ? t('workspace.setupDone', { target }) : ''
   return [tracking, invited].filter(Boolean).join(' ')
-}
-
-const SETUP_ITEM_COPY: Record<SetupItem, { text: string; action: string }> = {
-  project: { text: 'Add a first project so you have something to track time against.', action: 'Add a project' },
-  invite: { text: 'Invite a teammate so they can track time in this workspace too.', action: 'Invite a teammate' },
 }
 
 function SetupReminder({
@@ -1161,19 +1152,20 @@ function SetupReminder({
   onContinue: (item: SetupItem) => void
   onDismiss: () => void
 }) {
+  const { t } = useTranslation()
   return (
     <Alert
       severity="info"
       sx={{ maxWidth: 750, mx: 'auto', mb: 2.25, '& .MuiAlert-message': { flex: 1, minWidth: 0 } }}
       action={
         <Button size="small" color="inherit" onClick={onDismiss}>
-          Dismiss
+          {t('workspace.dismiss')}
         </Button>
       }
     >
       {/* Not a heading: the reminder sits above the view's h1, which has to lead the outline. */}
       <Typography component="p" sx={{ fontWeight: 700, fontSize: 'inherit', mb: 0.75 }}>
-        Finish setup
+        {t('workspace.finishSetup')}
       </Typography>
       <Box component="ul" sx={{ display: 'grid', gap: 1, m: 0, p: 0, listStyle: 'none' }}>
         {items.map((item) => (
@@ -1183,7 +1175,7 @@ function SetupReminder({
             direction={{ xs: 'column', sm: 'row' }}
             sx={{ alignItems: { sm: 'center' }, justifyContent: 'space-between', gap: 1 }}
           >
-            <span>{SETUP_ITEM_COPY[item].text}</span>
+            <span>{t(`workspace.setupItem.${item}Text`)}</span>
             <Button
               size="small"
               variant="outlined"
@@ -1191,7 +1183,7 @@ function SetupReminder({
               onClick={() => onContinue(item)}
               sx={{ flex: '0 0 auto', alignSelf: { xs: 'flex-start', sm: 'center' } }}
             >
-              {SETUP_ITEM_COPY[item].action}
+              {t(`workspace.setupItem.${item}Action`)}
             </Button>
           </Stack>
         ))}
@@ -1212,9 +1204,9 @@ const onboardingCardSx = {
 const cardIconSx = { display: 'grid', width: 34, height: 34, placeItems: 'center', borderRadius: '11px', fontSize: 17 }
 
 function EmailVerificationNotice({ user }: { user: User }) {
-  const [message, setMessage] = useState(
-    'Check your inbox for a verification link. Verify your email before accepting an invitation.',
-  )
+  const { t } = useTranslation()
+  // Null shows the default prompt, so it follows a change of language.
+  const [message, setMessage] = useState<string | null>(null)
   const [pending, setPending] = useState(false)
   return (
     <Alert
@@ -1229,16 +1221,16 @@ function EmailVerificationNotice({ user }: { user: User }) {
           onClick={() => {
             setPending(true)
             void sendVerificationEmail(user)
-              .then(() => setMessage('A new verification link has been sent.'))
+              .then(() => setMessage(t('workspace.verification.resent')))
               .catch((error: unknown) => setMessage(readableError(error)))
               .finally(() => setPending(false))
           }}
         >
-          Resend email
+          {t('workspace.verification.resend')}
         </Button>
       }
     >
-      {message}
+      {message ?? t('workspace.verification.sent')}
     </Alert>
   )
 }

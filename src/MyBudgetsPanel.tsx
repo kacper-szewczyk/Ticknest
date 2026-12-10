@@ -6,6 +6,8 @@ import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { BudgetProgressCard } from './BudgetProgressCard'
+import { Trans, useAppLanguage, useTranslation } from './i18n'
+import { BUDGETS_NAMESPACE } from './i18n/budgetsNamespace'
 import { type Budget, subscribeToBudgets } from './lib/budgets'
 import { budgetInstantRange, calculateBudgetProgress, progressTimeZone, zonedDayString } from './lib/budgetProgress'
 import { readableError } from './lib/errors'
@@ -37,6 +39,8 @@ export function MyBudgetsPanel({
   // Given to owners and managers, who can open the Budgets page to set budgets up.
   onManageBudgets?: () => void
 }) {
+  const { t } = useTranslation(BUDGETS_NAMESPACE)
+  const language = useAppLanguage()
   const [budgets, setBudgets] = useState<Budget[] | undefined>()
   const [entries, setEntries] = useState<TimeEntry[] | undefined>()
   const [leave, setLeave] = useState<LeaveRequest[] | undefined>()
@@ -96,42 +100,43 @@ export function MyBudgetsPanel({
       <SectionHeading
         id="my-budgets-heading"
         level={1}
-        kicker="YOUR HOUR TARGETS"
-        title="My budgets"
+        kicker={t('mine.kicker')}
+        title={t('mine.title')}
         action={
           onManageBudgets && (
             <Button variant="outlined" onClick={onManageBudgets}>
-              Manage budgets
+              {t('mine.manage')}
             </Button>
           )
         }
       />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
-        Hours you’re asked to log on a project or client. Only completed entries count, and days are counted in{' '}
-        {timeZone.replaceAll('_', ' ')}.
+        {t('mine.intro', { timeZone: timeZone.replaceAll('_', ' ') })}
       </Typography>
       {error && <FormMessage severity="error">{error}</FormMessage>}
 
       {loading && !error ? (
-        <LoadingState label="Loading your budgets…" sx={{ py: 6 }} />
+        <LoadingState label={t('mine.loading')} sx={{ py: 6 }} />
       ) : !hasActive && groups.upcoming.length === 0 ? (
         <EmptyText>
-          You have no active or upcoming budgets. Owners and managers set them from the{' '}
-          {onManageBudgets ? (
-            <Link component="button" type="button" onClick={onManageBudgets} sx={{ verticalAlign: 'baseline' }}>
-              Budgets page
-            </Link>
-          ) : (
-            'Budgets page'
-          )}
-          .
+          <Trans
+            t={t}
+            i18nKey="mine.empty"
+            components={{
+              link: onManageBudgets ? (
+                <Link component="button" type="button" onClick={onManageBudgets} sx={{ verticalAlign: 'baseline' }} />
+              ) : (
+                <span />
+              ),
+            }}
+          />
         </EmptyText>
       ) : (
         <>
           {groups.active.length > 0 && (
             <Box component="section" aria-labelledby="active-budgets-heading" sx={{ mt: 2.5 }}>
               <Typography variant="h3" id="active-budgets-heading">
-                Active
+                {t('mine.active')}
               </Typography>
               <Stack spacing={2} sx={{ mt: 1.5 }}>
                 {groups.active.map((group, index) =>
@@ -151,7 +156,7 @@ export function MyBudgetsPanel({
           {groups.upcoming.length > 0 && (
             <Box component="section" aria-labelledby="upcoming-budgets-heading" sx={{ mt: 3.5 }}>
               <Typography variant="h3" id="upcoming-budgets-heading">
-                Upcoming
+                {t('mine.upcoming')}
               </Typography>
               {groups.upcoming.map((group) => {
                 const nextStart = group
@@ -169,10 +174,15 @@ export function MyBudgetsPanel({
                         {group[0].target.name}
                       </Typography>
                       <Typography variant="caption" color="text.secondary">
-                        {formatBudgetDay(nextStart)} – {formatBudgetDay(endDay)} · {budgetGroupSchedule(group)}
+                        {formatBudgetDay(nextStart, language)} – {formatBudgetDay(endDay, language)} ·{' '}
+                        {budgetGroupSchedule(group)}
                       </Typography>
                     </Box>
-                    <Chip size="small" variant="outlined" label={`Starts ${formatBudgetDay(nextStart)}`} />
+                    <Chip
+                      size="small"
+                      variant="outlined"
+                      label={t('mine.starts', { day: formatBudgetDay(nextStart, language) })}
+                    />
                   </ListRow>
                 )
               })}

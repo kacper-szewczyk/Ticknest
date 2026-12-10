@@ -170,7 +170,15 @@
     "permissionDenied": "No tienes acceso a este espacio de trabajo.",
     "authFallback": "No pudimos iniciar tu sesión. Inténtalo de nuevo. Si el problema continúa, revisa la configuración de Firebase Authentication.",
     "busy": "Tickness está saturado o no responde en este momento. Comprueba tu conexión e inténtalo de nuevo en unos minutos.",
-    "busyDemo": "La demo pública está saturada o no responde en este momento. Inténtalo de nuevo en unos minutos o ejecuta tu propia copia desde {{url}}."
+    "busyDemo": "La demo pública está saturada o no responde en este momento. Inténtalo de nuevo en unos minutos o ejecuta tu propia copia desde {{url}}.",
+    "overlapsEntry": "Este tiempo se solapa con otra entrada de este usuario. Ajusta la hora de inicio o de fin.",
+    "overlapsTimer": "Este tiempo se solapa con el temporizador en curso del usuario. Detén el temporizador o elige otra hora.",
+    "timerAlreadyRunning": "Ya tienes un temporizador en curso en este espacio de trabajo. Detenlo antes de iniciar otro.",
+    "stopTimerBeforeDelete": "Detén el temporizador en curso antes de eliminar su entrada.",
+    "timerNotRunning": "Este temporizador ya no está en curso. Actualiza la página e inténtalo de nuevo.",
+    "verifyEmailBeforeInvite": "Verifica tu dirección de correo antes de aceptar una invitación a un espacio de trabajo.",
+    "invalidDate": "Elige una fecha válida.",
+    "invalidInviteLink": "Ese enlace de invitación no es válido."
   },
   "appearance": {
     "kicker": "APARIENCIA",
@@ -253,7 +261,8 @@
     "signOut": "Cerrar sesión",
     "skipToContent": "Saltar al contenido principal",
     "documentTitle": "{{view}} · {{workspace}} · Tickness",
-    "installApp": "Instalar la app"
+    "installApp": "Instalar la app",
+    "home": "Inicio de Tickness"
   },
   "common": {
     "billable": "Facturable",
@@ -1408,5 +1417,73 @@
         "slate": "Pizarra"
       }
     }
+  },
+  "workspace": {
+    "kicker": "TU ESPACIO DE TRABAJO",
+    "createTitle": "Crea un espacio de trabajo",
+    "createIntro": "Serás el propietario y podrás invitar a otras personas más tarde.",
+    "name": "Nombre del espacio de trabajo",
+    "namePlaceholder": "p. ej. Estudio Acme",
+    "weekStartsOn": "La semana empieza el",
+    "create": "Crear espacio de trabajo",
+    "joinTeamTitle": "Únete al espacio de trabajo de tu equipo",
+    "joinTitle": "Únete a un espacio de trabajo",
+    "joinInvitedIntro": "Te han invitado a un espacio de trabajo. Acepta la invitación para unirte.",
+    "joinIntro": "Pega el enlace de invitación que recibiste por correo.",
+    "invitationLink": "Enlace de invitación",
+    "verifyBeforeAccepting": "Verifica tu correo antes de aceptar una invitación.",
+    "acceptInvitation": "Aceptar invitación",
+    "joinAnotherTitle": "Únete a otro espacio de trabajo",
+    "joinAnotherIntro": "Pega un enlace de invitación que recibiste por correo.",
+    "joined": "Te has unido al espacio de trabajo.",
+    "loading": "Cargando tu espacio de trabajo…",
+    "setupKicker": "UN ÚLTIMO PASO",
+    "setupTitle": "Configura tu espacio de trabajo",
+    "switchCompact": "Cambiar de espacio de trabajo (actual: {{name}})",
+    "switchCompactNone": "Cambiar de espacio de trabajo (ninguno seleccionado)",
+    "role": {
+      "owner": "Propietario del espacio",
+      "manager": "Gestor del espacio",
+      "member": "Miembro del espacio"
+    },
+    "setupDone": "Todo listo. Inicia el temporizador de arriba para registrar tiempo en {{target}}.",
+    "invitationsPending_one": "Tu invitación está pendiente en Miembros.",
+    "invitationsPending_many": "{{count}} invitaciones están pendientes en Miembros.",
+    "invitationsPending_other": "{{count}} invitaciones están pendientes en Miembros.",
+    "finishSetup": "Termina la configuración",
+    "dismiss": "Descartar",
+    "setupItem": {
+      "projectText": "Añade un primer proyecto para tener algo con lo que registrar tiempo.",
+      "projectAction": "Añadir un proyecto",
+      "inviteText": "Invita a un compañero para que también registre tiempo en este espacio de trabajo.",
+      "inviteAction": "Invitar a un compañero"
+    },
+    "verification": {
+      "sent": "Revisa tu bandeja de entrada para encontrar el enlace de verificación. Verifica tu correo antes de aceptar una invitación.",
+      "resent": "Se ha enviado un nuevo enlace de verificación.",
+      "resend": "Reenviar correo"
+    },
+    "deleteAccount": {
+      "action": "Eliminar cuenta",
+      "dataStays": "Los datos del espacio de trabajo se quedan en el proyecto de Firebase elegido por su propietario.",
+      "needsReauthMethod": "Para eliminar la cuenta hace falta iniciar sesión con Google o con correo y contraseña. Cierra sesión, entra con uno de esos métodos e inténtalo de nuevo.",
+      "confirm": "¿Eliminar esta cuenta de Tickness? Se cerrará tu sesión. Los datos del espacio de trabajo se conservan en el proyecto de Firebase.",
+      "confirmGoogle": "A continuación tendrás que confirmarlo con Google.",
+      "confirmPassword": "A continuación se te pedirá la contraseña.",
+      "enterPassword": "Introduce tu contraseña para confirmar la eliminación de la cuenta.",
+      "failed": "Tu cuenta no se ha eliminado. {{reason}}"
+    }
+  },
+  "workspaceSettings": {
+    "kicker": "AJUSTES DEL ESPACIO DE TRABAJO",
+    "title": "Nombre e inicio de semana",
+    "introOwnerWithBudgets": "Estos ajustes se aplican a todo el espacio de trabajo. El inicio de semana define dónde empiezan las semanas de la hoja de horas, el panel y los presupuestos.",
+    "introOwner": "Estos ajustes se aplican a todo el espacio de trabajo. El inicio de semana define dónde empiezan las semanas de la hoja de horas y el panel.",
+    "introMember": "Solo el propietario del espacio de trabajo puede cambiar estos ajustes.",
+    "saved": "Ajustes guardados. Todos los miembros verán el cambio la próxima vez que carguen el espacio de trabajo.",
+    "save": "Guardar ajustes",
+    "nameRequired": "Introduce un nombre para el espacio de trabajo.",
+    "nameTooLong": "El nombre del espacio de trabajo puede tener como máximo {{max}} caracteres.",
+    "invalidWeekStart": "Elige lunes o domingo como inicio de semana."
   }
 }
