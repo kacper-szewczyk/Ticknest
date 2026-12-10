@@ -9,15 +9,14 @@ on:
     workflows: [Quality checks]
     types: [completed]
     branches: [main]
-  # Called by release.yml for the release commit, which GitHub does not run a push workflow for
-  # because release-please merges it with GITHUB_TOKEN.
-  workflow_call:
+  # Run by hand, or started by release.yml for the release commit, which GitHub does not run a
+  # push workflow for because release-please merges it with GITHUB_TOKEN.
+  workflow_dispatch:
     inputs:
       ref:
-        description: Commit to deploy.
+        description: Commit to deploy. Defaults to the head of the chosen branch.
         type: string
-        required: true
-  workflow_dispatch:
+        required: false
 
 permissions:
   contents: read
@@ -32,7 +31,8 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    # Add required reviewers to this environment to approve each production deploy.
+    # Deploys run without approval unless the environment has required reviewers. Add some under
+    # Settings → Environments → production to approve each deploy before it runs.
     environment: production
     # One deploy at a time; a newer pending deploy replaces an older pending one.
     concurrency:
@@ -77,6 +77,9 @@ jobs:
           VITE_FEATURE_BUDGETS_ENABLED: ${{ vars.VITE_FEATURE_BUDGETS_ENABLED }}
           VITE_FEATURE_TIME_OFF_ENABLED: ${{ vars.VITE_FEATURE_TIME_OFF_ENABLED }}
           VITE_GOOGLE_CALENDAR_CLIENT_ID: ${{ vars.VITE_GOOGLE_CALENDAR_CLIENT_ID }}
+          VITE_FEATURE_INVOICING_ENABLED: ${{ vars.VITE_FEATURE_INVOICING_ENABLED }}
+          # One variable turns on the MCP server (Functions) and its Connected apps card (web app).
+          VITE_FEATURE_MCP_ENABLED: ${{ vars.ENABLE_MCP }}
       # functions/.env is ignored by Git, so write the Functions params from repository variables.
       # Unset variables are left out and the params keep their defaults.
       - name: Write Functions params
@@ -86,8 +89,15 @@ jobs:
           ENFORCE_APP_CHECK: ${{ vars.ENFORCE_APP_CHECK }}
           DEMO_MODE: ${{ vars.DEMO_MODE }}
           DEMO_PROJECT_ID: ${{ vars.DEMO_PROJECT_ID }}
+          ENABLE_MCP: ${{ vars.ENABLE_MCP }}
+          # One variable turns on the billable-rate Functions and the invoicing UI.
+          ENABLE_INVOICING: ${{ vars.VITE_FEATURE_INVOICING_ENABLED }}
+          # The MCP consent page lives in the web app; defaults to the site the smoke check fetches.
+          APP_URL: ${{ vars.APP_URL || vars.FIREBASE_SITE_URL || format('https://{0}.web.app', vars.FIREBASE_PROJECT_ID) }}
+          WEB_API_KEY: ${{ vars.VITE_FIREBASE_API_KEY }}
+          WEB_APP_ID: ${{ vars.VITE_FIREBASE_APP_ID }}
         run: |
-          for name in FUNCTIONS_REGION ENFORCE_APP_CHECK DEMO_MODE DEMO_PROJECT_ID; do
+          for name in FUNCTIONS_REGION ENFORCE_APP_CHECK DEMO_MODE DEMO_PROJECT_ID ENABLE_MCP ENABLE_INVOICING APP_URL WEB_API_KEY WEB_APP_ID; do
             if [ -n "${!name}" ]; then echo "$name=${!name}" >> functions/.env; fi
           done
       - name: Authenticate to Google Cloud

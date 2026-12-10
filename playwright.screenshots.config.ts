@@ -7,6 +7,8 @@ import e2eConfig from './playwright.config.ts'
 
 export default defineConfig({
   ...e2eConfig,
+  // Only the default build, not the invoicing one.
+  webServer: Array.isArray(e2eConfig.webServer) ? e2eConfig.webServer[0] : e2eConfig.webServer,
   testDir: 'tests/screenshots',
   retries: 0,
   // Signing in, recording the timer, and exporting the PDF for two languages takes a while.

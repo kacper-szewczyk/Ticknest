@@ -9,9 +9,9 @@ const require = createRequire(new URL('../package.json', import.meta.url))
 const { deleteApp, initializeApp } = require('firebase-admin/app')
 const { getAuth } = require('firebase-admin/auth')
 const { FieldValue, getFirestore } = require('firebase-admin/firestore')
-const { DEMO_ACCOUNTS } = require('./lib/demo/accounts.js')
-const { resetDemoProject } = require('./lib/demo/reset.js')
-const { buildDemoData } = require('./lib/demo/seed.js')
+const { DEMO_ACCOUNTS } = require('./lib/functions/src/demo/accounts.js')
+const { resetDemoProject } = require('./lib/functions/src/demo/reset.js')
+const { buildDemoData } = require('./lib/functions/src/demo/seed.js')
 
 const PROJECT_ID = 'demo-ticknest'
 

@@ -1,7 +1,7 @@
 {
   "name": "tickness-functions",
   "private": true,
-  "main": "lib/index.js",
+  "main": "lib/functions/src/index.js",
   "type": "commonjs",
   "engines": {
     "node": "22"
@@ -11,11 +11,16 @@
     "lint": "oxlint -c ../.oxlintrc.json src"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "express": "^5.3.0",
+    "firebase": "^13.4.0",
     "firebase-admin": "^14.5.1",
-    "firebase-functions": "^7.4.0"
+    "firebase-functions": "^7.4.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
-    "oxlint": "^1.94.0",
+    "@types/express": "^5.0.6",
+    "oxlint": "^1.96.0",
     "typescript": "~7.0.2"
   }
 }

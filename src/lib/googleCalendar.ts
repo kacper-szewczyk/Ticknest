@@ -3,6 +3,8 @@
 // token lasts about an hour and is kept for this browser tab only; after that the user reconnects with one click.
 import type { CalendarEvent } from './calendarSuggestions'
 import { GOOGLE_EVENT_FIELDS, parseGoogleEventsPage } from './googleCalendarEvents'
+import { googleCalendarClientId } from './googleCalendarConfig'
+export { googleCalendarClientId, isGoogleCalendarAvailable } from './googleCalendarConfig'
 
 const GIS_SCRIPT_URL = 'https://accounts.google.com/gsi/client'
 /** Read-only access to events; Tickness never writes to the calendar. */
@@ -22,16 +24,6 @@ export class CalendarError extends Error {
     this.name = 'CalendarError'
     this.code = code
   }
-}
-
-/** The OAuth client ID the instance owner created for Calendar access; empty when the feature is not set up. */
-export function googleCalendarClientId(): string {
-  return (import.meta.env.VITE_GOOGLE_CALENDAR_CLIENT_ID ?? '').trim()
-}
-
-/** The feature shows only when an OAuth client is configured, and never in the public demo. */
-export function isGoogleCalendarAvailable(): boolean {
-  return googleCalendarClientId() !== '' && import.meta.env.VITE_DEMO_MODE !== 'true'
 }
 
 // ---- Minimal typing of the Google Identity Services token client. ----

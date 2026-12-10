@@ -26,6 +26,8 @@ Re-running the script is safe. It reuses the existing project, web app and datab
 
 When it finishes, it prints the site URL and the remaining steps: set a [budget alert](https://console.cloud.google.com/billing/budgets) (it notifies you but does not cap spending), and add your domain to the authorized domains if you host elsewhere. The sections below describe the same setup by hand and the optional features.
 
+To let an AI coding agent do the setup, ask it to deploy Tickness from a clone of the repository. [DEPLOY.md](../DEPLOY.md) gives it the same steps as non-interactive commands and tells it where to stop for you. When you change the steps in `scripts/setup.mjs` or this guide, update `DEPLOY.md` too.
+
 ## Configure your Firebase project
 
 To set up by hand instead of with `npm run setup`:
@@ -52,7 +54,7 @@ To deploy automatically on every merge instead, see [Deploy from GitHub Actions]
 
 The repository includes two workflows that deploy to your Firebase project from GitHub Actions. Both authenticate with [Workload Identity Federation](https://github.com/google-github-actions/auth#workload-identity-federation-through-a-service-account), so no service-account key is stored in GitHub. They do nothing until you set the `FIREBASE_PROJECT_ID` repository variable, so a fork or a repository that deploys by hand is unaffected.
 
-- **`deploy.yml`** deploys `main` once the quality checks for a push pass, and the release commit after the release workflow merges it. It runs `firebase deploy` for Hosting, Firestore rules and indexes, and Functions, in the `production` GitHub environment. You can also run it by hand from the Actions tab. When it deploys Hosting, a smoke check (`scripts/smoke-check.mjs`) then fetches the live site and fails the run unless it returns HTTP 200, its `<meta name="ticknest-version">` tag shows the version in `package.json`, and its entry script loads. It retries for about a minute while Hosting starts serving the new release. Each run's summary lists the deployed commit, version, targets, and URL.
+- **`deploy.yml`** deploys `main` once the quality checks for a push pass, and the release commit after the release workflow merges it (the release workflow starts it as a separate run, so a deploy waiting for approval does not block later releases). It runs `firebase deploy` for Hosting, Firestore rules and indexes, and Functions, in the `production` GitHub environment. You can also run it by hand from the Actions tab. When it deploys Hosting, a smoke check (`scripts/smoke-check.mjs`) then fetches the live site and fails the run unless it returns HTTP 200, its `<meta name="ticknest-version">` tag shows the version in `package.json`, and its entry script loads. It retries for about a minute while Hosting starts serving the new release. Each run's summary lists the deployed commit, version, targets, and URL.
 - **`preview.yml`** builds each pull request and deploys it to a Firebase Hosting [preview channel](https://firebase.google.com/docs/hosting/test-preview-deploy) named `pr-<number>`, runs the same smoke check against the channel, then comments the URL on the pull request. The channel expires 7 days after the last push and is deleted when the pull request closes. It runs in the `preview` GitHub environment. Pull requests from forks and Dependabot get no preview, because GitHub does not give them the OIDC token that Workload Identity Federation needs.
 
 > ⚠️ **A preview channel only deploys Hosting.** The preview connects to the Firestore data, rules, and Functions of the project it is built for. If that is your production project, anyone who opens a preview can sign in and change real data, and a pull request that changes the rules or Functions is previewed against the deployed ones. Point previews at a separate project, as described below, unless that is acceptable.
@@ -127,6 +129,7 @@ The project must be on the Blaze plan, as for a manual deploy.
 | `FUNCTIONS_REGION`                                                   | Optional. The [Functions region](#functions-region), used for both the Functions and the web app.                                                                                                                                                |
 | `VITE_RECAPTCHA_ENTERPRISE_SITE_KEY`                                 | Optional. See [App Check](#app-check-optional).                                                                                                                                                                                                  |
 | `ENFORCE_APP_CHECK`                                                  | Optional. `true` to enforce App Check on the callable Functions.                                                                                                                                                                                 |
+| `ENABLE_MCP`, `APP_URL`                                              | Optional. `true` turns on the [MCP server](#mcp-server-for-ai-agents-optional) and its Connected apps card. `APP_URL` defaults to `FIREBASE_SITE_URL`.                                                                                           |
 | `VITE_DEMO_MODE`, `VITE_DEMO_PAUSED`, `DEMO_MODE`, `DEMO_PROJECT_ID` | Optional. See [Demo mode](#demo-mode-optional).                                                                                                                                                                                                  |
 | `VITE_FEATURE_BUDGETS_ENABLED`                                       | Optional. See [Feature flags](#feature-flags-optional).                                                                                                                                                                                          |
 | `VITE_GOOGLE_CALENDAR_CLIENT_ID`                                     | Optional. See [Google Calendar suggestions](#google-calendar-suggestions-optional).                                                                                                                                                              |
@@ -253,10 +256,12 @@ The emulators run on one machine and enforce no quotas, so these numbers show th
 
 Feature flags hide whole features from the web app. Each has a default: budgets is on unless its variable is `false`, and time off is off unless its variable is `true`, so a deployment that sets nothing behaves as before time off existed. Set them like the other `VITE_*` values: in `.env.local`, as Vercel environment variables, or as GitHub repository variables for the deploy and preview workflows. Flags are read at build time, so redeploy the web app after you change one.
 
-| Variable                        | Feature                                                                                                                                                                                                                                                                 |
-| ------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `VITE_FEATURE_BUDGETS_ENABLED`  | Budgets. `false` hides the My budgets, Budget progress and Budgets pages, and budget mentions in the role and settings copy.                                                                                                                                            |
-| `VITE_FEATURE_TIME_OFF_ENABLED` | Time off. Only `true` shows the Time off page (requests and balances), the Time-off approvals and Team time off pages for owners and managers, and the Leave types card in the owner's settings. With it on, approved leave also lowers budget targets. Off by default. |
+| Variable                         | Feature                                                                                                                                                                                                                                                                                                                       |
+| -------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `VITE_FEATURE_BUDGETS_ENABLED`   | Budgets. `false` hides the My budgets, Budget progress and Budgets pages, and budget mentions in the role and settings copy.                                                                                                                                                                                                  |
+| `VITE_FEATURE_TIME_OFF_ENABLED`  | Time off. Only `true` shows the Time off page (requests and balances), the Time-off approvals and Team time off pages for owners and managers, and the Leave types card in the owner's settings. With it on, approved leave also lowers budget targets. Off by default.                                                       |
+| `VITE_FEATURE_INVOICING_ENABLED` | Invoicing. Only `true` shows the Billing details section in the client drawer (legal name, tax ID, address, invoice email, currency), notes on clients that lack what an automatic invoice needs, the Rates page and amounts in Reports for owners and managers. Turn it on together with `ENABLE_INVOICING`. Off by default. |
+| `VITE_FEATURE_MCP_ENABLED`       | Connected apps. Only `true` shows the Connected apps card in Settings: the [MCP server](#mcp-server-for-ai-agents-optional) URL and the user's connected AI apps. Turn it on together with `ENABLE_MCP`. Off by default.                                                                                                      |
 
 A flag only hides the feature in the web app. It does not delete data or change Firestore rules or Functions: existing budgets and time off stay in Firestore and come back when the flag is turned on again. The time-off rules and callables deploy with the rest, whatever the flag says. In code, read flags through `isFeatureEnabled` in `src/lib/featureFlags.ts`.
 
@@ -280,6 +285,104 @@ The feature is hidden until you set an OAuth client ID, and it is always hidden 
 5. Deploy the Firestore rules (`npx firebase deploy --only firestore:rules`) so members can save their calendar settings.
 
 Members then connect from **Settings → Google Calendar suggestions**, separately in each workspace. Signing in to Tickness with Google does not grant Calendar access; it is always a separate consent.
+
+### Billable rates (optional)
+
+Rates and amounts need two Functions, which are off by default: `syncTimeEntryRate`, a Firestore trigger that saves the rate and amount of each completed billable entry in `entryRates`, and the `recalculateEntryRates` callable behind the Rates page's **Recalculate amounts**. Unless `functions/.env` sets `ENABLE_INVOICING=true`, neither is exported, so nothing is deployed and time entry writes trigger nothing.
+
+To turn them on, add `ENABLE_INVOICING=true` to `functions/.env`, set `VITE_FEATURE_INVOICING_ENABLED=true` for the web app, then deploy the indexes, Functions and the web app: `npx firebase deploy --only firestore:indexes,functions` plus your usual web deploy. The trigger is a 2nd-gen Firestore trigger; the first deploy enables Eventarc and may ask you to retry once while its permissions propagate. With [GitHub Actions](#deploy-from-github-actions-optional), the `VITE_FEATURE_INVOICING_ENABLED` variable sets both.
+
+With rates on, owners' and managers' CSV exports carry each entry's hourly rate, amount and currency, and the **Billable summary** button in Reports (and **Download summary CSV** on the Invoices page) downloads a client's billable hours as invoice lines with the client's billing details, for any invoicing tool. Both are built in the browser from data the user can already read; nothing is sent anywhere, and they need no extra Functions or indexes. Treat the files like other report exports: they hold amounts and, for a private-person client, their name and address.
+
+#### Invoices in Fakturownia
+
+With invoicing on, the owner can also create invoices in [Fakturownia](https://fakturownia.pl). The same `ENABLE_INVOICING=true` exports seven owner-only callables: `connectFakturownia`, `disconnectFakturownia`, `previewFakturowniaInvoice`, `createFakturowniaInvoice`, `correctFakturowniaInvoice`, `ignoreInvoiceEntryChanges` and `refreshFakturowniaInvoice`. Deploy the indexes with them: previews need the `timeEntries` `clientId` + `startAt` index.
+
+1. In Fakturownia, fill in your company details under **Settings › Company details** (_Ustawienia › Dane firmy_): every invoice takes its seller from there, and Fakturownia rejects invoices without one. Then open **Settings › Account settings › Integration** and copy the API token (_Kod autoryzacyjny API_).
+2. In Tickness, open **Settings → Fakturownia** as the workspace owner and enter the account address (`mycompany` or `mycompany.fakturownia.pl`) and the token. The callable checks them with Fakturownia before saving.
+3. Complete each client's billing details, then create invoices from the **Invoices** page.
+
+Data handling: the token is stored in `integrationSecrets/fakturownia`, which Firestore rules deny to every web client; only Functions read it, and they never log it. Invoices send the client's billing details (name, tax ID, address, invoice email) and line names (project and task names, or the name you type) to Fakturownia. Each line is sent with its quantity, net unit price, net total and gross total (net plus VAT rounded to the grosz), so Fakturownia's totals match the preview. A correction repeats the buyer of the invoice it corrects, as Fakturownia stored it. Tickness never sends invoices to KSeF: Fakturownia does, according to the account's own KSeF setting. Disconnecting deletes the token; invoices already created stay in both places, so their entries are never invoiced twice.
+
+Errors: a rejected token, an unknown account, or a validation error from Fakturownia (HTTP 422, such as an invalid tax ID) is shown to the owner with Fakturownia's own message, and nothing is recorded. A missing seller gets its own message that points to the company details. If a request fails between Fakturownia and Firestore, the invoice stays listed as **Not confirmed** and its entries become free again after 10 minutes. Check Fakturownia before invoicing them again.
+
+To try it without a real account, open a Fakturownia trial account and turn on KSeF's demo mode in its settings, so nothing reaches the production KSeF.
+
+Cost: with it on, every time entry write invokes the trigger once, which reads the entry's saved amount and, for a new or re-assigned billable entry, up to five rate documents and its client. A workspace without a default currency costs one extra read per completed entry. The trigger also reads the entry's `invoicedEntries` document, and for an invoiced entry the saved amount and the invoice's changed count. Entries saved before rates were set have no amount until an owner or manager reapplies the current rates for their date range.
+
+### MCP server for AI agents (optional)
+
+The MCP server lets people connect an AI app, such as Claude, ChatGPT, Claude Code or Cursor, to Tickness and work with their time through it. It runs as the `mcp` HTTP function in your own Firebase project, next to the callable Functions. It is off by default: unless `ENABLE_MCP=true`, the function and its callables are not exported, so nothing is deployed.
+
+**How it works.** The function is an MCP server (stateless Streamable HTTP) and a small OAuth 2.1 authorization server. An AI app registers itself (dynamic client registration), then sends the user to your web app, which asks them to sign in and approve the connection. The app gets an access token, valid for an hour, and a refresh token. Every refresh extends the connection, and one unused for 30 days expires. The server acts as the signed-in user: it signs in to Firestore as them, so `firestore.rules` decide what each tool can read and write, exactly as in the web app. A member removed from a workspace loses it in their AI apps too. Tokens are random and stored only as SHA-256 hashes in the server-only `mcpGrants` collection; users see and disconnect their apps under **Settings → Connected apps**, which revokes them at once. Expired requests, codes and connections are deleted by Firestore TTL policies (`firestore.indexes.json`). The MCP endpoint cannot require App Check, because AI apps call it directly; each OAuth endpoint has a per-caller rate limit.
+
+To turn it on:
+
+1. Add to `functions/.env`:
+
+   ```sh
+   ENABLE_MCP=true
+   # The web app's URL; the consent page is served there.
+   APP_URL=https://tickness.example.com
+   # The Web app's API key and app ID, as VITE_FIREBASE_API_KEY and VITE_FIREBASE_APP_ID.
+   WEB_API_KEY=...
+   # Only needed when App Check is enforced on Firestore: the server then attaches App Check tokens itself.
+   WEB_APP_ID=...
+   ```
+
+2. Let the Functions service account create tokens for itself: it signs a custom token to sign in as each user (and an App Check token when `WEB_APP_ID` is set). Functions use the Compute Engine default service account unless you changed it:
+
+   ```sh
+   gcloud iam service-accounts add-iam-policy-binding <project-number>-compute@developer.gserviceaccount.com \
+     --member=serviceAccount:<project-number>-compute@developer.gserviceaccount.com \
+     --role=roles/iam.serviceAccountTokenCreator --project <project-id>
+   ```
+
+3. Set `VITE_FEATURE_MCP_ENABLED=true` for the web app, then deploy the indexes (for the TTL policies), Functions and the web app: `npx firebase deploy --only firestore:indexes,functions` plus your usual web deploy. With [GitHub Actions](#deploy-from-github-actions-optional), set the `ENABLE_MCP` variable to `true` instead; the workflow writes these params and the flag.
+
+#### Connect an AI app
+
+Each person connects their own AI app; nobody shares a connection. Copy the server URL from **Settings → Connected apps** in Tickness (`https://<region>-<project-id>.cloudfunctions.net/mcp`), then add it in the app:
+
+- **Claude (claude.ai and Claude Desktop):** in **Settings → Connectors**, choose **Add custom connector**, paste the URL and select **Connect**. A connector added on claude.ai is also available in Claude Desktop and the mobile apps. On Team and Enterprise plans an organization owner may have to add it first.
+- **Claude Code:** run `claude mcp add --transport http tickness <server URL>`, then type `/mcp` in Claude Code, pick `tickness` and choose to authenticate.
+- **Cursor:** add the server to `~/.cursor/mcp.json` (every project) or `.cursor/mcp.json` (one project), then select **Connect** next to `tickness` in Cursor's MCP settings:
+
+  ```json
+  { "mcpServers": { "tickness": { "url": "<server URL>" } } }
+  ```
+
+- **ChatGPT:** custom connectors need developer mode. Turn it on under **Settings → Apps & Connectors → Advanced settings**, then create a connector with the URL and OAuth authentication. In Business and Enterprise workspaces an admin decides who can use developer mode.
+
+The AI app then opens the Tickness sign-in page in a browser. Sign in, check the app's name and select **Allow**. The connection appears under **Settings → Connected apps**, where **Disconnect** revokes it at once. If an app cannot find the sign-in page at the server URL, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
+
+Then ask in plain words, such as "How many billable hours did I log for Maple last month?", "Log 9:00 to 11:30 yesterday on the Portal project" or "Stop my timer". Every tool takes a workspace ID, which the agent gets from `list_workspaces`.
+
+#### Tools
+
+**Read tools** change nothing:
+
+- `list_workspaces`: the user's workspaces and their role in each.
+- `list_members`: people in a workspace, with their uid and role, including those who left (`active: false`).
+- `list_catalog`: clients, projects and tasks with their IDs; archived ones only with `includeArchived`.
+- `list_time_entries`: completed entries in a date range, newest first, filtered by person, client, project, task or billable. Pages of up to 200 entries, with a cursor for the next page.
+- `summarize_time`: total and billable hours in a date range, with the same filters, optionally grouped by day, week, client (with projects), project (with tasks), task or person. It adds time up with the same code as the Reports page.
+- `get_timer`: the user's running timer, if any, and when it stops on its own.
+
+Members see only their own time; owners and managers see everyone's, as on the Reports page. Days are counted in the member's time zone in the workspace (or a `timeZone` the agent passes), and weeks start on the workspace's week start. A range covers at most 366 days, and `summarize_time` refuses a range with more than 20,000 matching entries rather than return partial totals.
+
+**Write tools** for time entries and the timer:
+
+- `log_time_entry`: adds a completed entry, as the Add time form does.
+- `edit_time_entry`: changes a completed entry; only the fields passed change.
+- `start_timer`, `stop_timer` and `update_timer`: start the timer now, stop it, or change what the running timer is for.
+- `continue_time_entry`: starts the timer again with an earlier entry's description, client, project, task and billable setting.
+
+They follow the app's rules. New entries and timers are always the user's own. Everyone can edit their own completed entries, and the workspace owner can edit anyone's. An entry may not overlap the user's other entries or running timer, and a timer still stops on its own at the end of the day it started. Times are read as `YYYY-MM-DD HH:mm` in the member's time zone (or `timeZone`), or as ISO 8601 with an offset. Picking a task also sets its project and client, and its billable default unless `billable` is passed.
+
+**Write tools** for the catalog, for the workspace owner only, as in the app: `create_client`, `update_client`, `create_project`, `update_project`, `create_task` and `update_task`. There are no delete tools: archive an item with `archived: true` instead, which keeps it on existing entries. New items can only be attached to active clients and projects.
+
+**Cost.** Each MCP call is one Functions invocation and one Firestore read to check the token, plus the reads and writes of the tool itself. Listing entries reads at most 2,000 entries per page, and a summary reads every entry in its range (up to 50,000), so a year-long summary of a busy team costs a few thousand reads. A write tool reads a handful of documents and writes one to three. A team's normal use stays within the free quotas; the function scales to zero when unused.
 
 ### Functions region
 
@@ -347,6 +450,8 @@ In a second terminal run `npm run dev`. The app is at <http://127.0.0.1:5173>, E
 
 To try the app with sample data, run `npm run demo:seed` while the emulators are running. It clears the local Auth and Firestore emulators, then seeds the demo workspace: an owner, a manager, and three members (all with the password `ticknest-demo`, listed in `functions/src/demo/accounts.ts`), clients, projects, tasks, a pending invitation, about three months of weekday time entries ending now, budgets for every account, and holiday and sick leave requests with a few allowances. It only connects to emulators on `127.0.0.1` or `localhost` under the `demo-ticknest` project.
 
+The emulators run with the MCP server on (`functions/.env.demo-ticknest`), at <http://127.0.0.1:5001/demo-ticknest/europe-west1/mcp>, and send its consent page to the dev server. Set `VITE_FEATURE_MCP_ENABLED=true` in `.env.local` to see Connected apps in Settings.
+
 Run `npm run test:emulators` to build the functions, start the Auth, Firestore, and Functions emulators, and run the emulator tests in `functions/test`. Stop `npm run emulators` first, since both use the same ports.
 
 ## Data and privacy
@@ -369,6 +474,8 @@ Firestore rules deny access by default and scope workspace data to active member
 ## Account and workspace deletion
 
 The in-app account deletion flow first reauthenticates the user with their linked provider — a Google popup for accounts linked to Google, otherwise their email and password — and only then deletes the signed-in Firebase Authentication identity and its `/users/{uid}` profile document. If reauthentication fails or is cancelled, nothing is deleted. Deleting that identity does not delete workspace documents, memberships, time entries, invitations, or other shared data. Removing a member in the app does not erase their historical time entries.
+
+With the [MCP server](#mcp-server-for-ai-agents-optional) on, deleting an account also revokes its connected AI apps. The server refuses the tokens of a deleted or disabled account on its next request. The 1st-gen Auth trigger `revokeMcpConnectionsOfDeletedUser` then deletes the account's connections from `mcpGrants`. This also happens when you delete the user from the Firebase console or with the Admin SDK. Disabling an account only suspends its connections: they work again if you enable it.
 
 Before removing a user or workspace's data, export a backup. To remove all data in a self-hosted project, an owner can delete the Firebase/Google Cloud project from Firebase project settings. This affects every app and resource in that project, not just Tickness. Review the project and backup first; follow the current [Firebase project deletion guidance](https://firebase.google.com/docs/projects/learn-more). A shared Cloud Billing account can serve multiple projects, so do not close it unless you intend to affect them all.
 

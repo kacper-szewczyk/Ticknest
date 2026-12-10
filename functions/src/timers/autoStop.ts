@@ -1,4 +1,10 @@
-import { FieldValue, Timestamp, type Firestore, type QueryDocumentSnapshot } from 'firebase-admin/firestore'
+import {
+  FieldValue,
+  Timestamp,
+  type DocumentSnapshot,
+  type Firestore,
+  type QueryDocumentSnapshot,
+} from 'firebase-admin/firestore'
 import { endOfZonedDay, isValidTimeZone, resolveTimeZone } from './midnight'
 
 const PAGE_SIZE = 200
@@ -40,14 +46,18 @@ export async function autoStopRunningTimers(db: Firestore, now: Date): Promise<A
   return result
 }
 
-async function stopIfPastMidnight(
+/**
+ * Stops one running timer if its start day has ended, as the scheduled run would. Returns `running` when the day
+ * has not ended yet and `skipped` when the timer was already stopped or changed.
+ */
+export async function stopIfPastMidnight(
   db: Firestore,
-  active: QueryDocumentSnapshot,
+  active: DocumentSnapshot,
   nowMs: number,
 ): Promise<'stopped' | 'running' | 'skipped'> {
   const activeRef = active.ref
   const workspaceRef = activeRef.parent.parent
-  const entryId: unknown = active.data().entryId
+  const entryId: unknown = active.data()?.entryId
   if (!workspaceRef || typeof entryId !== 'string' || entryId.length === 0) return 'skipped'
   const entryRef = workspaceRef.collection('timeEntries').doc(entryId)
   const memberRef = workspaceRef.collection('members').doc(activeRef.id)

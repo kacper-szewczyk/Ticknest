@@ -17,6 +17,7 @@ import {
   workForSeries,
 } from './lib/calendarSuggestions'
 import { dayDate, localDayBounds, shiftDayString } from './lib/dates'
+import { CALENDAR_NAMESPACE } from './i18n/calendarNamespace'
 import { calendarErrorMessage } from './lib/calendarErrors'
 import { isFeatureEnabled } from './lib/featureFlags'
 import { connectGoogleCalendar, fetchGoogleCalendarEvents, preloadGoogleCalendar } from './lib/googleCalendar'
@@ -26,7 +27,7 @@ import { subscribeToLeaveRequests } from './lib/timeOff'
 import { formatHoursMinutes } from './lib/timesheetSummary'
 import { buildWorkOptions, type WorkDetails } from './lib/workOptions'
 import { EmptyText, FormMessage } from './ui'
-import { useCalendarToken } from './useCalendarConnection'
+import { useCalendarToken } from './useCalendarToken'
 
 // Tagged with the week, token and refresh it was fetched for; any other tag means the fetch is still running.
 type EventState =
@@ -57,7 +58,7 @@ export function CalendarSuggestions({
   now: number
   onAccept: (suggestion: CalendarSuggestion, work: WorkDetails | undefined) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(CALENDAR_NAMESPACE)
   const language = useAppLanguage()
   const token = useCalendarToken()
   const [eventState, setEventState] = useState<EventState | null>(null)
@@ -124,7 +125,7 @@ export function CalendarSuggestions({
       })
     } catch (saveError) {
       console.error('Could not save the dismissed event.', saveError instanceof Error ? saveError.name : '')
-      setError(t('calendar.dismissFailed'))
+      setError(t('dismissFailed'))
     } finally {
       setPending(false)
     }
@@ -157,11 +158,11 @@ export function CalendarSuggestions({
     >
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
         <Typography id="calendar-suggestions-heading" component="h2" variant="subtitle2" sx={{ fontWeight: 650 }}>
-          {t('calendar.suggestions.title')}
+          {t('suggestions.title')}
         </Typography>
         {token && (
           <Button size="small" onClick={() => setReloadCount((count) => count + 1)} disabled={!current}>
-            {t('calendar.suggestions.refresh')}
+            {t('suggestions.refresh')}
           </Button>
         )}
       </Stack>
@@ -172,18 +173,18 @@ export function CalendarSuggestions({
           sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 1, mt: 1 }}
         >
           <Typography variant="body2" color="text.secondary">
-            {t('calendar.suggestions.reconnectPrompt')}
+            {t('suggestions.reconnectPrompt')}
           </Typography>
           <Button variant="outlined" size="small" onClick={() => void reconnect()}>
-            {t('calendar.suggestions.reconnect')}
+            {t('suggestions.reconnect')}
           </Button>
         </Stack>
       ) : !current ? (
-        <EmptyText>{t('calendar.suggestions.loading')}</EmptyText>
+        <EmptyText>{t('suggestions.loading')}</EmptyText>
       ) : current.status === 'failed' ? (
         <FormMessage severity="error">{current.message}</FormMessage>
       ) : suggestions.length === 0 ? (
-        <EmptyText>{t('calendar.suggestions.empty')}</EmptyText>
+        <EmptyText>{t('suggestions.empty')}</EmptyText>
       ) : (
         <Box sx={{ mt: 1 }}>
           {days.map((day) => (
@@ -195,7 +196,7 @@ export function CalendarSuggestions({
                 .filter((suggestion) => suggestion.day === day)
                 .map((suggestion) => {
                   const work = workForSeries(workOptions, suggestion.work)
-                  const title = suggestion.title || t('calendar.suggestions.untitled')
+                  const title = suggestion.title || t('suggestions.untitled')
                   return (
                     <Box
                       component="article"
@@ -220,7 +221,7 @@ export function CalendarSuggestions({
                           color="text.secondary"
                           sx={{ fontVariantNumeric: 'tabular-nums' }}
                         >
-                          {t('calendar.suggestions.timeRange', {
+                          {t('suggestions.timeRange', {
                             start: time(suggestion.start),
                             end: time(suggestion.end),
                             duration: formatHoursMinutes(suggestion.durationSeconds),
@@ -241,17 +242,17 @@ export function CalendarSuggestions({
                           variant="outlined"
                           onClick={() => onAccept(suggestion, work)}
                           disabled={pending}
-                          aria-label={t('calendar.suggestions.acceptLabel', { title })}
+                          aria-label={t('suggestions.acceptLabel', { title })}
                         >
-                          {t('calendar.suggestions.accept')}
+                          {t('suggestions.accept')}
                         </Button>
                         <Button
                           size="small"
                           onClick={() => void dismiss([suggestion.id])}
                           disabled={pending}
-                          aria-label={t('calendar.suggestions.dismissLabel', { title })}
+                          aria-label={t('suggestions.dismissLabel', { title })}
                         >
-                          {t('calendar.suggestions.dismiss')}
+                          {t('suggestions.dismiss')}
                         </Button>
                       </Stack>
                     </Box>

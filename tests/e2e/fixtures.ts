@@ -11,7 +11,7 @@ const run = promisify(execFile)
  * Call it from `test.beforeAll` in every spec file, so each file starts from the same data.
  */
 export async function reseedEmulators(): Promise<void> {
-  await run(process.execPath, ['functions/lib/demo/seed-emulators.js'], { env: process.env })
+  await run(process.execPath, ['functions/lib/functions/src/demo/seed-emulators.js'], { env: process.env })
 }
 
 /** The first seeded demo account with `role`. */
@@ -52,6 +52,60 @@ export async function setProfilePalette(role: DemoAccountRole, palette: PaletteI
     { method: 'PATCH', headers, body: JSON.stringify({ fields: { palette: { stringValue: palette } } }) },
   )
   if (!update.ok) throw new Error(`Could not set the ${role} palette: ${update.status} ${await update.text()}`)
+}
+
+const DOCUMENTS = `projects/${PROJECT_ID}/databases/(default)/documents`
+
+/** Signs a demo account in to the Auth emulator over REST and returns its ID token, to call Firestore as that user. */
+export async function idTokenFor(role: DemoAccountRole): Promise<string> {
+  const authHost = emulatorHost('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
+  const { email, password } = demoAccount(role)
+  const response = await fetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  )
+  const { idToken } = (await response.json()) as { idToken?: string }
+  if (!idToken) throw new Error(`Could not sign in the ${role} demo account: ${response.status}`)
+  return idToken
+}
+
+/** The path (from `workspaces/`) of the one document in collection group `group` whose `name` is `name`. */
+export async function findDocumentPath(group: string, name: string): Promise<string> {
+  const firestoreHost = emulatorHost('FIRESTORE_EMULATOR_HOST', '127.0.0.1:8080')
+  const response = await fetch(`http://${firestoreHost}/v1/${DOCUMENTS}:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: group, allDescendants: true }],
+        where: { fieldFilter: { field: { fieldPath: 'name' }, op: 'EQUAL', value: { stringValue: name } } },
+      },
+    }),
+  })
+  const results = (await response.json()) as { document?: { name: string } }[]
+  const paths = results.flatMap((result) => (result.document ? [result.document.name.split('/documents/')[1]!] : []))
+  if (paths.length !== 1) throw new Error(`Expected one ${group} document named ${name}, found ${paths.length}.`)
+  return paths[0]!
+}
+
+/**
+ * Reads a document from the Firestore emulator as the user whose ID token is given, so the security rules apply.
+ * Returns the HTTP status and the document's fields in Firestore's REST encoding.
+ */
+export async function readDocumentAs(
+  idToken: string,
+  path: string,
+): Promise<{ status: number; fields: Record<string, unknown> }> {
+  const firestoreHost = emulatorHost('FIRESTORE_EMULATOR_HOST', '127.0.0.1:8080')
+  const response = await fetch(`http://${firestoreHost}/v1/${DOCUMENTS}/${path}`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+  })
+  const body = (await response.json()) as { fields?: Record<string, unknown> }
+  return { status: response.status, fields: body.fields ?? {} }
 }
 
 /** Signs in with a demo account button on the sign-in screen and waits for the workspace. */

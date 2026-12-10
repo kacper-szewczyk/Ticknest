@@ -4,12 +4,15 @@ import { getAuth } from 'firebase-admin/auth'
 import { FieldValue, getFirestore, Timestamp, type DocumentReference, type Transaction } from 'firebase-admin/firestore'
 import { defineBoolean, defineString } from 'firebase-functions/params'
 import { logger } from 'firebase-functions'
-import { HttpsError, onCall, type CallableRequest } from 'firebase-functions/v2/https'
+import { HttpsError, onCall, onRequest, type CallableRequest } from 'firebase-functions/v2/https'
 import { onSchedule } from 'firebase-functions/v2/scheduler'
+import { onDocumentWritten } from 'firebase-functions/v2/firestore'
+import { region as regionV1 } from 'firebase-functions/v1'
 import { getDemoGuardResult } from './demo/config'
 import { resetDemoProject } from './demo/reset'
 import { DEMO_RESET_SCHEDULE, DEMO_RESET_TIME_ZONE } from './demo/schedule'
 import { autoStopRunningTimers } from './timers/autoStop'
+import { saveManualEntry } from './timeEntries/manualEntry'
 import {
   type ImportCatalog,
   type ImportSkipReason,
@@ -21,7 +24,50 @@ import {
   findProject,
   findTask,
 } from './import/clockifyCsv'
+import {
+  approveAuthorizationRequest,
+  denyAuthorizationRequest,
+  describeAuthorizationRequest,
+  getGrantId,
+  getRequestId,
+  listConnections,
+  revokeAllConnections,
+  revokeConnection,
+} from './mcp/consent'
+import { projectIdFromEnv } from './mcp/baseUrl'
 import { resolveTimeZone, zonedDay } from './timers/midnight'
+import { syncEntryRate } from './rates/entryRates'
+import {
+  type RecalculationMode,
+  MAX_RECALCULATION_ENTRIES,
+  TooManyEntriesError,
+  recalculateEntryRates as runEntryRateRecalculation,
+} from './rates/recalculate'
+import { MAX_RATE_MINOR } from '../../shared/billableRates'
+import {
+  INVOICE_KINDS,
+  LINE_GROUPINGS,
+  MAX_INVOICE_ENTRIES,
+  MAX_LINE_NAME_LENGTH,
+  type InvoiceKind,
+  type LineGrouping,
+  isInvoiceTaxRate,
+  normalizeSubdomain,
+} from '../../shared/invoicing'
+import { FakturowniaError } from './invoicing/fakturownia'
+import {
+  type InvoiceRequest,
+  InvoicingError,
+  connectFakturownia as runConnectFakturownia,
+  correctFakturowniaInvoice as runCorrectFakturowniaInvoice,
+  createFakturowniaInvoice as runCreateFakturowniaInvoice,
+  disconnectFakturownia as runDisconnectFakturownia,
+  ignoreInvoiceChanges,
+  previewInvoice,
+  refreshFakturowniaInvoice as runRefreshFakturowniaInvoice,
+  refreshInvoicedEntry,
+} from './invoicing/invoices'
+import { isCalendarDay, zonedRange } from '../../shared/zonedDates'
 import {
   type ApproverCandidate,
   type LeaveRange,
@@ -404,8 +450,6 @@ export const setWorkspaceMemberRole = onCall(FUNCTION_OPTIONS, async (request) =
   return { memberUid, role }
 })
 
-type CatalogRef = { id: string | null; name: string | null }
-
 function getOptionalDocumentId(data: CallableData, field: string): string | null {
   return data[field] == null ? null : getDocumentId(data, field)
 }
@@ -440,127 +484,15 @@ export const saveManualTimeEntry = onCall(FUNCTION_OPTIONS, async (request) => {
   const billable = data.billable
   const startAt = getInstant(data, 'startAt')
   const endAt = getInstant(data, 'endAt')
-  if (endAt.toMillis() <= startAt.toMillis()) {
-    throw new HttpsError('invalid-argument', 'The end time must be later than the start time.')
-  }
+  const name = request.auth?.token.name
+  const displayName = typeof name === 'string' && name.trim() ? name.trim() : user.email || user.uid
 
-  const workspaceRef = db.collection('workspaces').doc(workspaceId)
-  const callerRef = workspaceRef.collection('members').doc(user.uid)
-  const entriesRef = workspaceRef.collection('timeEntries')
-  const entryRef = entryId ? entriesRef.doc(entryId) : entriesRef.doc()
-
-  try {
-    await db.runTransaction(async (transaction) => {
-      const [caller, existing] = await Promise.all([
-        transaction.get(callerRef),
-        entryId ? transaction.get(entryRef) : Promise.resolve(null),
-      ])
-      if (!caller.exists || caller.data()?.status === 'removed') {
-        throw new HttpsError('permission-denied', 'You are not a member of this workspace.')
-      }
-      const existingData = existing?.data()
-      if (existing && (!existing.exists || !existingData)) {
-        throw new HttpsError('not-found', 'This time entry no longer exists.')
-      }
-      if (existingData && !(existingData.endAt instanceof Timestamp)) {
-        throw new HttpsError('failed-precondition', 'Stop the running timer before editing its entry.')
-      }
-      const userId = existingData ? (existingData.userId as string) : user.uid
-      if (userId !== user.uid && caller.data()?.role !== 'owner') {
-        throw new HttpsError('permission-denied', 'You can only edit your own time entries.')
-      }
-
-      // An unchanged reference keeps its stored snapshot even if the catalog item was archived later.
-      async function resolveRef(collectionName: string, id: string | null, idField: string, nameField: string) {
-        if (id === null) return { ref: { id: null, name: null } satisfies CatalogRef, item: null, isNew: false }
-        if (existingData && existingData[idField] === id) {
-          return { ref: { id, name: (existingData[nameField] as string | null) ?? null }, item: null, isNew: false }
-        }
-        const item = (await transaction.get(workspaceRef.collection(collectionName).doc(id))).data()
-        if (!item || item.archived !== false || typeof item.name !== 'string') {
-          throw new HttpsError('failed-precondition', 'Choose an active client, project, and task.')
-        }
-        return { ref: { id, name: item.name.slice(0, 100) }, item, isNew: true }
-      }
-      const [client, project, task] = await Promise.all([
-        resolveRef('clients', clientId, 'clientId', 'clientName'),
-        resolveRef('projects', projectId, 'projectId', 'projectName'),
-        resolveRef('tasks', taskId, 'taskId', 'taskName'),
-      ])
-      if (project.isNew && project.item?.clientId != null && project.item.clientId !== clientId) {
-        throw new HttpsError('failed-precondition', 'This project belongs to a different client.')
-      }
-      if (task.isNew && task.item?.projectId !== projectId) {
-        throw new HttpsError('failed-precondition', 'This task belongs to a different project.')
-      }
-
-      const lockRef = workspaceRef.collection('timeEntryLocks').doc(userId)
-      const activeRef = workspaceRef.collection('activeTimers').doc(userId)
-      const [, active, overlapping] = await Promise.all([
-        transaction.get(lockRef),
-        transaction.get(activeRef),
-        transaction.get(
-          entriesRef.where('userId', '==', userId).where('endAt', '>', startAt).where('startAt', '<', endAt),
-        ),
-      ])
-      if (overlapping.docs.some((entry) => entry.id !== entryRef.id)) {
-        throw new HttpsError(
-          'failed-precondition',
-          'This time overlaps another entry for this user. Adjust the start or end time.',
-        )
-      }
-      const activeStartAt = active.data()?.startAt
-      if (activeStartAt instanceof Timestamp && endAt.toMillis() > activeStartAt.toMillis()) {
-        throw new HttpsError(
-          'failed-precondition',
-          'This time overlaps the user’s running timer. Stop the timer or choose a different time.',
-        )
-      }
-
-      const now = FieldValue.serverTimestamp()
-      const values = {
-        description,
-        clientId: client.ref.id,
-        clientName: client.ref.name,
-        projectId: project.ref.id,
-        projectName: project.ref.name,
-        taskId: task.ref.id,
-        taskName: task.ref.name,
-        billable,
-        startAt,
-        endAt,
-        updatedAt: now,
-      }
-      transaction.set(lockRef, { updatedAt: now })
-      if (existingData) {
-        // A changed end time replaces the automatic one, so the entry no longer counts as auto-stopped.
-        const isAutoStopReplaced =
-          existingData.autoStopped === true && !(existingData.endAt as Timestamp).isEqual(endAt)
-        transaction.update(entryRef, isAutoStopReplaced ? { ...values, autoStopped: FieldValue.delete() } : values)
-      } else {
-        const name = request.auth?.token.name
-        transaction.create(entryRef, {
-          ...values,
-          userId,
-          userDisplayName: (typeof name === 'string' && name.trim() ? name.trim() : user.email || user.uid).slice(
-            0,
-            320,
-          ),
-          createdAt: now,
-        })
-      }
-    })
-  } catch (error) {
-    if (isAbortedError(error)) {
-      throw new HttpsError(
-        'aborted',
-        'Another change to these time entries was saved at the same moment. Try saving again.',
-      )
-    }
-    throw error
-  }
-
-  return { entryId: entryRef.id }
+  const savedEntryId = await saveManualEntry(
+    db,
+    { uid: user.uid, displayName },
+    { workspaceId, entryId, description, clientId, projectId, taskId, billable, startAt, endAt },
+  )
+  return { entryId: savedEntryId }
 })
 
 type ImportEntryRow = {
@@ -1486,6 +1418,334 @@ export const resetDemo = onSchedule(
     logger.info('Reset the demo project.', result)
   },
 )
+
+// The MCP server that connects AI agents to Tickness. Opt-in: unless functions/.env sets ENABLE_MCP=true, none of the
+// functions below is exported, so nothing is deployed. The Firebase CLI loads functions/.env before it reads the
+// exports, which is why this switch comes from process.env rather than a param.
+const MCP_ENABLED = process.env.ENABLE_MCP === 'true'
+const MCP_APP_URL = MCP_ENABLED
+  ? defineString('APP_URL', {
+      description: 'The web app URL, such as https://tickness.example.com. Hosts the MCP consent page.',
+    })
+  : undefined
+if (MCP_ENABLED) {
+  defineString('WEB_API_KEY', {
+    description: 'The web app API key (VITE_FIREBASE_API_KEY). The MCP server signs in as each connected user with it.',
+  })
+  defineString('WEB_APP_ID', {
+    default: '',
+    description: 'The web app ID (VITE_FIREBASE_APP_ID). Set it when App Check is enforced on Firestore.',
+  })
+}
+
+// Billable rates (the invoicing feature). Opt-in like the MCP server: unless functions/.env sets
+// ENABLE_INVOICING=true, neither function is exported, so time entry writes trigger nothing. The web app reads amounts
+// from entryRates, which only these functions write.
+const INVOICING_ENABLED = process.env.ENABLE_INVOICING === 'true'
+
+// Keeps each completed billable entry's rate snapshot in step with the entry; see functions/src/rates/entryRates.ts.
+export const syncTimeEntryRate = INVOICING_ENABLED
+  ? onDocumentWritten({ document: 'workspaces/{workspaceId}/timeEntries/{entryId}', region: REGION }, async (event) => {
+      const after = event.data?.after.data()
+      await syncEntryRate(db, event.params.workspaceId, event.params.entryId, after)
+      // Flags an invoiced entry that no longer matches its invoice; see functions/src/invoicing/invoices.ts.
+      await refreshInvoicedEntry(
+        db,
+        db.collection('workspaces').doc(event.params.workspaceId),
+        event.params.entryId,
+        after ?? null,
+      )
+    })
+  : undefined
+
+function getRecalculationMode(data: CallableData): RecalculationMode {
+  const mode = data.mode
+  if (mode === 'reapply') return { kind: 'reapply' }
+  if (mode === 'rate') {
+    const rate = data.hourlyRateMinor
+    if (typeof rate !== 'number' || !Number.isInteger(rate) || rate < 0 || rate > MAX_RATE_MINOR) {
+      throw new HttpsError('invalid-argument', 'Enter a valid hourly rate.')
+    }
+    return { kind: 'rate', hourlyRateMinor: rate }
+  }
+  if (mode === 'discount') {
+    const percent = data.percent
+    if (typeof percent !== 'number' || !Number.isInteger(percent) || percent < 1 || percent > 100) {
+      throw new HttpsError('invalid-argument', 'Enter a discount from 1 to 100 percent.')
+    }
+    return { kind: 'discount', percent }
+  }
+  throw new HttpsError('invalid-argument', 'Choose how to recalculate the amounts.')
+}
+
+// Owners and managers preview (apply: false) or apply a change to the stored amounts of past billable entries.
+export const recalculateEntryRates = INVOICING_ENABLED
+  ? onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 120 }, async (request) => {
+      const user = getAuthenticatedUser(request)
+      const data = getData(request.data)
+      const workspaceId = getDocumentId(data, 'workspaceId')
+      const timezone = getTimeZone(data)
+      const { startDay, endDay } = data
+      if (!isCalendarDay(startDay) || !isCalendarDay(endDay) || startDay > endDay) {
+        throw new HttpsError('invalid-argument', 'Choose a valid date range.')
+      }
+      const mode = getRecalculationMode(data)
+      const workspaceRef = db.collection('workspaces').doc(workspaceId)
+      const caller = (await workspaceRef.collection('members').doc(user.uid).get()).data() as MemberData | undefined
+      if (!caller || caller.status === 'removed' || (caller.role !== 'owner' && caller.role !== 'manager')) {
+        throw new HttpsError('permission-denied', 'Only workspace owners and managers can recalculate amounts.')
+      }
+      const [startMs, endMs] = zonedRange(startDay, endDay, timezone)
+      try {
+        return await runEntryRateRecalculation(
+          db,
+          workspaceRef,
+          {
+            startMs,
+            endMs,
+            userId: getOptionalDocumentId(data, 'userId'),
+            clientId: getOptionalDocumentId(data, 'clientId'),
+            projectId: getOptionalDocumentId(data, 'projectId'),
+          },
+          mode,
+          data.apply === true,
+          // A recalculated rate can take an invoiced entry off its invoice line.
+          (entryId) => refreshInvoicedEntry(db, workspaceRef, entryId),
+        )
+      } catch (error) {
+        if (error instanceof TooManyEntriesError) {
+          throw new HttpsError(
+            'failed-precondition',
+            `This range has more than ${MAX_RECALCULATION_ENTRIES} entries. Choose a shorter range.`,
+          )
+        }
+        throw error
+      }
+    })
+  : undefined
+
+// Invoices in Fakturownia (the invoicing feature), owner-only. Exported only with ENABLE_INVOICING=true, like the rate
+// Functions above. See functions/src/invoicing/invoices.ts.
+function invoicingCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
+  return INVOICING_ENABLED ? onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 120 }, handler) : undefined
+}
+
+async function requireInvoicingOwner(request: CallableRequest<unknown>) {
+  const user = getAuthenticatedUser(request)
+  const data = getData(request.data)
+  const workspaceRef = db.collection('workspaces').doc(getDocumentId(data, 'workspaceId'))
+  const caller = (await workspaceRef.collection('members').doc(user.uid).get()).data() as MemberData | undefined
+  if (!caller || caller.status === 'removed' || caller.role !== 'owner') {
+    throw new HttpsError('permission-denied', 'Only workspace owners can manage invoices.')
+  }
+  return { user, data, workspaceRef }
+}
+
+type CallableErrorCode = ConstructorParameters<typeof HttpsError>[0]
+
+const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCode, string]> = {
+  notConnected: ['failed-precondition', 'Connect a Fakturownia account first.'],
+  busy: ['aborted', 'Another invoice is being created. Try again in a moment.'],
+  clientNotFound: ['not-found', 'This client no longer exists.'],
+  missingBilling: ['failed-precondition', "Complete the client's billing details first."],
+  noCurrency: ['failed-precondition', 'Set a default currency on the Rates page first.'],
+  noEntries: ['failed-precondition', 'There are no billable entries with an amount to invoice in this period.'],
+  tooManyEntries: [
+    'failed-precondition',
+    `This period has more than ${MAX_INVOICE_ENTRIES} entries for the client. Choose a shorter period.`,
+  ],
+  previewChanged: ['failed-precondition', 'The entries changed since the preview. Check the preview again.'],
+  invoiceNotFound: ['not-found', 'This invoice no longer exists.'],
+  notCorrectable: ['failed-precondition', 'Only issued VAT invoices can be corrected.'],
+  noChanges: ['failed-precondition', 'No entries of this invoice changed.'],
+}
+
+const FAKTUROWNIA_ERROR_MESSAGES: Record<FakturowniaError['kind'], [CallableErrorCode, string]> = {
+  unauthorized: ['permission-denied', 'Fakturownia rejected the API token.'],
+  notFound: ['not-found', 'Fakturownia could not find this account or invoice.'],
+  validation: ['failed-precondition', 'Fakturownia did not accept the invoice.'],
+  noSeller: ['failed-precondition', 'Add your company details in Fakturownia first.'],
+  unavailable: ['unavailable', 'Fakturownia cannot be reached. Try again later.'],
+  unexpected: ['internal', 'Fakturownia returned an unexpected answer.'],
+}
+
+// Expected failures carry details.reason, which the web app translates. Fakturownia's validation messages are passed
+// on as they are, since they name the field to fix. The token is never logged.
+async function invoicingErrors<T>(work: () => Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (error instanceof InvoicingError) {
+      const [code, message] = INVOICING_ERROR_MESSAGES[error.code]
+      throw new HttpsError(code, message, { reason: error.code, missing: error.missing })
+    }
+    if (error instanceof FakturowniaError) {
+      const [code, message] = FAKTUROWNIA_ERROR_MESSAGES[error.kind]
+      logger.warn('Fakturownia request failed', { kind: error.kind, status: error.status })
+      throw new HttpsError(code, message, {
+        reason: `fakturownia.${error.kind}`,
+        messages: error.messages.slice(0, 20),
+      })
+    }
+    throw error
+  }
+}
+
+function getInvoiceRequest(data: CallableData): InvoiceRequest {
+  const timezone = getTimeZone(data)
+  const { startDay, endDay } = data
+  if (!isCalendarDay(startDay) || !isCalendarDay(endDay) || startDay > endDay) {
+    throw new HttpsError('invalid-argument', 'Choose a valid date range.')
+  }
+  const grouping = data.grouping
+  if (typeof grouping !== 'string' || !(LINE_GROUPINGS as readonly string[]).includes(grouping)) {
+    throw new HttpsError('invalid-argument', 'Choose how to group the invoice lines.')
+  }
+  const kind = data.kind
+  if (typeof kind !== 'string' || !(INVOICE_KINDS as readonly string[]).includes(kind)) {
+    throw new HttpsError('invalid-argument', 'Choose a VAT invoice or a proforma.')
+  }
+  const taxRate = data.taxRate
+  if (!isInvoiceTaxRate(taxRate)) throw new HttpsError('invalid-argument', 'Choose a VAT rate.')
+  const [startMs, endMs] = zonedRange(startDay, endDay, timezone)
+  return {
+    clientId: getDocumentId(data, 'clientId'),
+    startMs,
+    endMs,
+    startDay,
+    endDay,
+    issueDay: zonedDay(Date.now(), timezone),
+    timezone,
+    grouping: grouping as LineGrouping,
+    kind: kind as InvoiceKind,
+    taxRate,
+    names: {
+      single: getRequiredText(data, 'singleLineName', MAX_LINE_NAME_LENGTH),
+      noProject: getRequiredText(data, 'noProjectName', MAX_LINE_NAME_LENGTH),
+    },
+  }
+}
+
+// The owner connects an account: the token is checked with Fakturownia and stored where no web client can read it.
+export const connectFakturownia = invoicingCallable(async (request) => {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const subdomain = normalizeSubdomain(getRequiredText(data, 'subdomain', 200))
+  if (!subdomain) throw new HttpsError('invalid-argument', 'Enter your Fakturownia account address.')
+  const apiToken = getRequiredText(data, 'apiToken', 200)
+  if (!/^[\x21-\x7e]{8,200}$/.test(apiToken)) throw new HttpsError('invalid-argument', 'Enter a valid API token.')
+  return invoicingErrors(() => runConnectFakturownia(db, workspaceRef, { subdomain, apiToken }, user.uid))
+})
+
+export const disconnectFakturownia = invoicingCallable(async (request) => {
+  const { workspaceRef } = await requireInvoicingOwner(request)
+  await runDisconnectFakturownia(db, workspaceRef)
+  return { disconnected: true }
+})
+
+export const previewFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceRequest = getInvoiceRequest(data)
+  return invoicingErrors(() => previewInvoice(db, workspaceRef, invoiceRequest))
+})
+
+export const createFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceRequest = getInvoiceRequest(data)
+  const entryIds = data.entryIds
+  if (
+    !Array.isArray(entryIds) ||
+    entryIds.length > MAX_INVOICE_ENTRIES ||
+    !entryIds.every((id) => typeof id === 'string' && /^[A-Za-z0-9_-]{1,128}$/.test(id))
+  ) {
+    throw new HttpsError('invalid-argument', 'Preview the invoice first.')
+  }
+  return invoicingErrors(() =>
+    runCreateFakturowniaInvoice(db, workspaceRef, invoiceRequest, entryIds as string[], user.uid),
+  )
+})
+
+export const correctFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  const reason = getRequiredText(data, 'reason', 500)
+  const issueDay = zonedDay(Date.now(), getTimeZone(data))
+  const correction = await invoicingErrors(() =>
+    runCorrectFakturowniaInvoice(db, workspaceRef, invoiceId, reason, issueDay, user.uid),
+  )
+  return { correction }
+})
+
+export const ignoreInvoiceEntryChanges = invoicingCallable(async (request) => {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  const ignoredCount = await invoicingErrors(() => ignoreInvoiceChanges(db, workspaceRef, invoiceId))
+  return { ignoredCount }
+})
+
+export const refreshFakturowniaInvoice = invoicingCallable(async (request) => {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  return invoicingErrors(() => runRefreshFakturowniaInvoice(workspaceRef, invoiceId))
+})
+
+function mcpCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
+  return MCP_ENABLED ? onCall(FUNCTION_OPTIONS, handler) : undefined
+}
+
+// Called by the consent page in the web app, signed in as the user who is connecting an AI app.
+export const getMcpAuthorizationRequest = mcpCallable(async (request) => {
+  getAuthenticatedUser(request)
+  return describeAuthorizationRequest(db, getRequestId(getData(request.data)))
+})
+
+export const approveMcpAuthorization = mcpCallable(async (request) => {
+  const user = getAuthenticatedUser(request)
+  return approveAuthorizationRequest(db, user.uid, getRequestId(getData(request.data)))
+})
+
+export const denyMcpAuthorization = mcpCallable(async (request) => {
+  getAuthenticatedUser(request)
+  return denyAuthorizationRequest(db, getRequestId(getData(request.data)))
+})
+
+// The Connected apps list in Settings.
+export const listMcpConnections = mcpCallable(async (request) => {
+  const user = getAuthenticatedUser(request)
+  return { connections: await listConnections(db, user.uid) }
+})
+
+export const revokeMcpConnection = mcpCallable(async (request) => {
+  const user = getAuthenticatedUser(request)
+  await revokeConnection(db, user.uid, getGrantId(getData(request.data)))
+  return { revoked: true }
+})
+
+// Deleting an account removes its connections, so an AI app cannot act for it any more. The MCP server also refuses a
+// grant whose user is deleted or disabled; this cleans up the grants, and covers deletion from the console as well as
+// in the app. Auth deletion events only exist as 1st-gen triggers.
+export const revokeMcpConnectionsOfDeletedUser = MCP_ENABLED
+  ? regionV1(REGION)
+      .auth.user()
+      .onDelete(async (user) => {
+        const revoked = await revokeAllConnections(db, user.uid)
+        if (revoked > 0) logger.info('Revoked the MCP connections of a deleted account.', { uid: user.uid, revoked })
+      })
+  : undefined
+
+// The MCP endpoint and its OAuth authorization server. AI clients call it directly, so it cannot require App Check;
+// every MCP call carries an OAuth access token and acts as its user under firestore.rules.
+export const mcp = MCP_ENABLED
+  ? onRequest({ region: REGION, maxInstances: 5, timeoutSeconds: 60, memory: '512MiB' }, async (req, res) => {
+      // Loaded on first use, so the MCP SDK does not slow down the cold start of the other functions.
+      const { handleMcpRequest } = await import('./mcp/server.js')
+      handleMcpRequest(req, res, {
+        projectId: projectIdFromEnv(),
+        region: REGION.value(),
+        appUrl: MCP_APP_URL?.value() ?? '',
+        isEmulator: process.env.FUNCTIONS_EMULATOR === 'true',
+      })
+    })
+  : undefined
 
 function matchesTokenHash(token: string, expectedHash: string): boolean {
   if (!/^[a-f0-9]{64}$/i.test(expectedHash)) return false

@@ -2,32 +2,16 @@ import { i18n } from '../i18n'
 import type { TimeEntry } from './timeEntries'
 import type { WorkspaceMember } from './workspaces'
 import { formatElapsed, localDayBounds } from './dates'
+import { entryUserName, type ReportFilters } from '../../shared/reportSummary'
+import type { EntryAmount } from './amounts'
 
-export type ReportFilters = {
-  startDay: string
-  endDay: string
-  userId: string
-  clientId: string
-  projectId: string
-  taskId: string
-  billable: '' | 'yes' | 'no'
-}
+export { matchesFilters, type ReportFilters } from '../../shared/reportSummary'
 
 /** Returns the start of the first local day and the exclusive end of the last one. */
 export function reportRange(filters: Pick<ReportFilters, 'startDay' | 'endDay'>): [Date, Date] {
   const [start] = localDayBounds(filters.startDay)
   const [, end] = localDayBounds(filters.endDay)
   return [start, end]
-}
-
-// Firestore filters by date and user; these filters are applied after the read.
-export function matchesFilters(entry: TimeEntry, filters: ReportFilters): boolean {
-  return (
-    (!filters.clientId || entry.clientId === filters.clientId) &&
-    (!filters.projectId || entry.projectId === filters.projectId) &&
-    (!filters.taskId || entry.taskId === filters.taskId) &&
-    (!filters.billable || entry.billable === (filters.billable === 'yes'))
-  )
 }
 
 export type ReportMember = Pick<WorkspaceMember, 'uid' | 'displayName' | 'email'>
@@ -45,14 +29,7 @@ export function reportUserName(
   entry: Pick<TimeEntry, 'userId' | 'userDisplayName'>,
   members: readonly ReportMember[],
 ): string {
-  const member = members.find((item) => item.uid === entry.userId)
-  const snapshot = entry.userDisplayName?.trim()
-  return (
-    member?.displayName?.trim() ||
-    member?.email?.trim() ||
-    (snapshot && snapshot !== entry.userId ? snapshot : '') ||
-    unknownUser()
-  )
+  return entryUserName(entry, members, unknownUser())
 }
 
 export function csvField(value: string | number | boolean | null | undefined): string {
@@ -85,7 +62,10 @@ export function localDateTime(date: Date, timeZone: string): string {
   }).format(date)
 }
 
-export function csvHeader(timeZone: string): string {
+/**
+ * With `withAmounts`, the Rate, Amount and Currency columns are added (owners and managers, the invoicing feature).
+ */
+export function csvHeader(timeZone: string, withAmounts = false): string {
   const { t } = i18n
   const headers = [
     t('reports.columns.date'),
@@ -98,15 +78,25 @@ export function csvHeader(timeZone: string): string {
     t('reports.csv.end', { timeZone }),
     t('reports.columns.duration'),
     t('reports.columns.billable'),
+    ...(withAmounts ? [t('reports.columns.rate'), t('reports.columns.amount'), t('reports.columns.currency')] : []),
   ]
   return headers.map(csvField).join(',')
 }
 
-/** Formats a completed entry as one CSV line, with dates in the report's time zone. */
+/** An amount as a plain number for CSV: 15050 → "150.50". */
+export function csvMoney(amountMinor: number): string {
+  return (amountMinor / 100).toFixed(2)
+}
+
+/**
+ * Formats a completed entry as one CSV line, with dates in the report's time zone. Pass `amount` to add the Rate, Amount
+ * and Currency columns: null leaves them empty for an entry without an amount; leave it out to omit the columns.
+ */
 export function csvRow(
   entry: TimeEntry & { endAt: NonNullable<TimeEntry['endAt']> },
   timeZone: string,
   userName: string,
+  amount?: EntryAmount | null,
 ): string {
   const start = entry.startAt.toDate()
   const end = entry.endAt.toDate()
@@ -122,6 +112,11 @@ export function csvRow(
     localDateTime(end, timeZone),
     formatElapsed(seconds),
     entry.billable ? i18n.t('reports.yes') : i18n.t('reports.no'),
+    ...(amount === undefined
+      ? []
+      : amount === null
+        ? ['', '', '']
+        : [csvMoney(amount.hourlyRateMinor), csvMoney(amount.amountMinor), amount.currency]),
   ]
     .map(csvField)
     .join(',')

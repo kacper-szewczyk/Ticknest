@@ -122,6 +122,20 @@ export function AutoStoppedChip() {
   return <Chip label={t('common.autoStopped')} color="info" variant="outlined" title={t('common.autoStoppedTitle')} />
 }
 
+// Marks an invoiced entry in reports (the invoicing feature), or one edited after it was invoiced.
+export function InvoicedChip({ number, changed }: { number: string | null; changed: boolean }) {
+  const { t } = useTranslation()
+  return (
+    <Chip
+      size="small"
+      variant="outlined"
+      color={changed ? 'warning' : 'default'}
+      label={changed ? t('invoices.reportChip.changed') : t('invoices.reportChip.invoiced')}
+      title={number ? t('invoices.reportChip.title', { number }) : undefined}
+    />
+  )
+}
+
 // Hides content visually while keeping it available to screen readers.
 const visuallyHiddenSx = {
   position: 'absolute',

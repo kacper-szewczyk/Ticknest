@@ -4,6 +4,7 @@ import {
   collection,
   collectionGroup,
   deleteDoc,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -146,6 +147,9 @@ const ENTRY_READERS: Record<Role, Outcome> = {
   owner: 'allow',
 }
 
+// Owners and managers manage clients, projects, and tasks, and read private persons' billing details.
+const CATALOG_MANAGERS = ENTRY_READERS
+
 function newEntry(userId: string, overrides: Record<string, unknown> = {}) {
   return {
     userId,
@@ -249,6 +253,103 @@ function newClient(overrides: Record<string, unknown> = {}) {
     updatedAt: serverTimestamp(),
     ...overrides,
   }
+}
+
+function companyBilling(overrides: Record<string, unknown> = {}) {
+  return {
+    buyerType: 'company',
+    legalName: 'Acme Sp. z o.o.',
+    taxIdKind: 'nip',
+    taxId: '5260250274',
+    street: 'Prosta 1',
+    postcode: '00-001',
+    city: 'Warszawa',
+    country: 'PL',
+    email: 'faktury@acme.example',
+    currency: '',
+    ...overrides,
+  }
+}
+
+const PERSON_BILLING = { buyerType: 'person', country: 'DE', currency: 'EUR' }
+
+function personDetails(overrides: Record<string, unknown> = {}) {
+  return {
+    firstName: 'Anna',
+    lastName: 'Schmidt',
+    street: 'Hauptstraße 5',
+    postcode: '10115',
+    city: 'Berlin',
+    email: 'anna@example.com',
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  }
+}
+
+/** Makes the seeded client a private person with stored details, as the app's batch would. */
+async function seedPersonClient() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    await updateDoc(doc(db, WS, 'clients', CLIENT_ID), { billing: PERSON_BILLING })
+    await setDoc(doc(db, WS, 'clientPersonBilling', CLIENT_ID), personDetails({ updatedAt: PAST }))
+  })
+}
+
+function workspaceRate(uid: string, overrides: Record<string, unknown> = {}) {
+  return {
+    level: 'workspace',
+    currency: 'PLN',
+    hourlyRateMinor: 10000,
+    updatedBy: uid,
+    updatedAt: serverTimestamp(),
+    ...overrides,
+  }
+}
+
+function rate(uid: string, target: Record<string, unknown>, overrides: Record<string, unknown> = {}) {
+  return { ...target, hourlyRateMinor: 15000, updatedBy: uid, updatedAt: serverTimestamp(), ...overrides }
+}
+
+function entryRate() {
+  return {
+    userId: MEMBER.uid,
+    clientId: CLIENT_ID,
+    projectId: null,
+    startAt: PAST,
+    durationSeconds: 3600,
+    hourlyRateMinor: 15000,
+    currency: 'PLN',
+    amountMinor: 15000,
+    source: 'client',
+    discountPercent: null,
+    updatedAt: PAST,
+  }
+}
+
+async function seedRates() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    await setDoc(doc(db, WS, 'rates', 'workspace'), { ...workspaceRate(OWNER.uid), updatedAt: PAST })
+    await setDoc(doc(db, WS, 'rates', `client_${CLIENT_ID}`), {
+      ...rate(OWNER.uid, { level: 'client', clientId: CLIENT_ID }),
+      updatedAt: PAST,
+    })
+    await setDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID), entryRate())
+  })
+}
+
+async function seedInvoicing() {
+  await env.withSecurityRulesDisabled(async (context) => {
+    const db = context.firestore() as unknown as Firestore
+    await setDoc(doc(db, WS, 'integrationSecrets', 'fakturownia'), { subdomain: 'acme', apiToken: 'secret-token' })
+    await setDoc(doc(db, WS, 'integrations', 'fakturownia'), { subdomain: 'acme', tokenLast4: 'oken' })
+    await setDoc(doc(db, WS, 'invoices', 'invoice-1'), { kind: 'vat', status: 'issued', number: 'FV 1/2026' })
+    await setDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID), {
+      invoiceId: 'invoice-1',
+      status: 'changed',
+      startAt: PAST,
+    })
+  })
 }
 
 describe('Firestore rules matrix', () => {
@@ -468,13 +569,52 @@ describe('Firestore rules matrix', () => {
     deleteDoc(doc(db, WS, 'invitations', INVITATION_ID)),
   )
 
-  matrix('create a client', OWNER_ONLY, ({ db }) => setDoc(doc(db, WS, 'clients', 'client-new'), newClient()))
+  matrix('create a client', CATALOG_MANAGERS, ({ db }) => setDoc(doc(db, WS, 'clients', 'client-new'), newClient()))
 
-  matrix('create a project', OWNER_ONLY, ({ db }) => setDoc(doc(db, WS, 'projects', 'project-new'), newProject()))
+  matrix('create a client with company billing details', CATALOG_MANAGERS, ({ db }) =>
+    setDoc(doc(db, WS, 'clients', 'client-billed'), newClient({ billing: companyBilling() })),
+  )
 
-  matrix('create a task', OWNER_ONLY, ({ db }) => setDoc(doc(db, WS, 'tasks', 'task-new'), newTask()))
+  matrix("add, change, and remove a client's billing details", CATALOG_MANAGERS, async ({ db }) => {
+    const client = doc(db, WS, 'clients', CLIENT_ID)
+    await updateDoc(client, { billing: companyBilling(), updatedAt: serverTimestamp() })
+    await updateDoc(client, {
+      billing: companyBilling({ taxIdKind: 'euVat', taxId: 'DE123456789', currency: 'EUR' }),
+      updatedAt: serverTimestamp(),
+    })
+    await updateDoc(client, { billing: deleteField(), updatedAt: serverTimestamp() })
+  })
 
-  matrix('update a client, project, and task', OWNER_ONLY, async ({ db }) => {
+  matrix('create a private-person client with their details in one batch', CATALOG_MANAGERS, ({ db }) => {
+    const batch = writeBatch(db)
+    batch.set(doc(db, WS, 'clients', 'client-person'), newClient({ billing: PERSON_BILLING }))
+    batch.set(doc(db, WS, 'clientPersonBilling', 'client-person'), personDetails())
+    return batch.commit()
+  })
+
+  matrix("read a private person's billing details", CATALOG_MANAGERS, async ({ db }) => {
+    await seedPersonClient()
+    await getDoc(doc(db, WS, 'clientPersonBilling', CLIENT_ID))
+    await getDocs(collection(db, WS, 'clientPersonBilling'))
+  })
+
+  matrix(
+    "turn a private-person client into a company, deleting the person's details",
+    CATALOG_MANAGERS,
+    async ({ db }) => {
+      await seedPersonClient()
+      const batch = writeBatch(db)
+      batch.update(doc(db, WS, 'clients', CLIENT_ID), { billing: companyBilling(), updatedAt: serverTimestamp() })
+      batch.delete(doc(db, WS, 'clientPersonBilling', CLIENT_ID))
+      await batch.commit()
+    },
+  )
+
+  matrix('create a project', CATALOG_MANAGERS, ({ db }) => setDoc(doc(db, WS, 'projects', 'project-new'), newProject()))
+
+  matrix('create a task', CATALOG_MANAGERS, ({ db }) => setDoc(doc(db, WS, 'tasks', 'task-new'), newTask()))
+
+  matrix('update a client, project, and task', CATALOG_MANAGERS, async ({ db }) => {
     await updateDoc(doc(db, WS, 'clients', CLIENT_ID), { archived: true, updatedAt: serverTimestamp() })
     await updateDoc(doc(db, WS, 'projects', PROJECT_ID_IN_WORKSPACE), {
       name: 'Renamed',
@@ -488,10 +628,103 @@ describe('Firestore rules matrix', () => {
     })
   })
 
-  matrix('delete a client, project, and task', OWNER_ONLY, async ({ db }) => {
+  matrix('delete a client, project, and task', CATALOG_MANAGERS, async ({ db }) => {
     await deleteDoc(doc(db, WS, 'tasks', TASK_ID))
     await deleteDoc(doc(db, WS, 'projects', PROJECT_ID_IN_WORKSPACE))
     await deleteDoc(doc(db, WS, 'clients', CLIENT_ID))
+  })
+
+  matrix('read billable rates and entry amounts', CATALOG_MANAGERS, async ({ db }) => {
+    await seedRates()
+    await getDoc(doc(db, WS, 'rates', 'workspace'))
+    await getDocs(collection(db, WS, 'rates'))
+    await getDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID))
+    await getDocs(collection(db, WS, 'entryRates'))
+  })
+
+  matrix('set the default currency and every kind of rate', CATALOG_MANAGERS, async ({ db, uid }) => {
+    await setDoc(doc(db, WS, 'rates', 'workspace'), workspaceRate(uid))
+    await setDoc(doc(db, WS, 'rates', `client_${CLIENT_ID}`), rate(uid, { level: 'client', clientId: CLIENT_ID }))
+    await setDoc(
+      doc(db, WS, 'rates', `project_${PROJECT_ID_IN_WORKSPACE}`),
+      rate(uid, { level: 'project', projectId: PROJECT_ID_IN_WORKSPACE }),
+    )
+    await setDoc(doc(db, WS, 'rates', `member_${MEMBER.uid}`), rate(uid, { level: 'member', userId: MEMBER.uid }))
+    await setDoc(
+      doc(db, WS, 'rates', `memberProject_${MEMBER.uid}_${PROJECT_ID_IN_WORKSPACE}`),
+      rate(uid, { level: 'memberProject', userId: MEMBER.uid, projectId: PROJECT_ID_IN_WORKSPACE }),
+    )
+  })
+
+  matrix('clear a rate', CATALOG_MANAGERS, async ({ db }) => {
+    await seedRates()
+    await deleteDoc(doc(db, WS, 'rates', `client_${CLIENT_ID}`))
+  })
+
+  matrix('set a rate under a document ID that does not match its target', DENY_ALL, ({ db, uid }) =>
+    setDoc(doc(db, WS, 'rates', 'client_other'), rate(uid, { level: 'client', clientId: CLIENT_ID })),
+  )
+
+  matrix('set a rate for a client that does not exist', DENY_ALL, async ({ db, uid }) => {
+    await setDoc(doc(db, WS, 'rates', 'client_missing'), rate(uid, { level: 'client', clientId: 'missing' }))
+  })
+
+  matrix('set a rate for a member who does not exist', DENY_ALL, ({ db, uid }) =>
+    setDoc(doc(db, WS, 'rates', 'member_nobody'), rate(uid, { level: 'member', userId: 'nobody' })),
+  )
+
+  matrix('set a negative, fractional or oversized rate', DENY_ALL, async ({ db, uid }) => {
+    const ref = doc(db, WS, 'rates', `client_${CLIENT_ID}`)
+    const target = { level: 'client', clientId: CLIENT_ID }
+    await assertFails(setDoc(ref, rate(uid, target, { hourlyRateMinor: -1 })))
+    await assertFails(setDoc(ref, rate(uid, target, { hourlyRateMinor: 150.5 })))
+    await setDoc(ref, rate(uid, target, { hourlyRateMinor: 100_000_001 }))
+  })
+
+  matrix('set a rate with unknown fields or as someone else', DENY_ALL, async ({ db, uid }) => {
+    const ref = doc(db, WS, 'rates', `client_${CLIENT_ID}`)
+    const target = { level: 'client', clientId: CLIENT_ID }
+    await assertFails(setDoc(ref, rate(uid, target, { currency: 'EUR' })))
+    await setDoc(ref, rate(uid, target, { updatedBy: MEMBER.uid }))
+  })
+
+  matrix('set a default currency that is not an upper-case ISO code', DENY_ALL, async ({ db, uid }) => {
+    await assertFails(setDoc(doc(db, WS, 'rates', 'workspace'), workspaceRate(uid, { currency: 'pln' })))
+    await setDoc(doc(db, WS, 'rates', 'workspace'), workspaceRate(uid, { currency: '' }))
+  })
+
+  matrix('write entry amounts', DENY_ALL, async ({ db }) => {
+    await seedRates()
+    await assertFails(setDoc(doc(db, WS, 'entryRates', OWNER_ENTRY_ID), entryRate()))
+    await assertFails(updateDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID), { amountMinor: 1 }))
+    await deleteDoc(doc(db, WS, 'entryRates', MEMBER_ENTRY_ID))
+  })
+
+  matrix('read the Fakturownia connection and invoices', OWNER_ONLY, async ({ db }) => {
+    await seedInvoicing()
+    await getDoc(doc(db, WS, 'integrations', 'fakturownia'))
+    await getDocs(collection(db, WS, 'invoices'))
+  })
+
+  matrix('read which entries are invoiced (`invoicedEntries`)', CATALOG_MANAGERS, async ({ db }) => {
+    await seedInvoicing()
+    await getDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID))
+    await getDocs(collection(db, WS, 'invoicedEntries'))
+  })
+
+  matrix('read the Fakturownia API token (`integrationSecrets`)', DENY_ALL, async ({ db }) => {
+    await seedInvoicing()
+    await assertFails(getDocs(collection(db, WS, 'integrationSecrets')))
+    await getDoc(doc(db, WS, 'integrationSecrets', 'fakturownia'))
+  })
+
+  matrix('write the connection, token, invoices or invoiced entries', DENY_ALL, async ({ db }) => {
+    await seedInvoicing()
+    await assertFails(setDoc(doc(db, WS, 'integrationSecrets', 'fakturownia'), { apiToken: 'stolen' }))
+    await assertFails(updateDoc(doc(db, WS, 'integrations', 'fakturownia'), { tokenLast4: 'abcd' }))
+    await assertFails(setDoc(doc(db, WS, 'invoices', 'forged'), { kind: 'vat' }))
+    await assertFails(deleteDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID)))
+    await updateDoc(doc(db, WS, 'invoicedEntries', MEMBER_ENTRY_ID), { status: 'ok' })
   })
 
   matrix('start a running timer attributed to the caller', MEMBERS, ({ db, uid }) => startTimer(db, uid, `new-${uid}`))
@@ -605,6 +838,23 @@ describe('Firestore rules matrix', () => {
   )
 
   matrix('access an unknown top-level collection', DENY_ALL, ({ db }) => getDocs(collection(db, 'admin')))
+
+  describe('MCP OAuth state, written only by Functions', () => {
+    const MCP_COLLECTIONS = ['mcpClients', 'mcpAuthRequests', 'mcpAuthCodes', 'mcpGrants']
+
+    for (const name of MCP_COLLECTIONS) {
+      matrix(`list ${name}`, DENY_ALL, ({ db }) => getDocs(collection(db, name)))
+      matrix(`write ${name}`, DENY_ALL, ({ db, uid }) => setDoc(doc(db, name, `from-${uid}`), { uid }))
+    }
+
+    matrix('read own MCP connection and its token hashes', DENY_ALL, async ({ db, uid }) => {
+      await env.withSecurityRulesDisabled(async (context) => {
+        const admin = context.firestore() as unknown as Firestore
+        await setDoc(doc(admin, 'mcpGrants', `grant-${uid}`), { uid, clientName: 'Agent', accessTokenHash: 'x' })
+      })
+      await getDoc(doc(db, 'mcpGrants', `grant-${uid}`))
+    })
+  })
 })
 
 describe('invitation reads by the invitee', () => {
@@ -847,6 +1097,91 @@ describe('boundary validation', () => {
       [
         'a client with a client-chosen createdAt',
         () => setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ createdAt: PAST })),
+      ],
+      [
+        'company billing details with an unknown field',
+        () => setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: companyBilling({ iban: 'x' }) })),
+      ],
+      [
+        'company billing details without a field',
+        () => {
+          const { email: _email, ...billing } = companyBilling()
+          return setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing }))
+        },
+      ],
+      [
+        'an unknown tax ID kind',
+        () => setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: companyBilling({ taxIdKind: 'ssn' }) })),
+      ],
+      [
+        'a tax ID when the kind is none',
+        () => setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: companyBilling({ taxIdKind: 'none' }) })),
+      ],
+      [
+        'an oversized tax ID',
+        () =>
+          setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: companyBilling({ taxId: '1'.repeat(33) }) })),
+      ],
+      [
+        'an oversized street',
+        () =>
+          setDoc(
+            doc(ownerDb(), WS, 'clients', 'c'),
+            newClient({ billing: companyBilling({ street: 'a'.repeat(201) }) }),
+          ),
+      ],
+      [
+        'a country that is not an ISO code',
+        () => setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: companyBilling({ country: 'pl' }) })),
+      ],
+      [
+        'a currency that is not an ISO code',
+        () => setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: companyBilling({ currency: 'EURO' }) })),
+      ],
+      [
+        'an unknown buyer type',
+        () =>
+          setDoc(doc(ownerDb(), WS, 'clients', 'c'), newClient({ billing: { ...PERSON_BILLING, buyerType: 'robot' } })),
+      ],
+      [
+        "a private person's address on the client, where every member could read it",
+        () =>
+          setDoc(
+            doc(ownerDb(), WS, 'clients', 'c'),
+            newClient({ billing: { ...PERSON_BILLING, street: 'Hauptstraße 5' } }),
+          ),
+      ],
+      [
+        "a person's details without their client",
+        () => setDoc(doc(ownerDb(), WS, 'clientPersonBilling', 'missing'), personDetails()),
+      ],
+      [
+        "a person's details for a company client",
+        () => setDoc(doc(ownerDb(), WS, 'clientPersonBilling', CLIENT_ID), personDetails()),
+      ],
+      [
+        "a person's details with an unknown field",
+        async () => {
+          await seedPersonClient()
+          await setDoc(doc(ownerDb(), WS, 'clientPersonBilling', CLIENT_ID), personDetails({ phone: '123' }))
+        },
+      ],
+      [
+        "a person's details with an oversized name",
+        async () => {
+          await seedPersonClient()
+          await setDoc(
+            doc(ownerDb(), WS, 'clientPersonBilling', CLIENT_ID),
+            personDetails({ lastName: 'a'.repeat(101) }),
+          )
+        },
+      ],
+      [
+        "a person's details with a client-chosen updatedAt",
+        async () => {
+          await seedPersonClient()
+          await setDoc(doc(ownerDb(), WS, 'clientPersonBilling', CLIENT_ID), personDetails({ updatedAt: PAST }))
+        },
       ],
       [
         'a project with an oversized description',

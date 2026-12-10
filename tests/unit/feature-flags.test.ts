@@ -42,3 +42,28 @@ describe('isFeatureEnabled for time off (off by default)', () => {
     expect(isFeatureEnabled('timeOff')).toBe(true)
   })
 })
+
+describe('isFeatureEnabled for the MCP server (off by default)', () => {
+  it('stays off when the flag is unset or not true', () => {
+    vi.stubEnv('VITE_FEATURE_MCP_ENABLED', '')
+    expect(isFeatureEnabled('mcp')).toBe(false)
+    vi.stubEnv('VITE_FEATURE_MCP_ENABLED', '1')
+    expect(isFeatureEnabled('mcp')).toBe(false)
+  })
+
+  it('turns on only for true', () => {
+    vi.stubEnv('VITE_FEATURE_MCP_ENABLED', 'true')
+    expect(isFeatureEnabled('mcp')).toBe(true)
+  })
+})
+
+describe('isFeatureEnabled for invoicing (off by default)', () => {
+  it('stays off unless the flag is true', () => {
+    for (const value of ['', 'false', '1', 'TRUE']) {
+      vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', value)
+      expect(isFeatureEnabled('invoicing')).toBe(false)
+    }
+    vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+    expect(isFeatureEnabled('invoicing')).toBe(true)
+  })
+})

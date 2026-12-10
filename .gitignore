@@ -15,6 +15,7 @@ functions/lib
 .env
 .env.*
 !.env.example
+!functions/.env.demo-ticknest
 .firebaserc
 .firebase/
 firebase-debug.log

@@ -7,7 +7,7 @@ import { after, beforeEach, test } from 'node:test'
 const require = createRequire(new URL('../package.json', import.meta.url))
 const { deleteApp, initializeApp } = require('firebase-admin/app')
 const { getFirestore, Timestamp } = require('firebase-admin/firestore')
-const { autoStopRunningTimers } = require('./lib/timers/autoStop.js')
+const { autoStopRunningTimers } = require('./lib/functions/src/timers/autoStop.js')
 
 const PROJECT_ID = 'demo-ticknest'
 

@@ -45,6 +45,9 @@ export default defineConfig({
       },
     }),
   ],
+  // The e2e suite runs a second dev server with other feature flags (playwright.config.ts); its own dependency cache
+  // keeps the two servers from optimizing into the same folder.
+  cacheDir: process.env.TICKNEST_VITE_CACHE_DIR || undefined,
   // `npm run measure:costs` swaps in a Firestore wrapper that counts billed reads and writes. Never set it for a build.
   resolve:
     process.env.TICKNEST_COUNT_FIRESTORE === 'true'
