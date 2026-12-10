@@ -1,5 +1,5 @@
 import type { Catalog } from './catalog'
-import { serverErrorReason } from './errors'
+import { sentErrorReason } from './errors'
 import type { WorkspaceRole } from './workspaces'
 
 /** The guided steps a new owner walks through after creating a workspace. */
@@ -69,7 +69,7 @@ export function inviteFailureKind(error: unknown): InviteFailure {
   const code = 'code' in error ? String(error.code).replace(/^functions\//, '') : ''
   if (code === 'invalid-argument') return 'invalid'
   if (code === 'already-exists') {
-    const reason = serverErrorReason(error)?.reason
+    const reason = sentErrorReason(error)
     // Functions deployed before reasons existed only tell the two apart in their English message.
     const member = reason ? reason === 'personAlreadyMember' : /member/i.test(error.message)
     return member ? 'already-member' : 'already-invited'

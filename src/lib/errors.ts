@@ -5,6 +5,15 @@ import { DEMO_SOURCE_URL } from './demo'
 export type ServerErrorReason = keyof typeof serverErrorsEn
 
 /**
+ * The `details.reason` a Cloud Function sent with an expected failure, or null. Unlike serverErrorReason it does not
+ * need the messages, so code that only compares reasons works before they load.
+ */
+export function sentErrorReason(error: unknown): string | null {
+  const reason = ((error as { details?: unknown } | null)?.details as { reason?: unknown } | null | undefined)?.reason
+  return typeof reason === 'string' ? reason : null
+}
+
+/**
  * The reason a Cloud Function sent with an expected failure (`details.reason`, see functions/src/errors.ts) and the
  * values for its message, or null for other errors, for reasons this version of the app does not know, and while the
  * messages are still loading (see src/i18n/serverErrorsNamespace.ts).
