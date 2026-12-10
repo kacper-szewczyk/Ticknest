@@ -165,6 +165,7 @@ function AccountsPanel({ onUse, disabled = false }: AccountsPanelProps) {
             <Box
               component="li"
               key={account.email}
+              data-testid="demo-account"
               sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1.5, minWidth: 0 }}
             >
               <Box id={rowId} sx={{ minWidth: 0 }}>
@@ -184,6 +185,7 @@ function AccountsPanel({ onUse, disabled = false }: AccountsPanelProps) {
                 variant="outlined"
                 aria-describedby={rowId}
                 disabled={disabled}
+                data-testid="demo-account-use"
                 onClick={() => {
                   onUse(account)
                   setAnnouncement(signingInAnnouncement(account, t))

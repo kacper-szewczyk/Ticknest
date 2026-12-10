@@ -31,7 +31,8 @@ jobs:
           github.event.workflow_run.event == 'push' &&
           github.event.workflow_run.head_repository.full_name == github.repository))
     runs-on: ubuntu-latest
-    # Add required reviewers to this environment to approve each production deploy.
+    # Deploys run without approval unless the environment has required reviewers. Add some under
+    # Settings → Environments → production to approve each deploy before it runs.
     environment: production
     # One deploy at a time; a newer pending deploy replaces an older pending one.
     concurrency:
@@ -75,6 +76,8 @@ jobs:
           VITE_DEMO_PAUSED: ${{ vars.VITE_DEMO_PAUSED }}
           VITE_FEATURE_BUDGETS_ENABLED: ${{ vars.VITE_FEATURE_BUDGETS_ENABLED }}
           VITE_FEATURE_TIME_OFF_ENABLED: ${{ vars.VITE_FEATURE_TIME_OFF_ENABLED }}
+          VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED: ${{ vars.VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED }}
+          VITE_GOOGLE_CALENDAR_CLIENT_ID: ${{ vars.VITE_GOOGLE_CALENDAR_CLIENT_ID }}
           VITE_FEATURE_INVOICING_ENABLED: ${{ vars.VITE_FEATURE_INVOICING_ENABLED }}
           # One variable turns on the MCP server (Functions) and its Connected apps card (web app).
           VITE_FEATURE_MCP_ENABLED: ${{ vars.ENABLE_MCP }}

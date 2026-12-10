@@ -10,6 +10,8 @@ import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { BudgetEditor, type MemberOption } from './BudgetEditor'
+import { useTranslation } from './i18n'
+import { BUDGETS_NAMESPACE } from './i18n/budgetsNamespace'
 import { type Budget, deleteBudget, setBudgetArchived, subscribeToBudgets } from './lib/budgets'
 import {
   type BudgetListFilters,
@@ -22,27 +24,16 @@ import {
 } from './lib/budgetForm'
 import { progressTimeZone, zonedDayString } from './lib/budgetProgress'
 import type { Catalog } from './lib/catalog'
-import { dayDate } from './lib/dates'
 import { readableError } from './lib/errors'
-import { formatBudgetMinutes } from './lib/memberBudgets'
+import { formatBudgetDay, formatBudgetMinutes } from './lib/memberBudgets'
 import { type WorkspaceMember, subscribeToWorkspaceMembers } from './lib/workspaces'
 import { EmptyText, FormMessage, SectionCard, SectionHeading, SelectField } from './ui'
-
-const PHASE_LABELS: Record<BudgetPhase, string> = {
-  active: 'Active',
-  upcoming: 'Upcoming',
-  past: 'Past',
-  archived: 'Archived',
-}
-
-function formatDay(day: string): string {
-  return dayDate(day).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
-}
 
 type EditorState = { key: number; open: boolean; budget?: Budget }
 
 // Owners and managers create, edit, archive, and delete hour budgets for workspace members.
 export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; catalog: Catalog }) {
+  const { t } = useTranslation(BUDGETS_NAMESPACE)
   const [budgets, setBudgets] = useState<Budget[] | undefined>()
   const [members, setMembers] = useState<WorkspaceMember[]>([])
   const [filters, setFilters] = useState<BudgetListFilters>({ query: '', phase: 'current' })
@@ -107,7 +98,7 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
     setNotice('')
     try {
       await setBudgetArchived(workspaceId, budget.id, archived)
-      setNotice(archived ? 'Budget archived. It no longer counts toward progress.' : 'Budget restored.')
+      setNotice(archived ? t('archivedNotice') : t('restoredNotice'))
     } catch (issue) {
       setError(readableError(issue))
     } finally {
@@ -116,18 +107,13 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
   }
 
   async function remove(budget: Budget) {
-    if (
-      !window.confirm(
-        `Permanently delete ${budget.userDisplayName}’s budget on ${budget.target.name}? This cannot be undone. Time entries are not affected.`,
-      )
-    )
-      return
+    if (!window.confirm(t('deleteConfirm', { member: budget.userDisplayName, target: budget.target.name }))) return
     setPending(true)
     setError('')
     setNotice('')
     try {
       await deleteBudget(workspaceId, budget.id)
-      setNotice('Budget deleted.')
+      setNotice(t('deletedNotice'))
     } catch (issue) {
       setError(readableError(issue))
     } finally {
@@ -147,21 +133,21 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
       <SectionHeading
         id="budgets-heading"
         level={1}
-        kicker="HOUR TARGETS"
-        title="Budgets"
+        kicker={t('kicker')}
+        title={t('title')}
         action={
-          <Button variant="contained" onClick={() => openEditor()}>
-            New budget
+          <Button variant="contained" onClick={() => openEditor()} data-testid="budgets-new">
+            {t('newBudget')}
           </Button>
         }
       />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
-        Set how many hours a member should log on a project or client. Select a budget to edit it.
+        {t('intro')}
       </Typography>
       {error && <FormMessage severity="error">{error}</FormMessage>}
       {notice && <FormMessage severity="success">{notice}</FormMessage>}
 
-      <Box component="section" aria-label="All budgets" sx={{ mt: 2.5 }}>
+      <Box component="section" aria-label={t('allBudgets')} sx={{ mt: 2.5 }}>
         <Box
           sx={{
             display: 'grid',
@@ -173,36 +159,35 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
           <TextField
             size="small"
             type="search"
-            label="Search"
-            placeholder="Member, project or client"
+            label={t('search')}
+            placeholder={t('searchPlaceholder')}
             value={filters.query}
             onChange={(event) => setFilters({ ...filters, query: event.target.value })}
             slotProps={{ inputLabel: { shrink: true } }}
           />
           <SelectField
             size="small"
-            label="Status"
+            label={t('status')}
             value={filters.phase}
             onChange={(event) => setFilters({ ...filters, phase: event.target.value as BudgetListFilters['phase'] })}
           >
-            <option value="current">Active and upcoming</option>
-            <option value="active">Active</option>
-            <option value="upcoming">Upcoming</option>
-            <option value="past">Past</option>
-            <option value="archived">Archived</option>
-            <option value="all">All</option>
+            {(['current', 'active', 'upcoming', 'past', 'archived', 'all'] as const).map((phase) => (
+              <option key={phase} value={phase}>
+                {t(`phase.${phase}`)}
+              </option>
+            ))}
           </SelectField>
         </Box>
         {budgets === undefined ? (
-          <EmptyText>Loading budgets…</EmptyText>
+          <EmptyText>{t('loading')}</EmptyText>
         ) : budgets.length === 0 ? (
-          <EmptyText>No budgets yet. Select New budget to set a member’s hour target.</EmptyText>
+          <EmptyText>{t('empty')}</EmptyText>
         ) : groups.length === 0 ? (
-          <EmptyText>No budgets match these filters.</EmptyText>
+          <EmptyText>{t('noMatches')}</EmptyText>
         ) : (
           <>
             <Typography variant="caption" color="text.secondary" component="p" role="status" sx={{ mb: 0.5 }}>
-              {visibleBudgets.length} of {budgets.length} {budgets.length === 1 ? 'budget' : 'budgets'}
+              {t('shownCount', { shown: visibleBudgets.length, count: budgets.length })}
             </Typography>
             {groups.map((group) => {
               const expanded = !collapsed.has(group.userId)
@@ -234,8 +219,8 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
                       {group.name}
                     </Typography>
                     <Typography component="span" variant="caption" color="text.secondary" sx={{ whiteSpace: 'nowrap' }}>
-                      {group.budgets.length} {group.budgets.length === 1 ? 'budget' : 'budgets'}
-                      {activeWeekly > 0 && ` · ${formatBudgetMinutes(activeWeekly)}/week active`}
+                      {t('count', { count: group.budgets.length })}
+                      {activeWeekly > 0 && ` · ${t('activePerWeek', { duration: formatBudgetMinutes(activeWeekly) })}`}
                     </Typography>
                   </ButtonBase>
                   {expanded && (
@@ -258,7 +243,7 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
         )}
         {budgets && budgets.some((budget) => !budget.archived) && (
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
-            Archive a budget to stop counting it. Archived budgets can be restored or permanently deleted.
+            {t('archiveHint')}
           </Typography>
         )}
       </Box>
@@ -267,7 +252,7 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
         {menu?.budget.archived
           ? [
               <MenuItem key="restore" disabled={pending} onClick={() => runMenuAction((b) => void archive(b, false))}>
-                Restore
+                {t('restore')}
               </MenuItem>,
               <MenuItem
                 key="delete"
@@ -275,15 +260,15 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
                 onClick={() => runMenuAction((b) => void remove(b))}
                 sx={{ color: 'error.main' }}
               >
-                Delete
+                {t('delete')}
               </MenuItem>,
             ]
           : [
               <MenuItem key="edit" onClick={() => runMenuAction((b) => openEditor(b))}>
-                Edit
+                {t('edit')}
               </MenuItem>,
               <MenuItem key="archive" disabled={pending} onClick={() => runMenuAction((b) => void archive(b, true))}>
-                Archive
+                {t('archive')}
               </MenuItem>,
             ]}
       </Menu>
@@ -316,6 +301,7 @@ function BudgetRow({
   onOpen: () => void
   onMenu: (anchor: HTMLElement) => void
 }) {
+  const { t } = useTranslation(BUDGETS_NAMESPACE)
   // The saveBudget callable refuses archived budgets, so those open only their menu.
   const editable = !budget.archived
   const details = (
@@ -324,20 +310,19 @@ function BudgetRow({
         <Typography component="span" variant="body2" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
           {budget.target.name}
         </Typography>
-        {budget.target.type === 'client' && <Chip size="small" variant="outlined" label="Client" />}
+        {budget.target.type === 'client' && <Chip size="small" variant="outlined" label={t('client')} />}
         <Chip
           size="small"
           variant={phase === 'active' ? 'filled' : 'outlined'}
           color={phase === 'active' ? 'success' : 'default'}
-          label={PHASE_LABELS[phase]}
+          label={t(`phase.${phase}`)}
         />
       </Stack>
       <Typography component="span" variant="caption" color="text.secondary" sx={{ display: 'block' }}>
-        {formatDay(budget.startDay)} – {formatDay(budget.endDay)} ·{' '}
-        {formatBudgetMinutes(weeklyMinutes(budget.weekdayMinutes))}
-        /week ({weekdaySummary(budget.weekdayMinutes)})
-        {budget.exceptions.length > 0 &&
-          ` · ${budget.exceptions.length} ${budget.exceptions.length === 1 ? 'day off' : 'days off'}`}
+        {formatBudgetDay(budget.startDay)} – {formatBudgetDay(budget.endDay)} ·{' '}
+        {t('perWeek', { duration: formatBudgetMinutes(weeklyMinutes(budget.weekdayMinutes)) })} (
+        {weekdaySummary(budget.weekdayMinutes)})
+        {budget.exceptions.length > 0 && ` · ${t('daysOffCount', { count: budget.exceptions.length })}`}
       </Typography>
     </>
   )
@@ -363,7 +348,7 @@ function BudgetRow({
         >
           {/* A hidden prefix, not an aria-label: the name keeps the visible text, for voice control users. */}
           <Box component="span" sx={visuallyHiddenSx}>
-            {`Edit ${budget.userDisplayName}’s budget: `}
+            {t('editLabel', { member: budget.userDisplayName })}
           </Box>
           {details}
         </ButtonBase>
@@ -371,7 +356,7 @@ function BudgetRow({
         <Box sx={{ flex: 1, minWidth: 0, py: 1.25, pl: 3, pr: 1 }}>{details}</Box>
       )}
       <IconButton
-        aria-label={`More actions for ${budget.userDisplayName}’s budget on ${budget.target.name}`}
+        aria-label={t('moreActions', { member: budget.userDisplayName, target: budget.target.name })}
         aria-haspopup="menu"
         onClick={(event) => onMenu(event.currentTarget)}
         sx={{ flex: '0 0 auto' }}

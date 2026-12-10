@@ -45,6 +45,7 @@ export function LanguageSelect({
       onChange={(event) => void handleChange(event)}
       disabled={disabled || loading}
       sx={sx}
+      slotProps={{ htmlInput: { 'data-testid': 'language-select' } }}
     >
       {SUPPORTED_LANGUAGES.map((option) => (
         <option key={option} value={option} lang={option}>

@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { test as base, expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS, type DemoAccountRole } from '../../functions/src/demo/accounts.ts'
+import type { WorkspaceView } from '../../src/lib/workspaceViews.ts'
 import type { PaletteId } from '../../src/palettes.ts'
 
 const run = promisify(execFile)
@@ -108,39 +109,44 @@ export async function readDocumentAs(
   return { status: response.status, fields: body.fields ?? {} }
 }
 
+/**
+ * The tests find elements by `data-testid` (see "Test ids" in CODING_STANDARDS.md), never by their text, so they
+ * pass in any interface language. Only language.spec.ts checks translated text.
+ */
+
 /** Signs in with a demo account button on the sign-in screen and waits for the workspace. */
 export async function signInAs(page: Page, role: DemoAccountRole): Promise<void> {
   const account = demoAccount(role)
   await page.goto('/')
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: account.email })
-    .getByRole('button', { name: 'Use this account' })
-    .click()
-  await expect(page.getByRole('region', { name: 'Timer' })).toBeVisible()
+  await page.getByTestId('demo-account').filter({ hasText: account.email }).getByTestId('demo-account-use').click()
+  await expect(page.getByTestId('timer')).toBeVisible()
 }
 
-/** Opens a sidebar item, through the navigation drawer on small screens. */
-export function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Opens the navigation drawer on small screens, where the sidebar is hidden; does nothing on large screens. */
+export async function openNavigation(page: Page): Promise<void> {
+  const button = page.getByTestId('nav-open')
+  if (await button.isVisible()) {
+    await button.click()
+    await expect(page.getByTestId('nav-drawer')).toBeVisible()
+  }
 }
 
-export async function navigateTo(page: Page, label: string): Promise<void> {
-  const openNavigation = page.getByRole('button', { name: 'Open navigation' })
-  if (await openNavigation.isVisible()) await openNavigation.click()
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    // The label, maybe followed by a badge ("Time-off approvals, 3 requests waiting"), but not by more letters:
-    // "Budgets" must match neither "My budgets" nor a longer label that starts with it.
-    .getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}(?!\\p{L})`, 'u') })
-    .click()
+/** The sidebar (or drawer) button that opens `view`. Only the visible copy counts: the hidden sidebar has one too. */
+export function navItem(page: Page, view: WorkspaceView) {
+  return page.getByTestId(`nav-${view}`).filter({ visible: true })
+}
+
+/** Opens a view from the sidebar, through the navigation drawer on small screens, and waits until it shows. */
+export async function navigateTo(page: Page, view: WorkspaceView): Promise<void> {
+  await openNavigation(page)
+  await navItem(page, view).click()
+  await expect(page.getByTestId('main')).toHaveAttribute('data-view', view)
 }
 
 /** Signs out from the sidebar footer, through the navigation drawer on small screens. */
 export async function signOut(page: Page): Promise<void> {
-  const openNavigation = page.getByRole('button', { name: 'Open navigation' })
-  if (await openNavigation.isVisible()) await openNavigation.click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await openNavigation(page)
+  await page.getByTestId('sign-out').filter({ visible: true }).click()
 }
 
 type Fixtures = {

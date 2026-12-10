@@ -8,6 +8,10 @@ import { defineConfig, devices } from '@playwright/test'
 const PORT = 5174
 const INVOICING_PORT = 5176
 const isCI = Boolean(process.env.CI)
+// The browser's locale, whose language the app starts in. The specs find elements by test id, so they pass in any
+// language: `E2E_LOCALE=pl-PL npm run test:e2e` runs the suite in Polish, as CI does next to the English run.
+// tests/e2e/language.spec.ts sets its own locales.
+const LOCALE = process.env.E2E_LOCALE || 'en-GB'
 
 // Specs that need the invoicing build; every other spec runs on the default build, where invoicing is off.
 const INVOICING_SPECS = /invoicing-on\.spec\.ts$/
@@ -60,7 +64,7 @@ export default defineConfig({
     baseURL: `http://127.0.0.1:${PORT}`,
     // The demo accounts work in Europe/Warsaw, so "today" in the app matches the seeded workday.
     timezoneId: 'Europe/Warsaw',
-    locale: 'en-GB',
+    locale: LOCALE,
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
   },

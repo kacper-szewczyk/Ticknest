@@ -1,5 +1,47 @@
 # Changelog
 
+## [1.63.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.62.0...ticknest-v1.63.0) (2026-12-10)
+
+
+### Features
+
+* hide Google Calendar suggestions behind a feature flag ([#393](https://github.com/kacper-szewczyk/Ticknest/issues/393)) ([e8e8f27](https://github.com/kacper-szewczyk/Ticknest/commit/e8e8f27d9f8684c4484339d4403eb6c715443b37))
+
+## [1.62.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.61.0...ticknest-v1.62.0) (2026-12-10)
+
+
+### Features
+
+* choose calendars, add keyword rules and Accept all for calendar suggestions ([#338](https://github.com/kacper-szewczyk/Ticknest/issues/338)) ([aee2b7e](https://github.com/kacper-szewczyk/Ticknest/commit/aee2b7e50ce451154435b0fc8b233dbb2a67a556))
+
+## [1.61.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.60.0...ticknest-v1.61.0) (2026-12-10)
+
+
+### Features
+
+* suggest timesheet entries from Google Calendar events ([#337](https://github.com/kacper-szewczyk/Ticknest/issues/337)) ([3198a02](https://github.com/kacper-szewczyk/Ticknest/commit/3198a0243d7e0d7537d367fc82a9ee0b8f999b40))
+
+## [1.60.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.59.1...ticknest-v1.60.0) (2026-12-10)
+
+
+### Features
+
+* send reason codes with Cloud Functions errors so the app shows them in Spanish and Polish ([#382](https://github.com/kacper-szewczyk/Ticknest/issues/382)) ([a3e350d](https://github.com/kacper-szewczyk/Ticknest/commit/a3e350d5fbac781aac2caa8cf9dec2d1e758fb3d))
+
+## [1.59.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.59.0...ticknest-v1.59.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* let the demo seed overwrite an account whose uid already exists ([#386](https://github.com/kacper-szewczyk/Ticknest/issues/386)) ([9845cf2](https://github.com/kacper-szewczyk/Ticknest/commit/9845cf2f6abbdc2e64de3b2212f6b6c7d3d61bb1))
+
+## [1.59.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.58.0...ticknest-v1.59.0) (2026-12-10)
+
+
+### Features
+
+* translate budgets, workspace settings and the workspace screen into Spanish and Polish ([#381](https://github.com/kacper-szewczyk/Ticknest/issues/381)) ([1f5ca33](https://github.com/kacper-szewczyk/Ticknest/commit/1f5ca33ede546009463af3c982d583756e8a648f))
+
 ## [1.58.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.57.0...ticknest-v1.58.0) (2026-12-08)
 
 
