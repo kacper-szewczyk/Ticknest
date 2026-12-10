@@ -1,3 +1,4 @@
+import { budgetsT } from '../i18n/budgetsNamespace'
 import type { BudgetInput } from './budgets'
 
 export const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] as const
@@ -32,30 +33,31 @@ export function calendarDayMillis(day: string): number | null {
 
 /** Mirrors the saveBudget callable's checks so the form can explain problems before saving. */
 export function validateBudgetInput(input: BudgetInput): void {
-  if (!input.userId) throw new BudgetFieldError('userId', 'Choose a workspace member.')
-  if (!input.target.id) throw new BudgetFieldError('target', 'Choose a project or a client.')
+  const t = budgetsT()
+  if (!input.userId) throw new BudgetFieldError('userId', t('validation.member'))
+  if (!input.target.id) throw new BudgetFieldError('target', t('validation.target'))
   const start = calendarDayMillis(input.startDay)
-  if (start === null) throw new BudgetFieldError('startDay', 'Enter a valid start date.')
+  if (start === null) throw new BudgetFieldError('startDay', t('validation.startDay'))
   const end = calendarDayMillis(input.endDay)
-  if (end === null) throw new BudgetFieldError('endDay', 'Enter a valid end date.')
-  if (end < start) throw new BudgetFieldError('endDay', 'The end date must be on or after the start date.')
+  if (end === null) throw new BudgetFieldError('endDay', t('validation.endDay'))
+  if (end < start) throw new BudgetFieldError('endDay', t('validation.endBeforeStart'))
   if ((end - start) / DAY_MS + 1 > MAX_BUDGET_DAYS) {
-    throw new BudgetFieldError('endDay', `A budget can span at most ${MAX_BUDGET_DAYS} days.`)
+    throw new BudgetFieldError('endDay', t('validation.tooLong', { max: MAX_BUDGET_DAYS }))
   }
   for (const weekday of WEEKDAYS) {
     const minutes = input.weekdayMinutes[weekday]
     if (!Number.isInteger(minutes) || minutes < 0 || minutes > 1440) {
-      throw new BudgetFieldError('weekdayMinutes', 'Weekday targets must be whole minutes between 0 and 1440.')
+      throw new BudgetFieldError('weekdayMinutes', t('validation.weekdayMinutes'))
     }
   }
   if (WEEKDAYS.every((weekday) => input.weekdayMinutes[weekday] === 0)) {
-    throw new BudgetFieldError('weekdayMinutes', 'Set a target above zero for at least one weekday.')
+    throw new BudgetFieldError('weekdayMinutes', t('validation.noTarget'))
   }
   for (const exception of input.exceptions) {
     const millis = calendarDayMillis(exception)
-    if (millis === null) throw new BudgetFieldError('exceptions', 'Enter valid exception dates.')
+    if (millis === null) throw new BudgetFieldError('exceptions', t('validation.exceptionInvalid'))
     if (millis < start || millis > end) {
-      throw new BudgetFieldError('exceptions', 'Exception dates must fall between the start and end dates.')
+      throw new BudgetFieldError('exceptions', t('validation.exceptionOutside'))
     }
   }
 }

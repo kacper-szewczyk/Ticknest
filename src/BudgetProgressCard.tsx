@@ -5,12 +5,12 @@ import Chip from '@mui/material/Chip'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
-import { useAppLanguage } from './i18n'
+import { useAppLanguage, useTranslation } from './i18n'
+import { BUDGETS_NAMESPACE } from './i18n/budgetsNamespace'
 import type { Budget } from './lib/budgets'
-import { WEEKDAY_LABELS } from './lib/budgetForm'
 import type { BudgetDayProgress, BudgetDayStatus, BudgetProgress } from './lib/budgetProgress'
 import { WEEKDAYS } from './lib/budgetValidation'
-import { dayDate, formatWeekLabel, shiftDayString } from './lib/dates'
+import { dayDate, formatWeekLabel, shiftDayString, weekdayName } from './lib/dates'
 import {
   budgetDayLabel,
   budgetDaysInWeek,
@@ -47,6 +47,7 @@ export function BudgetProgressCard({
   today: string
   weekStartsOn: number
 }) {
+  const { t } = useTranslation(BUDGETS_NAMESPACE)
   const language = useAppLanguage()
   const { target } = progress
   const [startDay, endDay] = budgetGroupRange(group)
@@ -70,10 +71,10 @@ export function BudgetProgressCard({
         <Typography variant="h3" id={headingId} sx={{ overflowWrap: 'anywhere' }}>
           {target.name}
         </Typography>
-        <Chip size="small" variant="outlined" label={target.type === 'client' ? 'Client' : 'Project'} />
+        <Chip size="small" variant="outlined" label={target.type === 'client' ? t('client') : t('project')} />
       </Stack>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-        {formatBudgetDay(startDay)} – {formatBudgetDay(endDay)} · {budgetGroupSchedule(group)}
+        {formatBudgetDay(startDay, language)} – {formatBudgetDay(endDay, language)} · {budgetGroupSchedule(group)}
       </Typography>
 
       <Box
@@ -89,37 +90,46 @@ export function BudgetProgressCard({
         }}
       >
         <div>
-          <dt>Today</dt>
+          <dt>{t('progress.today')}</dt>
           <dd>
             {todayProgress && todayProgress.expectedMinutes > 0
-              ? `${formatBudgetMinutes(todayProgress.actualMinutes)} of ${formatBudgetMinutes(todayProgress.expectedMinutes)}`
-              : `${formatBudgetMinutes(todayProgress?.actualMinutes ?? 0)} · no target`}
+              ? t('progress.todayOf', {
+                  actual: formatBudgetMinutes(todayProgress.actualMinutes),
+                  expected: formatBudgetMinutes(todayProgress.expectedMinutes),
+                })
+              : t('progress.todayNoTarget', { actual: formatBudgetMinutes(todayProgress?.actualMinutes ?? 0) })}
           </dd>
         </div>
         <div>
-          <dt>Running balance</dt>
+          <dt>{t('progress.balance')}</dt>
           <Box component="dd" sx={{ color: balance < 0 ? 'error.main' : balance > 0 ? 'success.main' : undefined }}>
             {formatBudgetBalance(balance)}{' '}
             <Typography component="span" variant="body2" color="text.secondary">
-              {balance < 0 ? 'behind' : balance > 0 ? 'ahead' : 'on track'}
+              {balance < 0 ? t('progress.behind') : balance > 0 ? t('progress.ahead') : t('progress.onTrack')}
             </Typography>
           </Box>
         </div>
         <div>
-          <dt>Logged to date</dt>
+          <dt>{t('progress.loggedToDate')}</dt>
           <dd>
-            {formatBudgetMinutes(progress.actualToDateMinutes)} of {formatBudgetMinutes(progress.totalExpectedMinutes)}
+            {t('progress.loggedOf', {
+              actual: formatBudgetMinutes(progress.actualToDateMinutes),
+              expected: formatBudgetMinutes(progress.totalExpectedMinutes),
+            })}
           </dd>
         </div>
       </Box>
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
-        The balance counts the days that have ended plus the time logged today; today’s target is due at midnight.
+        {t('progress.balanceNote')}
       </Typography>
       {progress.totalLeaveMinutes > 0 && (
         <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-          Approved time off lowers the target by {formatBudgetMinutes(progress.totalLeaveMinutes)}
-          {progress.leaveToDateMinutes > 0 && ` (${formatBudgetMinutes(progress.leaveToDateMinutes)} so far)`}; the
-          numbers above already leave it out.
+          {progress.leaveToDateMinutes > 0
+            ? t('progress.leaveNoteSoFar', {
+                duration: formatBudgetMinutes(progress.totalLeaveMinutes),
+                soFar: formatBudgetMinutes(progress.leaveToDateMinutes),
+              })
+            : t('progress.leaveNote', { duration: formatBudgetMinutes(progress.totalLeaveMinutes) })}
         </Typography>
       )}
 
@@ -135,7 +145,10 @@ export function BudgetProgressCard({
               {formatWeekLabel(weekStart, language)}
             </Typography>
             <Typography variant="caption" color="text.secondary">
-              {formatBudgetMinutes(weekActual)} of {formatBudgetMinutes(weekExpected)} this week
+              {t('progress.weekOf', {
+                actual: formatBudgetMinutes(weekActual),
+                expected: formatBudgetMinutes(weekExpected),
+              })}
             </Typography>
           </div>
           <Stack direction="row" spacing={1}>
@@ -145,7 +158,7 @@ export function BudgetProgressCard({
               onClick={() => setWeekStart(shiftDayString(weekStart, -7))}
               disabled={weekStart <= startDay}
             >
-              Previous week
+              {t('progress.previousWeek')}
             </Button>
             <Button
               size="small"
@@ -153,7 +166,7 @@ export function BudgetProgressCard({
               onClick={() => setWeekStart(shiftDayString(weekStart, 7))}
               disabled={shiftDayString(weekStart, 6) >= endDay}
             >
-              Next week
+              {t('progress.nextWeek')}
             </Button>
           </Stack>
         </Stack>
@@ -183,8 +196,10 @@ export function BudgetProgressCard({
 }
 
 function BudgetDayCell({ day, isToday }: { day: BudgetDayProgress; isToday: boolean }) {
+  const { t } = useTranslation(BUDGETS_NAMESPACE)
+  const language = useAppLanguage()
   const date = dayDate(day.day)
-  const weekday = WEEKDAY_LABELS[WEEKDAYS[(date.getDay() + 6) % 7]]
+  const weekday = WEEKDAYS[(date.getDay() + 6) % 7]
   const style = STATUS_STYLES[day.status]
   return (
     <Box
@@ -201,11 +216,11 @@ function BudgetDayCell({ day, isToday }: { day: BudgetDayProgress; isToday: bool
       }}
     >
       <Typography variant="caption" color="text.secondary" noWrap>
-        <abbr title={weekday.long} style={{ textDecoration: 'none' }}>
-          {weekday.short}
+        <abbr title={weekdayName(weekday, 'long', language)} style={{ textDecoration: 'none' }}>
+          {weekdayName(weekday, 'short', language)}
         </abbr>{' '}
         {date.getDate()}
-        {isToday && ' · Today'}
+        {isToday && ` · ${t('day.today')}`}
       </Typography>
       <Typography variant="body2" sx={{ fontWeight: 650 }}>
         {formatBudgetMinutes(day.actualMinutes)}
@@ -219,7 +234,7 @@ function BudgetDayCell({ day, isToday }: { day: BudgetDayProgress; isToday: bool
       </Typography>
       {day.leaveFraction > 0 && day.status !== 'time-off' && (
         <Typography variant="caption" color="text.secondary">
-          {day.leaveFraction < 1 ? 'Half day off' : 'Time off'} · −{formatBudgetMinutes(day.leaveMinutes)}
+          {day.leaveFraction < 1 ? t('day.halfDayOff') : t('day.timeOff')} · −{formatBudgetMinutes(day.leaveMinutes)}
         </Typography>
       )}
     </Box>
