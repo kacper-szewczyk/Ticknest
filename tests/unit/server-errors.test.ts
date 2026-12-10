@@ -1,14 +1,16 @@
 // Cloud Functions send `details.reason` with expected failures; the web app shows them in the user's language.
 import { afterEach, describe, expect, it } from 'vitest'
-import { ERROR_MESSAGES, appError } from '../../functions/src/errors'
+import { ERROR_MESSAGES, errorMessage, type ErrorReason, type ErrorValues } from '../../functions/src/errorMessages'
 import { changeAppLanguage } from '../../src/i18n'
 import { readableError, serverErrorReason } from '../../src/lib/errors'
 import en from '../../src/locales/en.json'
 
-/** What the Firebase client SDK throws for a failed callable: the HttpsError's code, message and details. */
-function callableFailure(...args: Parameters<typeof appError>): Error {
-  const error = appError(...args)
-  return Object.assign(new Error(error.message), { code: `functions/${error.code}`, details: error.details })
+/** What the Firebase client SDK throws for a failed callable: appError's code, message and details. */
+function callableFailure(code: string, reason: ErrorReason, values: ErrorValues = {}): Error {
+  return Object.assign(new Error(errorMessage(reason, values)), {
+    code: `functions/${code}`,
+    details: { ...values, reason },
+  })
 }
 
 describe('server error reasons', () => {
@@ -20,10 +22,8 @@ describe('server error reasons', () => {
     expect(en.serverErrors).toEqual(ERROR_MESSAGES)
   })
 
-  it('sends the reason and the placeholder values, with the English message as a fallback', () => {
-    const error = appError('invalid-argument', 'budgetTooLong', { max: 731 })
-    expect(error.message).toBe('A budget can span at most 731 days.')
-    expect(error.details).toEqual({ reason: 'budgetTooLong', max: 731 })
+  it('fills the placeholders of the English message, the fallback for older clients', () => {
+    expect(errorMessage('budgetTooLong', { max: 731 })).toBe('A budget can span at most 731 days.')
   })
 
   it('shows the reason in the active language', async () => {
