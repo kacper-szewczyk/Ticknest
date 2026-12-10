@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.59.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.59.0...ticknest-v1.59.1) (2026-12-10)
+
+
+### Bug Fixes
+
+* let the demo seed overwrite an account whose uid already exists ([#386](https://github.com/kacper-szewczyk/Ticknest/issues/386)) ([9845cf2](https://github.com/kacper-szewczyk/Ticknest/commit/9845cf2f6abbdc2e64de3b2212f6b6c7d3d61bb1))
+
 ## [1.59.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.58.0...ticknest-v1.59.0) (2026-12-10)
 
 
