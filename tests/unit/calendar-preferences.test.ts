@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('../../src/lib/firebase', () => ({ db: {} }))
 
@@ -148,6 +148,17 @@ describe('withSeriesWork', () => {
 })
 
 describe('isGoogleCalendarAvailable', () => {
+  beforeEach(() => {
+    vi.stubEnv('VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED', 'true')
+  })
+
+  it('is hidden while the feature flag is off', () => {
+    vi.stubEnv('VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED', 'false')
+    vi.stubEnv('VITE_GOOGLE_CALENDAR_CLIENT_ID', 'client.apps.googleusercontent.com')
+    vi.stubEnv('VITE_DEMO_MODE', 'false')
+    expect(isGoogleCalendarAvailable()).toBe(false)
+  })
+
   it('is hidden without an OAuth client ID', () => {
     vi.stubEnv('VITE_GOOGLE_CALENDAR_CLIENT_ID', '  ')
     expect(isGoogleCalendarAvailable()).toBe(false)
