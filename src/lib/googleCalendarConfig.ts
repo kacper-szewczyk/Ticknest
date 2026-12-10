@@ -1,5 +1,5 @@
-// Whether Google Calendar suggestions are set up. Kept apart from ./googleCalendar so the always-loaded Timesheet and
-// Settings can check it without downloading the Google sign-in and Calendar API code.
+// Whether Google Calendar suggestions are set up. Kept apart from `googleCalendar.ts`, so screens that only need to
+// know whether to show the feature do not pull the Calendar API code into the first page load.
 
 /** The OAuth client ID the instance owner created for Calendar access; empty when the feature is not set up. */
 export function googleCalendarClientId(): string {

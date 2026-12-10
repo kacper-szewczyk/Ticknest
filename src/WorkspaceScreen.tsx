@@ -928,7 +928,12 @@ export function WorkspaceScreen({ user }: { user: User }) {
                 <LanguagePanel user={user} />
                 {isGoogleCalendarAvailable() && (
                   <Suspense fallback={null}>
-                    <GoogleCalendarPanel key={activeWorkspace.id} user={user} workspaceId={activeWorkspace.id} />
+                    <GoogleCalendarPanel
+                      key={activeWorkspace.id}
+                      user={user}
+                      workspaceId={activeWorkspace.id}
+                      catalog={catalog}
+                    />
                   </Suspense>
                 )}
                 {mcpEnabled && (
