@@ -1,11 +1,13 @@
 {
   "name": "tickness",
   "description": "Claude Code plugins for Tickness, the open-source time tracker.",
-  "owner": { "name": "Kacper Szewczyk" },
+  "owner": {
+    "name": "Kacper Szewczyk"
+  },
   "plugins": [
     {
       "name": "tickness",
-      "source": "./",
+      "source": "./plugins/tickness",
       "description": "Deploy Tickness to your own Firebase project with /deploy-tickness."
     }
   ]

@@ -2,7 +2,7 @@
 
 This file is a runbook for a coding agent (Claude Code, Cursor, Codex and others) that is asked to "deploy Tickness". Follow it from a fresh clone of this repository to a running Tickness in the user's own Firebase project. The web app is served from Firebase Hosting.
 
-In Claude Code, `/deploy-tickness` runs this file as a skill (`.claude/skills/deploy-tickness/SKILL.md`). The same skill ships as the `tickness` Claude Code plugin (`.claude-plugin/`), which clones the repository first when it runs outside a clone. People who deploy by hand can run the guided `npm run setup` instead. It does the same steps interactively (see [Guided setup](docs/operations.md#guided-setup)). This file lists the same steps as non-interactive commands, because an agent usually cannot answer the script's prompts.
+In Claude Code, `/deploy-tickness` runs this file as a skill (`.claude/skills/deploy-tickness/SKILL.md`). A copy of the same skill ships as the `tickness` Claude Code plugin (`plugins/tickness/`, kept identical by `tests/unit/deploy-doc.test.ts`), which clones the repository first when it runs outside a clone. People who deploy by hand can run the guided `npm run setup` instead. It does the same steps interactively (see [Guided setup](docs/operations.md#guided-setup)). This file lists the same steps as non-interactive commands, because an agent usually cannot answer the script's prompts.
 
 ## Rules for the agent
 

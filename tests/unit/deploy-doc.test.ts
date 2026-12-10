@@ -50,26 +50,25 @@ describe('DEPLOY.md', () => {
   })
 })
 
-// The tickness Claude Code plugin ships the same SKILL.md as the project skill, so there is
-// one copy of the skill. These checks fail when the plugin stops pointing at it.
+// The tickness Claude Code plugin lives in plugins/tickness, so an install copies only the plugin and not the app's
+// package.json. It carries its own copy of the /deploy-tickness skill, because an installed plugin cannot read files
+// outside its folder. These checks fail when the copy drifts from .claude/skills/deploy-tickness/SKILL.md.
 describe('tickness Claude Code plugin', () => {
-  const plugin = JSON.parse(readRepoFile('.claude-plugin/plugin.json')) as {
-    name: string
-    skills: string
-  }
+  const plugin = JSON.parse(readRepoFile('plugins/tickness/.claude-plugin/plugin.json')) as { name: string }
   const marketplace = JSON.parse(readRepoFile('.claude-plugin/marketplace.json')) as {
     name: string
     plugins: { name: string; source: string }[]
   }
 
-  it('loads the project skill from .claude/skills/deploy-tickness', () => {
-    expect(plugin.skills).toBe('./.claude/skills/deploy-tickness')
-    const skill = readRepoFile(`${plugin.skills.slice(2)}/SKILL.md`)
-    expect(skill).toMatch(/^name: deploy-tickness$/m)
+  it('ships the project skill unchanged, apart from the deeper link to DEPLOY.md', () => {
+    const projectSkill = readRepoFile('.claude/skills/deploy-tickness/SKILL.md')
+    const pluginSkill = readRepoFile('plugins/tickness/skills/deploy-tickness/SKILL.md')
+    expect(pluginSkill).toContain('(../../../../DEPLOY.md)')
+    expect(pluginSkill).toBe(projectSkill.replace('(../../../DEPLOY.md)', '(../../../../DEPLOY.md)'))
   })
 
-  it('is listed by the marketplace with the repository root as its source', () => {
-    expect(marketplace.plugins).toEqual([expect.objectContaining({ name: plugin.name, source: './' })])
+  it('is listed by the marketplace from its own folder', () => {
+    expect(marketplace.plugins).toEqual([expect.objectContaining({ name: plugin.name, source: './plugins/tickness' })])
   })
 
   it('has the install commands in the README', () => {
