@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.63.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.62.0...ticknest-v1.63.0) (2026-12-10)
+
+
+### Features
+
+* hide Google Calendar suggestions behind a feature flag ([#393](https://github.com/kacper-szewczyk/Ticknest/issues/393)) ([e8e8f27](https://github.com/kacper-szewczyk/Ticknest/commit/e8e8f27d9f8684c4484339d4403eb6c715443b37))
+
 ## [1.62.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.61.0...ticknest-v1.62.0) (2026-12-10)
 
 
