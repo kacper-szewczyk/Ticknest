@@ -883,10 +883,25 @@ function toFirestoreData(data: Record<string, DemoFieldValue>): Record<string, u
   return Object.fromEntries(Object.entries(data).map(([field, value]) => [field, toFirestoreValue(value)]))
 }
 
+/**
+ * Creates `user`, or overwrites it if its uid already exists. The Admin SDK resends a request whose connection was reset, so on a
+ * busy Auth server a createUser that went through can be sent twice and the second one fails with
+ * `auth/uid-already-exists`. The account then exists, so setting its fields gives the same result as creating it.
+ */
+async function createOrUpdateUser(auth: Auth, user: DemoAuthUser): Promise<void> {
+  try {
+    await auth.createUser(user)
+  } catch (error) {
+    if ((error as { code?: unknown }).code !== 'auth/uid-already-exists') throw error
+    const { uid, ...fields } = user
+    await auth.updateUser(uid, fields)
+  }
+}
+
 /** Creates the Auth users and writes the documents. Expects an empty project: run it after the wipe. */
 export async function writeDemoData(auth: Auth, db: Firestore, data: DemoData): Promise<void> {
   for (const user of data.users) {
-    await auth.createUser(user)
+    await createOrUpdateUser(auth, user)
   }
   for (let start = 0; start < data.documents.length; start += BATCH_SIZE) {
     const batch = db.batch()
