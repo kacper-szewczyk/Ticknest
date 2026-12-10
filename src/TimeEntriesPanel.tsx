@@ -18,6 +18,7 @@ import { dayDate, formatElapsed, formatWeekLabel, localDayString, shiftDayString
 import { saveCalendarPreferences, withSeriesWork } from './lib/calendarPreferences'
 import { readableError } from './lib/errors'
 import { isGoogleCalendarAvailable } from './lib/googleCalendarConfig'
+import { testIdProps } from './lib/testIds'
 import { type TimeEntry, continueTimer, deleteTimeEntry, subscribeToEntriesForRange } from './lib/timeEntries'
 import {
   entrySeconds,
@@ -211,7 +212,11 @@ export function TimeEntriesPanel({
         }
       />
       {error && <FormMessage severity="error">{error}</FormMessage>}
-      {notice && <FormMessage severity="success">{notice}</FormMessage>}
+      {notice && (
+        <FormMessage severity="success" testId="entries-notice">
+          {notice}
+        </FormMessage>
+      )}
       {/* The week total and day list tick every second while a timer runs, so they are not live regions; this short
           message changes only when the week or its number of entries does. */}
       <LiveStatus>
@@ -260,7 +265,11 @@ export function TimeEntriesPanel({
             {t('entries.entriesThisWeek', { count: entries.length })}
           </Typography>
           {daysWithEntries.length > 0 && (
-            <Button size="small" onClick={() => setExpandedDays(new Set(isAllExpanded ? [] : daysWithEntries))}>
+            <Button
+              size="small"
+              onClick={() => setExpandedDays(new Set(isAllExpanded ? [] : daysWithEntries))}
+              data-testid={isAllExpanded ? 'entries-collapse-all' : 'entries-expand-all'}
+            >
               {isAllExpanded ? t('entries.collapseAll') : t('entries.expandAll')}
             </Button>
           )}
@@ -308,6 +317,7 @@ export function TimeEntriesPanel({
                   <Box
                     component="article"
                     key={entry.id}
+                    data-testid="entry-row"
                     sx={{
                       display: 'grid',
                       gridTemplateColumns: { xs: '54px minmax(0, 1fr) auto', sm: '78px minmax(0, 1fr) auto auto' },
@@ -336,7 +346,12 @@ export function TimeEntriesPanel({
                       </Typography>
                     </Box>
                     <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
-                      <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                      <Typography
+                        variant="body2"
+                        noWrap
+                        data-testid={entry.description ? 'entry-description' : 'entry-untitled'}
+                        sx={{ fontWeight: 600 }}
+                      >
                         {entry.description || t('common.untitledEntry')}
                       </Typography>
                       <Typography variant="caption" color="text.secondary" noWrap>
@@ -345,7 +360,11 @@ export function TimeEntriesPanel({
                         {entry.userId !== user.uid && ` · ${t('entries.workspaceMember')}`}
                       </Typography>
                     </Box>
-                    <Typography variant="body2" sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 650 }}>
+                    <Typography
+                      variant="body2"
+                      data-testid="entry-duration"
+                      sx={{ fontVariantNumeric: 'tabular-nums', fontWeight: 650 }}
+                    >
                       {formatElapsed(secondsFor(entry))}
                     </Typography>
                     <Stack
@@ -373,6 +392,7 @@ export function TimeEntriesPanel({
                         size="small"
                         onClick={() => openEditor(weekDay, entry)}
                         disabled={pending || entry.endAt === null}
+                        data-testid="entry-edit"
                       >
                         {t('entries.edit')}
                       </Button>
@@ -381,6 +401,7 @@ export function TimeEntriesPanel({
                         color="error"
                         onClick={() => void handleDelete(entry)}
                         disabled={pending || entry.endAt === null}
+                        data-testid="entry-delete"
                       >
                         {t('entries.delete')}
                       </Button>
@@ -394,6 +415,7 @@ export function TimeEntriesPanel({
       <SpeedDial
         ariaLabel={t('entries.addTime')}
         icon={<SpeedDialIcon />}
+        FabProps={testIdProps('entries-add-time')}
         sx={{ position: 'fixed', right: { xs: 16, sm: 32 }, bottom: { xs: 16, sm: 32 } }}
       >
         <SpeedDialAction
@@ -402,7 +424,10 @@ export function TimeEntriesPanel({
               <path d="M4 7h16M4 12h10M4 17h7M17 14v6M14 17h6" />
             </NavIcon>
           }
-          slotProps={{ tooltip: { title: t('entries.addManualEntry'), open: true } }}
+          slotProps={{
+            tooltip: { title: t('entries.addManualEntry'), open: true },
+            fab: testIdProps('entries-add-manual'),
+          }}
           onClick={() => openEditor(weekDays.includes(today) ? today : weekStart)}
         />
       </SpeedDial>

@@ -11,6 +11,7 @@ import {
   type QueryConstraint,
 } from 'firebase/firestore'
 import { db } from './firebase'
+import type { EntryAmount } from './amounts'
 import type { TimeEntry } from './timeEntries'
 import {
   csvHeader,
@@ -57,11 +58,13 @@ export async function streamReportCsv(
   filters: ReportFilters,
   timeZone: string,
   members: readonly ReportMember[],
+  /** Entry amounts (owners and managers, the invoicing feature); adds the Rate, Amount and Currency columns. */
+  amounts: ReadonlyMap<string, EntryAmount> | undefined,
   onChunk: (chunk: string, rowCount: number) => Promise<void>,
   onProgress: (rows: number) => void,
 ): Promise<number> {
   const timezone = timeZone || 'UTC'
-  await onChunk(`\uFEFF${csvHeader(timezone)}\r\n`, 0)
+  await onChunk(`\uFEFF${csvHeader(timezone, amounts !== undefined)}\r\n`, 0)
 
   let cursor: QueryDocumentSnapshot | undefined
   let totalRows = 0
@@ -73,7 +76,8 @@ export async function streamReportCsv(
     for (const document of snapshot.docs) {
       const entry = toEntry(document)
       if (entry.endAt === null || !matchesFilters(entry, filters)) continue
-      lines.push(csvRow({ ...entry, endAt: entry.endAt }, timezone, reportUserName(entry, members)))
+      const amount = amounts ? (amounts.get(entry.id) ?? null) : undefined
+      lines.push(csvRow({ ...entry, endAt: entry.endAt }, timezone, reportUserName(entry, members), amount))
     }
     if (lines.length > 0) {
       totalRows += lines.length

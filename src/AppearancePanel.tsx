@@ -43,7 +43,7 @@ export function AppearancePanel({ user }: { user: User }) {
   }
 
   return (
-    <SectionCard labelledBy="appearance-heading">
+    <SectionCard labelledBy="appearance-heading" testId="appearance-settings">
       <SectionHeading id="appearance-heading" kicker={t('appearance.kicker')} title={t('appearance.title')} />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
         {t('appearance.intro')}

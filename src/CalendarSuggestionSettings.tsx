@@ -8,6 +8,7 @@ import Typography from '@mui/material/Typography'
 import type { User } from 'firebase/auth'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { useTranslation } from './i18n'
+import { CALENDAR_NAMESPACE } from './i18n/calendarNamespace'
 import type { Catalog } from './lib/catalog'
 import { calendarErrorMessage } from './lib/calendarErrors'
 import {
@@ -34,7 +35,7 @@ import { WorkPicker } from './WorkPicker'
 type Props = { user: User; workspaceId: string; preferences: CalendarPreferences }
 
 function useSavePreferences({ user, workspaceId }: Pick<Props, 'user' | 'workspaceId'>) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(CALENDAR_NAMESPACE)
   const [pending, setPending] = useState(false)
   const [message, setMessage] = useState<{ severity: 'success' | 'error'; text: string } | null>(null)
 
@@ -47,7 +48,7 @@ function useSavePreferences({ user, workspaceId }: Pick<Props, 'user' | 'workspa
       return true
     } catch (saveError) {
       console.error('Could not save the calendar settings.', saveError instanceof Error ? saveError.name : '')
-      setMessage({ severity: 'error', text: t('calendar.settings.saveFailed') })
+      setMessage({ severity: 'error', text: t('settings.saveFailed') })
       return false
     } finally {
       setPending(false)
@@ -63,7 +64,7 @@ type ListState =
 
 /** Chooses which of the user's Google calendars are suggested from. Only the chosen IDs are stored. */
 export function CalendarPicker({ user, workspaceId, preferences }: Props) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(CALENDAR_NAMESPACE)
   const token = useCalendarToken()
   const [listState, setListState] = useState<ListState | null>(null)
   // Null until the user changes a box, so the stored choice shows until then.
@@ -116,34 +117,34 @@ export function CalendarPicker({ user, workspaceId, preferences }: Props) {
     // Keep the calendar list's order, so suggestions from the primary calendar win duplicates.
     const ordered = calendars.map((calendar) => calendar.id).filter((id) => selected.includes(id))
     const calendarIds = ordered.length === 1 && ordered[0] === primaryId ? [] : ordered
-    if (await save({ ...preferences, calendarIds }, t('calendar.settings.calendarsSaved'))) setDraft(null)
+    if (await save({ ...preferences, calendarIds }, t('settings.calendarsSaved'))) setDraft(null)
   }
 
   return (
     <Box component="section" aria-labelledby="calendar-picker-heading" sx={{ mt: 3 }}>
       <Typography id="calendar-picker-heading" component="h3" variant="subtitle2" sx={{ fontWeight: 650 }}>
-        {t('calendar.settings.calendarsTitle')}
+        {t('settings.calendarsTitle')}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1, lineHeight: 1.6 }}>
-        {t('calendar.settings.calendarsIntro', { max: MAX_CALENDARS })}
+        {t('settings.calendarsIntro', { max: MAX_CALENDARS })}
       </Typography>
       {connectError && <FormMessage severity="error">{connectError}</FormMessage>}
       {message && <FormMessage severity={message.severity}>{message.text}</FormMessage>}
       {!token ? (
         <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
           <Typography variant="body2" color="text.secondary">
-            {t('calendar.settings.calendarsReconnect')}
+            {t('settings.calendarsReconnect')}
           </Typography>
           <Button variant="outlined" size="small" onClick={() => void reconnect()}>
-            {t('calendar.suggestions.reconnect')}
+            {t('suggestions.reconnect')}
           </Button>
         </Stack>
       ) : !current ? (
-        <EmptyText>{t('calendar.settings.calendarsLoading')}</EmptyText>
+        <EmptyText>{t('settings.calendarsLoading')}</EmptyText>
       ) : current.status === 'failed' ? (
         <FormMessage severity="error">{current.message}</FormMessage>
       ) : calendars.length === 0 ? (
-        <EmptyText>{t('calendar.settings.calendarsEmpty')}</EmptyText>
+        <EmptyText>{t('settings.calendarsEmpty')}</EmptyText>
       ) : (
         <>
           <Box role="group" aria-labelledby="calendar-picker-heading" sx={{ display: 'grid' }}>
@@ -160,9 +161,7 @@ export function CalendarPicker({ user, workspaceId, preferences }: Props) {
                       onChange={(event) => toggle(calendar.id, event.target.checked)}
                     />
                   }
-                  label={
-                    calendar.primary ? t('calendar.settings.primaryCalendar', { name: calendar.name }) : calendar.name
-                  }
+                  label={calendar.primary ? t('settings.primaryCalendar', { name: calendar.name }) : calendar.name}
                   sx={{ '& .MuiFormControlLabel-label': { overflowWrap: 'anywhere' } }}
                 />
               )
@@ -170,7 +169,7 @@ export function CalendarPicker({ user, workspaceId, preferences }: Props) {
           </Box>
           {selected.length === 0 && (
             <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-              {t('calendar.settings.calendarsNoneChosen')}
+              {t('settings.calendarsNoneChosen')}
             </Typography>
           )}
           <Button
@@ -180,7 +179,7 @@ export function CalendarPicker({ user, workspaceId, preferences }: Props) {
             onClick={() => void handleSave()}
             disabled={pending || draft === null || selected.length === 0}
           >
-            {t('calendar.settings.calendarsSave')}
+            {t('settings.calendarsSave')}
           </Button>
         </>
       )}
@@ -190,7 +189,7 @@ export function CalendarPicker({ user, workspaceId, preferences }: Props) {
 
 /** Keywords that pre-fill a project and task for events with no remembered recurring-event project. */
 export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: Props & { catalog: Catalog }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(CALENDAR_NAMESPACE)
   const [keyword, setKeyword] = useState('')
   const [work, setWork] = useState<WorkDetails>(() => workDetails(null))
   const [formError, setFormError] = useState('')
@@ -203,19 +202,19 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
     event.preventDefault()
     setFormError('')
     if (!normalizeKeyword(keyword)) {
-      setFormError(t('calendar.settings.keywordRequired'))
+      setFormError(t('settings.keywordRequired'))
       return
     }
     if (!work.projectId) {
-      setFormError(t('calendar.settings.keywordProjectRequired'))
+      setFormError(t('settings.keywordProjectRequired'))
       return
     }
     const keywordRules = withKeywordRule(rules, { keyword, projectId: work.projectId, taskId: work.taskId })
     if (!keywordRules) {
-      setFormError(t('calendar.settings.keywordLimit', { max: MAX_KEYWORD_RULES }))
+      setFormError(t('settings.keywordLimit', { max: MAX_KEYWORD_RULES }))
       return
     }
-    if (await save({ ...preferences, keywordRules }, t('calendar.settings.keywordSaved'))) {
+    if (await save({ ...preferences, keywordRules }, t('settings.keywordSaved'))) {
       setKeyword('')
       setWork(workDetails(null))
     }
@@ -224,21 +223,21 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
   async function remove(index: number) {
     await save(
       { ...preferences, keywordRules: rules.filter((_, ruleIndex) => ruleIndex !== index) },
-      t('calendar.settings.keywordRemoved'),
+      t('settings.keywordRemoved'),
     )
   }
 
   return (
     <Box component="section" aria-labelledby="keyword-rules-heading" sx={{ mt: 3 }}>
       <Typography id="keyword-rules-heading" component="h3" variant="subtitle2" sx={{ fontWeight: 650 }}>
-        {t('calendar.settings.keywordsTitle')}
+        {t('settings.keywordsTitle')}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5, mb: 1, lineHeight: 1.6 }}>
-        {t('calendar.settings.keywordsIntro')}
+        {t('settings.keywordsIntro')}
       </Typography>
       {message && <FormMessage severity={message.severity}>{message.text}</FormMessage>}
       {rules.length === 0 ? (
-        <EmptyText>{t('calendar.settings.keywordsEmpty')}</EmptyText>
+        <EmptyText>{t('settings.keywordsEmpty')}</EmptyText>
       ) : (
         <Box component="ul" aria-labelledby="keyword-rules-heading" sx={{ listStyle: 'none', m: 0, p: 0 }}>
           {rules.map((rule, index) => {
@@ -247,7 +246,7 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
               ? details.taskName
                 ? `${details.projectName} · ${details.taskName}`
                 : details.projectName
-              : t('calendar.settings.keywordArchived')
+              : t('settings.keywordArchived')
             return (
               <Box
                 component="li"
@@ -263,16 +262,16 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
                 }}
               >
                 <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
-                  {t('calendar.settings.keywordRule', { keyword: rule.keyword, target })}
+                  {t('settings.keywordRule', { keyword: rule.keyword, target })}
                 </Typography>
                 <Button
                   size="small"
                   color="error"
                   onClick={() => void remove(index)}
                   disabled={pending}
-                  aria-label={t('calendar.settings.keywordRemoveLabel', { keyword: rule.keyword })}
+                  aria-label={t('settings.keywordRemoveLabel', { keyword: rule.keyword })}
                 >
-                  {t('calendar.settings.keywordRemove')}
+                  {t('settings.keywordRemove')}
                 </Button>
               </Box>
             )
@@ -282,7 +281,7 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
       <Box
         component="form"
         onSubmit={(event) => void handleAdd(event)}
-        aria-label={t('calendar.settings.keywordAddLabel')}
+        aria-label={t('settings.keywordAddLabel')}
         sx={{
           display: 'grid',
           gridTemplateColumns: { xs: 'minmax(0, 1fr)', md: 'minmax(0, 1fr) minmax(0, 1.4fr) auto' },
@@ -293,7 +292,7 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
       >
         <TextField
           size="small"
-          label={t('calendar.settings.keywordLabel')}
+          label={t('settings.keywordLabel')}
           value={keyword}
           onChange={(event) => setKeyword(event.target.value)}
           disabled={pending || isFull}
@@ -307,12 +306,12 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
           disabled={pending || isFull}
         />
         <Button type="submit" variant="outlined" disabled={pending || isFull} sx={{ minHeight: 40 }}>
-          {t('calendar.settings.keywordAdd')}
+          {t('settings.keywordAdd')}
         </Button>
       </Box>
       {formError && <FormMessage severity="error">{formError}</FormMessage>}
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.75 }}>
-        {t('calendar.settings.keywordCount', { count: rules.length, max: MAX_KEYWORD_RULES })}
+        {t('settings.keywordCount', { count: rules.length, max: MAX_KEYWORD_RULES })}
       </Typography>
     </Box>
   )

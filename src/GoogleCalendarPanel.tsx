@@ -6,6 +6,7 @@ import type { User } from 'firebase/auth'
 import { useEffect, useState } from 'react'
 import { CalendarPicker, KeywordRulesEditor } from './CalendarSuggestionSettings'
 import { Trans, useTranslation } from './i18n'
+import { CALENDAR_NAMESPACE } from './i18n/calendarNamespace'
 import type { Catalog } from './lib/catalog'
 import { calendarErrorMessage } from './lib/calendarErrors'
 import { deleteCalendarPreferences, saveCalendarPreferences } from './lib/calendarPreferences'
@@ -30,7 +31,8 @@ export function GoogleCalendarPanel({
   workspaceId: string
   catalog: Catalog
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(CALENDAR_NAMESPACE)
+  const { t: tCommon } = useTranslation()
   const preferences = useCalendarPreferences(workspaceId, user.uid)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -56,7 +58,7 @@ export function GoogleCalendarPanel({
   }
 
   async function handleDisconnect() {
-    if (!window.confirm(t('calendar.settings.confirmDisconnect'))) return
+    if (!window.confirm(t('settings.confirmDisconnect'))) return
     setPending(true)
     setError('')
     setOutcome(null)
@@ -69,7 +71,7 @@ export function GoogleCalendarPanel({
         'Could not disconnect Google Calendar.',
         disconnectError instanceof Error ? disconnectError.name : '',
       )
-      setError(t('calendar.settings.disconnectFailed'))
+      setError(t('settings.disconnectFailed'))
     } finally {
       setPending(false)
     }
@@ -77,26 +79,21 @@ export function GoogleCalendarPanel({
 
   return (
     <SectionCard labelledBy="google-calendar-heading">
-      <SectionHeading
-        id="google-calendar-heading"
-        kicker={t('calendar.settings.kicker')}
-        title={t('calendar.settings.title')}
-      />
+      <SectionHeading id="google-calendar-heading" kicker={t('settings.kicker')} title={t('settings.title')} />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 2, lineHeight: 1.6 }}>
-        {t('calendar.settings.intro')}
+        {t('settings.intro')}
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 2.5, lineHeight: 1.6 }}>
-        {t('calendar.settings.privacy')}
+        {t('settings.privacy')}
       </Typography>
       {error && <FormMessage severity="error">{error}</FormMessage>}
-      {outcome === 'connected' && <FormMessage severity="success">{t('calendar.settings.connected')}</FormMessage>}
-      {outcome === 'disconnected' && (
-        <FormMessage severity="success">{t('calendar.settings.disconnected')}</FormMessage>
-      )}
+      {outcome === 'connected' && <FormMessage severity="success">{t('settings.connected')}</FormMessage>}
+      {outcome === 'disconnected' && <FormMessage severity="success">{t('settings.disconnected')}</FormMessage>}
       {outcome === 'disconnectedLocally' && (
         <FormMessage severity="success">
           <Trans
-            i18nKey="calendar.settings.disconnectedLocally"
+            ns={CALENDAR_NAMESPACE}
+            i18nKey="settings.disconnectedLocally"
             components={{
               link: <Link href={GOOGLE_CONNECTIONS_URL} target="_blank" rel="noopener noreferrer" />,
             }}
@@ -106,14 +103,14 @@ export function GoogleCalendarPanel({
       <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ alignItems: { sm: 'center' } }}>
         <Typography variant="body2" sx={{ fontWeight: 600 }}>
           {preferences === undefined
-            ? t('common.loading')
+            ? tCommon('common.loading')
             : isConnected
-              ? t('calendar.settings.statusConnected')
-              : t('calendar.settings.statusDisconnected')}
+              ? t('settings.statusConnected')
+              : t('settings.statusDisconnected')}
         </Typography>
         {isConnected ? (
           <Button variant="outlined" color="error" onClick={() => void handleDisconnect()} disabled={pending}>
-            {t('calendar.settings.disconnect')}
+            {t('settings.disconnect')}
           </Button>
         ) : (
           <Button
@@ -121,7 +118,7 @@ export function GoogleCalendarPanel({
             onClick={() => void handleConnect()}
             disabled={pending || preferences === undefined}
           >
-            {t('calendar.settings.connect')}
+            {t('settings.connect')}
           </Button>
         )}
       </Stack>

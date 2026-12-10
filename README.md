@@ -34,6 +34,7 @@ New here? The **[landing page](https://ticknest-landing.vercel.app/?utm_source=g
 - **Teams**: invite people by link, and give them the Owner, Manager or Member role. Managers see everyone's entries and reports; members see their own.
 - **Budgets** (optional) for projects and people, with progress for members and a team overview for managers.
 - **Workspaces** with their own name and week start, and a setup wizard for the first client, project and task.
+- **AI agents** (optional): connect Claude, ChatGPT, Claude Code or Cursor through the built-in MCP server to ask about your hours, log time and run the timer in plain words. See [Connect an AI agent](#connect-an-ai-agent).
 - **Import from Clockify**: bring your history over from a Clockify Detailed report CSV, with a preview of who gets which entries and what will be created.
 - **Interface in English, Spanish and Polish**, light and dark colour palettes, and a layout that works on phones.
 - **Installable app**: install Tickness from Chrome or Edge ("Install app" in the sidebar or the address bar) or, on iPhone and iPad, with Share › Add to Home Screen. It opens in its own window, loads its shell offline, and asks before switching to a new version.
@@ -51,12 +52,22 @@ Tickness covers the core of a hosted time tracker, with different trade-offs:
 
 For a team of 5 to 25 people tracking time every workday, **usually $0 a month**: the measured usage stays within Firebase's no-cost quotas (5 people use about 6% of the daily Firestore reads, 25 people about 37%). Firebase still needs the Blaze plan and a billing account for Cloud Functions, so [set a budget alert](docs/operations.md#set-a-budget-alert). The [measured estimate](docs/operations.md#what-does-it-cost) gives the assumptions, prices for europe-west1 and us-central1, and the date it was measured. It is an estimate, not a guarantee.
 
+## Connect an AI agent
+
+Tickness includes an optional MCP server, so people can work with their time from an AI app: "How many billable hours did I log for Maple last month?", "Log 9:00 to 11:30 yesterday on the Portal project" or "Stop my timer". The agent acts as the person who connected it, with their role in each workspace, so it sees and changes exactly what they can in the app.
+
+1. Turn it on for your deployment: set `ENABLE_MCP=true` and a few params, then deploy Functions and the web app. [Turn on the MCP server](docs/operations.md#mcp-server-for-ai-agents-optional) lists the steps.
+2. Each person copies the server URL from **Settings → Connected apps** in Tickness.
+3. They add it as a custom connector in their AI app (Claude.ai and Claude Desktop: Settings → Connectors; Claude Code: `claude mcp add --transport http tickness <server URL>`; Cursor: `mcp.json`; ChatGPT: a connector in developer mode), then sign in to Tickness and select **Allow**. [Connect an AI app](docs/operations.md#connect-an-ai-app) has the steps for each.
+
+Connected apps can be disconnected at any time under **Settings → Connected apps**.
+
 ## What Tickness doesn't do (yet)
 
-- No integrations with other tools (issue trackers, invoicing), apart from optional read-only [Google Calendar suggestions](docs/operations.md#google-calendar-suggestions-optional). No Outlook or CalDAV calendars.
-- No public API.
+- No integrations with issue trackers or other calendars. The only ones are optional read-only [Google Calendar suggestions](docs/operations.md#google-calendar-suggestions-optional) and the experimental Fakturownia invoicing below. No Outlook or CalDAV calendars.
+- No public REST API. AI agents can use the optional [MCP server](#connect-an-ai-agent) instead.
 - No mobile app or browser extension. The web app works in mobile browsers.
-- No invoicing or billable-rate calculations.
+- No invoicing of its own. Hourly rates, billable amounts, a billable summary CSV per client and invoices created in Fakturownia are experimental, behind the [`VITE_FEATURE_INVOICING_ENABLED` flag](docs/operations.md#billable-rates-optional).
 
 ## Deploy
 
@@ -75,6 +86,16 @@ The shortest path to your own instance: host the web app on Vercel and keep the 
 
 3. Import the repository into [Vercel](https://vercel.com/new), add the `VITE_FIREBASE_*` values from your Web app as environment variables, and deploy.
 4. Add the Vercel domain to the authorised domains under Authentication → Settings in the Firebase console.
+
+**With an AI agent:** clone this repository and open [Claude Code](https://claude.com/claude-code) in it, then run `/deploy-tickness`. The skill ships in the repository (`.claude/skills/deploy-tickness`), so there is nothing to install. It follows [DEPLOY.md](DEPLOY.md), deploys to Firebase Hosting and stops for the steps only you can do, such as signing in and turning on billing. It asks before anything that costs money or can't be undone. Add a project ID, a region or `vercel` to answer those questions up front, for example `/deploy-tickness europe-west1`.
+
+```sh
+git clone https://github.com/kacper-szewczyk/Ticknest.git
+cd Ticknest
+claude "/deploy-tickness"
+```
+
+With Cursor, Codex or another agent, ask it to "deploy Tickness" in the clone. It finds [DEPLOY.md](DEPLOY.md) through `AGENTS.md`.
 
 The **[full setup guide](docs/operations.md)** covers each step in detail, plus deploying entirely to Firebase Hosting, deploying from GitHub Actions, demo mode, App Check, security headers, backups and teardown.
 

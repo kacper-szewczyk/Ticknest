@@ -65,14 +65,19 @@ jobs:
           config-file: release-please-config.json
           manifest-file: .release-please-manifest.json
 
-  # The merge above does not trigger the push run that deploy.yml follows, so deploy the release
-  # commit from here. The deploy job skips itself unless deploys are configured.
+  # The merge above does not trigger the push run that deploy.yml follows, so start a deploy of the
+  # release commit. It runs as its own workflow run, outside the release concurrency group, so a
+  # deploy waiting for approval in the production environment cannot hold up later releases.
+  # Unlike a push or merge, a workflow_dispatch made with GITHUB_TOKEN does start a new run.
   deploy:
-    name: Deploy release
+    name: Start release deploy
     needs: [merge-release-pr, publish-release]
+    runs-on: ubuntu-latest
     permissions:
-      contents: read
-      id-token: write
-    uses: ./.github/workflows/deploy.yml
-    with:
-      ref: ${{ needs.merge-release-pr.outputs.sha }}
+      actions: write
+    steps:
+      - name: Dispatch deploy.yml for the release commit
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SHA: ${{ needs.merge-release-pr.outputs.sha }}
+        run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f ref="$SHA"

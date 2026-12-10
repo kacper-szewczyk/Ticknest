@@ -4,17 +4,24 @@ import { cleanup, render, screen, waitFor, within } from '@testing-library/react
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CatalogPanel } from '../../src/CatalogPanel'
+import { changeAppLanguage } from '../../src/i18n'
 import type { Catalog } from '../../src/lib/catalog'
+import type { CompanyBilling, PersonBillingDetails } from '../../src/lib/clientBilling'
 import { PALETTES } from '../../src/palettes'
 import { createAppTheme } from '../../src/theme'
 
 let catalog: Catalog
+let personBilling: Map<string, PersonBillingDetails>
 const saveCatalogRecord = vi.fn()
 const setCatalogArchived = vi.fn()
 
 vi.mock('../../src/lib/catalog', () => ({
   subscribeToCatalog: (_workspaceId: string, onChange: (catalog: Catalog) => void) => {
     onChange(catalog)
+    return () => {}
+  },
+  subscribeToPersonBilling: (_workspaceId: string, onChange: (details: Map<string, PersonBillingDetails>) => void) => {
+    onChange(personBilling)
     return () => {}
   },
   saveCatalogRecord: (...args: unknown[]) => saveCatalogRecord(...args),
@@ -49,6 +56,7 @@ beforeEach(() => {
     projects: [project('p1', 'Site', 'c1'), project('p2', 'App', 'c1')],
     tasks: [],
   }
+  personBilling = new Map()
   saveCatalogRecord.mockReset().mockResolvedValue('new-id')
   setCatalogArchived.mockReset().mockResolvedValue(undefined)
 })
@@ -56,6 +64,7 @@ beforeEach(() => {
 afterEach(() => {
   cleanup()
   vi.restoreAllMocks()
+  vi.unstubAllEnvs()
 })
 
 describe('CatalogPanel', () => {
@@ -406,5 +415,177 @@ describe('CatalogPanel', () => {
     expect(screen.getByText(/No tasks yet/)).toBeTruthy()
     await user.click(screen.getByRole('button', { name: 'Add your first task' }))
     expect(screen.getByRole('dialog', { name: 'New task' })).toBeTruthy()
+  })
+
+  describe('in Polish', () => {
+    beforeEach(async () => {
+      await changeAppLanguage('pl', { remember: false })
+    })
+
+    afterEach(async () => {
+      await changeAppLanguage('en', { remember: false })
+    })
+
+    it('translates the list, its counts and groups, and the drawer', async () => {
+      const user = userEvent.setup()
+      catalog.projects.push(project('p3', 'Inbox', null))
+      renderPanel()
+      expect(screen.getByRole('heading', { name: 'Klienci, projekty i zadania' })).toBeTruthy()
+      expect(rowTexts()).toEqual([
+        expect.stringContaining('AcmeBrak aktywnych projektów'),
+        expect.stringContaining('Northwind2 aktywne projekty'),
+      ])
+      expect(screen.getByRole('status').textContent).toBe('2 z 2 klientów · 1 zarchiwizowany ukryty')
+
+      await user.click(screen.getByRole('button', { name: 'Projekty' }))
+      expect(screen.getByRole('region', { name: 'Bez klienta' }).textContent).toContain('1 projekt')
+      expect(screen.getByRole('region', { name: 'Northwind' }).textContent).toContain('2 projekty')
+
+      await user.click(screen.getByRole('button', { name: 'Dodaj projekt' }))
+      const drawer = screen.getByRole('dialog', { name: 'Nowy projekt' })
+      expect(within(drawer).getByRole('radio', { name: 'Szałwiowy' })).toBeTruthy()
+      expect(within(drawer).getByText('Wybrano: Szałwiowy')).toBeTruthy()
+      await user.click(within(drawer).getByRole('button', { name: 'Dodaj projekt' }))
+      expect(within(drawer).getByText('Wpisz nazwę projektu.')).toBeTruthy()
+    })
+  })
+
+  describe('billing details (invoicing)', () => {
+    const company: CompanyBilling = {
+      buyerType: 'company',
+      legalName: 'Northwind Sp. z o.o.',
+      taxIdKind: 'nip',
+      taxId: '5260250274',
+      street: 'Prosta 1',
+      postcode: '00-001',
+      city: 'Warszawa',
+      country: 'PL',
+      email: 'faktury@northwind.example',
+      currency: '',
+    }
+
+    it('shows no billing details and saves none while the flag is off', async () => {
+      const user = userEvent.setup()
+      renderPanel()
+      expect(screen.queryByText(/Automatic invoices need/)).toBeNull()
+      await user.click(screen.getByRole('button', { name: /^Edit client Acme(?!\S)/ }))
+      const drawer = screen.getByRole('dialog', { name: 'Edit client' })
+      expect(within(drawer).queryByText('Billing details')).toBeNull()
+      await user.type(within(drawer).getByRole('textbox', { name: /Name/ }), ' Corp')
+      await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+      expect(saveCatalogRecord.mock.calls[0]![2]).not.toHaveProperty('billing')
+    })
+
+    it('notes what each active client still needs for automatic invoices', () => {
+      vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+      catalog.clients[0] = { ...catalog.clients[0]!, billing: company }
+      catalog.clients[1] = { ...catalog.clients[1]!, billing: { ...company, taxId: '', city: '' } }
+      renderPanel()
+      expect(rowTexts()).toEqual([
+        expect.stringContaining('AcmeNo active projectsAutomatic invoices need: tax ID, address'),
+        expect.not.stringContaining('Automatic invoices need'),
+      ])
+    })
+
+    it('adds company billing details, checking the NIP, and saves them normalized', async () => {
+      vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+      const user = userEvent.setup()
+      renderPanel()
+      expect(rowTexts()[0]).toContain('Automatic invoices need: billing details')
+      await user.click(screen.getByRole('button', { name: /^Edit client Acme(?!\S)/ }))
+      const drawer = screen.getByRole('dialog', { name: 'Edit client' })
+      await user.click(within(drawer).getByRole('button', { name: 'Add billing details' }))
+      expect(within(drawer).getByText('Automatic invoices need: tax ID, address')).toBeTruthy()
+
+      await user.type(within(drawer).getByRole('textbox', { name: 'Tax ID' }), '526-025-02-75')
+      await user.type(within(drawer).getByRole('textbox', { name: 'Street and number' }), 'Prosta 1')
+      await user.type(within(drawer).getByRole('textbox', { name: 'Postcode' }), '00-001')
+      await user.type(within(drawer).getByRole('textbox', { name: 'City' }), 'Warszawa')
+      await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+      expect(within(drawer).getByText(/Enter a valid NIP/)).toBeTruthy()
+      expect(saveCatalogRecord).not.toHaveBeenCalled()
+
+      const taxId = within(drawer).getByRole('textbox', { name: 'Tax ID' })
+      await user.clear(taxId)
+      await user.type(taxId, 'PL 526-025-02-74')
+      expect(within(drawer).queryByText(/Automatic invoices need/)).toBeNull()
+      await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+      expect(saveCatalogRecord).toHaveBeenCalledWith(
+        'w1',
+        'clients',
+        expect.objectContaining({
+          name: 'Acme',
+          billing: {
+            billing: {
+              buyerType: 'company',
+              legalName: '',
+              taxIdKind: 'nip',
+              taxId: '5260250274',
+              street: 'Prosta 1',
+              postcode: '00-001',
+              city: 'Warszawa',
+              country: 'PL',
+              email: '',
+              currency: '',
+            },
+            person: null,
+          },
+        }),
+        expect.objectContaining({ id: 'c2' }),
+      )
+    })
+
+    it("edits a private person's details and removes billing details", async () => {
+      vi.stubEnv('VITE_FEATURE_INVOICING_ENABLED', 'true')
+      catalog.clients[0] = { ...catalog.clients[0]!, billing: { buyerType: 'person', country: 'DE', currency: 'EUR' } }
+      personBilling.set('c1', {
+        firstName: 'Anna',
+        lastName: '',
+        street: 'Hauptstraße 5',
+        postcode: '10115',
+        city: 'Berlin',
+        email: '',
+      })
+      const user = userEvent.setup()
+      renderPanel()
+      expect(rowTexts()[1]).toContain('Automatic invoices need: first and last name')
+
+      await user.click(screen.getByRole('button', { name: /^Edit client Northwind(?!\S)/ }))
+      const drawer = screen.getByRole('dialog', { name: 'Edit client' })
+      expect((within(drawer).getByRole('textbox', { name: 'First name' }) as HTMLInputElement).value).toBe('Anna')
+      await user.type(within(drawer).getByRole('textbox', { name: 'Last name' }), 'Schmidt')
+      await user.click(within(drawer).getByRole('button', { name: 'Save changes' }))
+      expect(saveCatalogRecord).toHaveBeenLastCalledWith(
+        'w1',
+        'clients',
+        expect.objectContaining({
+          billing: {
+            billing: { buyerType: 'person', country: 'DE', currency: 'EUR' },
+            person: {
+              firstName: 'Anna',
+              lastName: 'Schmidt',
+              street: 'Hauptstraße 5',
+              postcode: '10115',
+              city: 'Berlin',
+              email: '',
+            },
+          },
+        }),
+        expect.objectContaining({ id: 'c1' }),
+      )
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+      await user.click(screen.getByRole('button', { name: /^Edit client Northwind(?!\S)/ }))
+      const again = screen.getByRole('dialog', { name: 'Edit client' })
+      await user.click(within(again).getByRole('button', { name: 'Remove billing details' }))
+      expect(within(again).getByRole('button', { name: 'Add billing details' })).toBeTruthy()
+      await user.click(within(again).getByRole('button', { name: 'Save changes' }))
+      expect(saveCatalogRecord).toHaveBeenLastCalledWith(
+        'w1',
+        'clients',
+        expect.objectContaining({ billing: null }),
+        expect.objectContaining({ id: 'c1' }),
+      )
+    })
   })
 })

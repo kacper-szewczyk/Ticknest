@@ -1,3 +1,4 @@
+import { i18n } from '../i18n'
 import {
   collection,
   deleteDoc,
@@ -207,12 +208,12 @@ async function assertNoOverlapFromNow(workspaceId: string, userId: string): Prom
     ),
   )
   if (!overlapping.empty) {
-    throw new Error('This time overlaps another entry for this user. Adjust the start or end time.')
+    throw new Error(i18n.t('errors.overlapsEntry'))
   }
 
   const activeSnapshot = await getDoc(doc(db, 'workspaces', workspaceId, 'activeTimers', userId))
   if (activeSnapshot.exists()) {
-    throw new Error('This time overlaps the user’s running timer. Stop the timer or choose a different time.')
+    throw new Error(i18n.t('errors.overlapsTimer'))
   }
 }
 
@@ -223,8 +224,7 @@ export async function startTimer(user: User, workspaceId: string, details: Timer
 
   await runTransaction(db, async (transaction) => {
     const active = await transaction.get(activeRef)
-    if (active.exists())
-      throw new Error('You already have a running timer in this workspace. Stop it before starting another.')
+    if (active.exists()) throw new Error(i18n.t('errors.timerAlreadyRunning'))
     transaction.set(entryRef, {
       userId: user.uid,
       userDisplayName: user.displayName?.trim() || user.email || user.uid,
@@ -269,7 +269,7 @@ export async function saveManualTimeEntry(
 }
 
 export async function deleteTimeEntry(workspaceId: string, entry: TimeEntry): Promise<void> {
-  if (entry.endAt === null) throw new Error('Stop a running timer before deleting its entry.')
+  if (entry.endAt === null) throw new Error(i18n.t('errors.stopTimerBeforeDelete'))
   await deleteDoc(doc(entriesPath(workspaceId), entry.id))
 }
 
@@ -305,7 +305,7 @@ export async function stopTimer(user: User, workspaceId: string, entryId: string
   await runTransaction(db, async (transaction) => {
     const [entrySnapshot, activeSnapshot] = await Promise.all([transaction.get(entryRef), transaction.get(activeRef)])
     if (!entrySnapshot.exists() || !activeSnapshot.exists() || activeSnapshot.data().entryId !== entryId) {
-      throw new Error('This timer is no longer running. Refresh the page and try again.')
+      throw new Error(i18n.t('errors.timerNotRunning'))
     }
     transaction.update(entryRef, { endAt: serverTimestamp(), updatedAt: serverTimestamp() })
     transaction.delete(activeRef)

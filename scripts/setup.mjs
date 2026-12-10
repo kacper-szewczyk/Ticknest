@@ -3,6 +3,8 @@
 // Walks through creating or selecting a Firebase project, linking billing (Blaze), creating the
 // Firestore database, writing the env files, and deploying. Safe to re-run: it reuses what already
 // exists, asks before changing any existing value, and deploys only after an explicit "yes".
+// DEPLOY.md lists the same steps as commands for AI agents; update it when the steps change
+// (tests/unit/deploy-doc.test.ts checks the shared values).
 import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'

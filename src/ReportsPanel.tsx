@@ -4,6 +4,8 @@ import Button from '@mui/material/Button'
 import Collapse from '@mui/material/Collapse'
 import Divider from '@mui/material/Divider'
 import IconButton from '@mui/material/IconButton'
+import Menu from '@mui/material/Menu'
+import MenuItem from '@mui/material/MenuItem'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import { useTheme } from '@mui/material/styles'
@@ -23,6 +25,12 @@ import { subscribeToWorkspaceMembers, type WorkspaceMember } from './lib/workspa
 import type { Catalog } from './lib/catalog'
 import { formatElapsed, localDayString } from './lib/dates'
 import { IN_MEMORY_EXPORT_ROW_LIMIT, loadReportSummary, streamReportCsv } from './lib/reports'
+import { isFeatureEnabled } from './lib/featureFlags'
+import { amountTotals, formatMoney, type EntryAmount } from './lib/amounts'
+import { loadEntryAmounts } from './lib/rates'
+import { downloadBlob } from './lib/download'
+import { downloadBillableSummary } from './lib/billableSummaryExport'
+import { LINE_GROUPINGS, type LineGrouping } from '../shared/invoicing'
 import {
   reportUserName,
   searchReportEntries,
@@ -44,6 +52,7 @@ import {
   BillableChip,
   EmptyText,
   FormMessage,
+  InvoicedChip,
   ListRow,
   LiveStatus,
   SectionCard,
@@ -102,17 +111,6 @@ function filterKey(filters: ReportFilters) {
   ].join('|')
 }
 
-function downloadBlob(blob: Blob, fileName: string) {
-  const url = URL.createObjectURL(blob)
-  const link = document.createElement('a')
-  link.href = url
-  link.download = fileName
-  document.body.append(link)
-  link.click()
-  link.remove()
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
-}
-
 export function ReportsPanel({
   user,
   workspaceId,
@@ -143,7 +141,15 @@ export function ReportsPanel({
   const [exportProgress, setExportProgress] = useState(0)
   const [exportingPdf, setExportingPdf] = useState(false)
   const [exportNotice, setExportNotice] = useState('')
+  const [summaryMenu, setSummaryMenu] = useState<HTMLElement | null>(null)
+  const [exportingSummary, setExportingSummary] = useState(false)
   const [errorState, setErrorState] = useState<{ key: string; message: string }>({ key: '', message: '' })
+  // Amounts of billable entries, for owners and managers when invoicing is on; members cannot read them.
+  const showAmounts = canSeeAllEntries && isFeatureEnabled('invoicing')
+  const [amountsState, setAmountsState] = useState<{ key: string; amounts: Map<string, EntryAmount> }>({
+    key: '',
+    amounts: new Map(),
+  })
   const key = filterKey(filters)
   // Regular members only ever see their own entries and cannot read the member list, so name them from their profile.
   const reportMembers: readonly ReportMember[] = canSeeAllEntries
@@ -190,6 +196,22 @@ export function ReportsPanel({
   }, [workspaceId, user.uid, canSeeAllEntries, filters, key, invalidRange, t])
 
   useEffect(() => {
+    if (!showAmounts || invalidRange) return
+    let cancelled = false
+    loadEntryAmounts(workspaceId, filters)
+      .then((amounts) => {
+        if (!cancelled) setAmountsState({ key, amounts })
+      })
+      .catch((loadError: unknown) => {
+        if (!cancelled)
+          setErrorState({ key, message: loadError instanceof Error ? loadError.message : t('reports.loadFailed') })
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [workspaceId, showAmounts, filters, key, invalidRange, t])
+
+  useEffect(() => {
     const timer = window.setTimeout(() => setSearch(searchInput.trim()), SEARCH_DEBOUNCE_MS)
     return () => window.clearTimeout(timer)
   }, [searchInput])
@@ -210,6 +232,16 @@ export function ReportsPanel({
   const groups = summarizeReport(summaryEntries, groupBy, (entry) => reportUserName(entry, reportMembers))
   const totalSeconds = summaryEntries.reduce((total, entry) => total + duration(entry), 0)
   const billableSeconds = summaryEntries.reduce((total, entry) => total + (entry.billable ? duration(entry) : 0), 0)
+  const amounts = showAmounts && amountsState.key === key ? amountsState.amounts : undefined
+  const amountText =
+    amounts === undefined
+      ? '…'
+      : amountTotals(
+          summaryEntries.map((entry) => entry.id),
+          amounts,
+        )
+          .map((total) => formatMoney(total.amountMinor, total.currency, language))
+          .join(' · ') || EMPTY_CELL
 
   function selectGroup(next: GroupBy) {
     setGroupBy(next)
@@ -239,6 +271,7 @@ export function ReportsPanel({
         writable = await handle.createWritable()
       }
 
+      const exportAmounts = showAmounts ? (amounts ?? (await loadEntryAmounts(workspaceId, filters))) : undefined
       const exportedRows = await streamReportCsv(
         workspaceId,
         canSeeAllEntries,
@@ -246,6 +279,7 @@ export function ReportsPanel({
         filters,
         timezone,
         reportMembers,
+        exportAmounts,
         async (chunk, rowCount) => {
           if (writable) {
             await writable.write(chunk)
@@ -277,6 +311,45 @@ export function ReportsPanel({
     } finally {
       setExporting(false)
       setExportProgress(0)
+    }
+  }
+
+  // A client's billable hours as invoice lines, from the entries and amounts already loaded for the report's filters.
+  async function exportBillableSummary(grouping: LineGrouping) {
+    setSummaryMenu(null)
+    setExportNotice('')
+    setErrorState({ key, message: '' })
+    const client = catalog.clients.find((candidate) => candidate.id === filters.clientId)
+    if (!client) {
+      setErrorState({ key, message: t('reports.billableSummary.chooseClient') })
+      return
+    }
+    setExportingSummary(true)
+    try {
+      const summary = await downloadBillableSummary({
+        workspaceId,
+        client,
+        startDay: filters.startDay,
+        endDay: filters.endDay,
+        grouping,
+        entries: summaryEntries,
+        amounts,
+      })
+      setExportNotice(
+        [
+          t('reports.billableSummary.exported', { count: summary.entryCount }),
+          summary.withoutAmount > 0 ? t('reports.billableSummary.withoutAmount', { count: summary.withoutAmount }) : '',
+        ]
+          .filter(Boolean)
+          .join(' '),
+      )
+    } catch (exportError) {
+      setErrorState({
+        key,
+        message: exportError instanceof Error ? exportError.message : t('reports.billableSummary.failed'),
+      })
+    } finally {
+      setExportingSummary(false)
     }
   }
 
@@ -315,7 +388,7 @@ export function ReportsPanel({
   }
 
   const timezone = new Intl.DateTimeFormat().resolvedOptions().timeZone || t('reports.localTime')
-  const exportBusy = exporting || exportingPdf
+  const exportBusy = exporting || exportingPdf || exportingSummary
   const filterCount = canSeeAllEntries ? 7 : 6
   return (
     <SectionCard labelledBy="reports-heading" sx={{ maxWidth: 'none' }}>
@@ -327,12 +400,18 @@ export function ReportsPanel({
         description={t('reports.datesIn', { timeZone: timezone })}
         action={
           <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, flexShrink: 0 }}>
-            <Button variant="outlined" onClick={() => void exportCsv()} disabled={invalidRange || exportBusy}>
+            <Button
+              variant="outlined"
+              onClick={() => void exportCsv()}
+              disabled={invalidRange || exportBusy}
+              data-testid="reports-export-csv"
+            >
               {exporting ? t('reports.export.csvProgress', { rows: exportProgress }) : t('reports.export.csv')}
             </Button>
             <Button
               variant="outlined"
               onClick={() => void exportPdf()}
+              data-testid="reports-export-pdf"
               // The PDF is built from the summary, so it waits until every matching entry has loaded.
               disabled={invalidRange || summaryLoading || exportBusy}
             >
@@ -342,10 +421,48 @@ export function ReportsPanel({
                   ? t('reports.loadingEntries')
                   : t('reports.export.pdf')}
             </Button>
+            {showAmounts && (
+              <>
+                <Button
+                  variant="outlined"
+                  id="billable-summary-button"
+                  data-testid="reports-billable-summary"
+                  aria-haspopup="menu"
+                  aria-controls={summaryMenu ? 'billable-summary-menu' : undefined}
+                  aria-expanded={summaryMenu ? 'true' : undefined}
+                  onClick={(event) => setSummaryMenu(event.currentTarget)}
+                  // Built from the loaded entries, so it waits for them like the PDF.
+                  disabled={invalidRange || summaryLoading || exportBusy}
+                >
+                  {exportingSummary ? t('reports.billableSummary.preparing') : t('reports.billableSummary.button')}
+                </Button>
+                <Menu
+                  id="billable-summary-menu"
+                  anchorEl={summaryMenu}
+                  open={summaryMenu !== null}
+                  onClose={() => setSummaryMenu(null)}
+                  slotProps={{ list: { 'aria-labelledby': 'billable-summary-button' } }}
+                >
+                  {LINE_GROUPINGS.map((grouping) => (
+                    <MenuItem
+                      key={grouping}
+                      onClick={() => void exportBillableSummary(grouping)}
+                      data-testid={`reports-billable-summary-${grouping}`}
+                    >
+                      {t(`invoices.groupings.${grouping}`)}
+                    </MenuItem>
+                  ))}
+                </Menu>
+              </>
+            )}
           </Stack>
         }
       />
-      {exportNotice && <FormMessage severity="success">{exportNotice}</FormMessage>}
+      {exportNotice && (
+        <FormMessage severity="success" testId="reports-notice">
+          {exportNotice}
+        </FormMessage>
+      )}
       <Box
         sx={{
           display: 'grid',
@@ -364,20 +481,21 @@ export function ReportsPanel({
           type="date"
           value={filters.startDay}
           onChange={(event) => updateFilter('startDay', event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'reports-from' } }}
         />
         <TextField
           label={t('reports.filters.through')}
           type="date"
           value={filters.endDay}
           onChange={(event) => updateFilter('endDay', event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'reports-through' } }}
         />
         {canSeeAllEntries && (
           <SelectField
             label={t('reports.filters.member')}
             value={filters.userId}
             onChange={(event) => updateFilter('userId', event.target.value)}
+            slotProps={{ htmlInput: { 'data-testid': 'reports-member' } }}
           >
             <option value="">{t('reports.filters.everyone')}</option>
             {members
@@ -393,6 +511,7 @@ export function ReportsPanel({
           label={t('reports.filters.client')}
           value={filters.clientId}
           onChange={(event) => updateFilter('clientId', event.target.value)}
+          slotProps={{ htmlInput: { 'data-testid': 'reports-client' } }}
         >
           <option value="">{t('reports.filters.allClients')}</option>
           {catalog.clients.map((client) => (
@@ -447,18 +566,27 @@ export function ReportsPanel({
           })}
       </LiveStatus>
       <Box
-        sx={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', gap: { xs: 0.75, sm: 1.25 }, mt: 2.5 }}
+        sx={{
+          display: 'grid',
+          gridTemplateColumns: showAmounts
+            ? { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' }
+            : 'repeat(3, minmax(0, 1fr))',
+          gap: { xs: 0.75, sm: 1.25 },
+          mt: 2.5,
+        }}
       >
         {[
-          [t('reports.totals.totalTracked'), formatElapsed(totalSeconds)],
-          [t('reports.totals.billable'), formatElapsed(billableSeconds)],
+          ['total', t('reports.totals.totalTracked'), formatElapsed(totalSeconds)],
+          ['billable', t('reports.totals.billable'), formatElapsed(billableSeconds)],
+          ...(showAmounts ? [['amount', t('reports.totals.amount'), amountText]] : []),
           [
+            'entries',
             t('reports.totals.entries'),
             `${summaryEntries.length.toLocaleString(language)}${summaryLoading ? '…' : ''}`,
           ],
-        ].map(([label, value]) => (
+        ].map(([id, label, value]) => (
           <Paper
-            key={label}
+            key={id}
             variant="outlined"
             sx={{ display: 'grid', gap: 0.75, p: { xs: 1.25, sm: 1.75 }, minWidth: 0, bgcolor: 'app.surface' }}
           >
@@ -472,6 +600,7 @@ export function ReportsPanel({
                 fontSize: { xs: 15, sm: 18 },
                 fontWeight: 700,
               }}
+              data-testid={`reports-total-${id}`}
             >
               {value}
             </Typography>
@@ -561,7 +690,9 @@ export function ReportsPanel({
           </Stack>
           <Box sx={{ mt: 1 }}>
             {wide
-              ? entries.length > 0 && <EntriesTable entries={entries} members={members} showUser={canSeeAllEntries} />
+              ? entries.length > 0 && (
+                  <EntriesTable entries={entries} members={members} showUser={canSeeAllEntries} amounts={amounts} />
+                )
               : entries.map((entry) => (
                   <ListRow key={entry.id} sx={{ alignItems: { xs: 'flex-start', sm: 'center' } }}>
                     <Box sx={{ display: 'grid', gap: 0.5, minWidth: 0 }}>
@@ -585,6 +716,21 @@ export function ReportsPanel({
                         {formatElapsed(duration(entry))}
                       </Typography>
                       {entry.billable && <BillableChip />}
+                      {amounts?.has(entry.id) && (
+                        <Typography
+                          variant="caption"
+                          color="text.secondary"
+                          sx={{ fontVariantNumeric: 'tabular-nums' }}
+                        >
+                          {formatMoney(amounts.get(entry.id)!.amountMinor, amounts.get(entry.id)!.currency, language)}
+                        </Typography>
+                      )}
+                      {amounts?.get(entry.id)?.invoice && (
+                        <InvoicedChip
+                          number={amounts.get(entry.id)!.invoice!.number}
+                          changed={amounts.get(entry.id)!.invoice!.status === 'changed'}
+                        />
+                      )}
                     </Stack>
                   </ListRow>
                 ))}
@@ -616,10 +762,13 @@ function EntriesTable({
   entries,
   members,
   showUser,
+  amounts,
 }: {
   entries: TimeEntry[]
   members: ReportMember[]
   showUser: boolean
+  /** Entry amounts, shown in an Amount column; leave out to hide the column. */
+  amounts?: ReadonlyMap<string, EntryAmount>
 }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -642,6 +791,7 @@ function EntriesTable({
               <TableCell key={header}>{header}</TableCell>
             ))}
             <TableCell align="right">{t('reports.columns.duration')}</TableCell>
+            {amounts && <TableCell align="right">{t('reports.columns.amount')}</TableCell>}
           </TableRow>
         </TableHead>
         <TableBody>
@@ -665,6 +815,21 @@ function EntriesTable({
               >
                 {formatElapsed(duration(entry))}
               </TableCell>
+              {amounts && (
+                <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap' }}>
+                  {amounts.has(entry.id)
+                    ? formatMoney(amounts.get(entry.id)!.amountMinor, amounts.get(entry.id)!.currency, language)
+                    : EMPTY_CELL}
+                  {amounts.get(entry.id)?.invoice && (
+                    <Box sx={{ mt: 0.5 }}>
+                      <InvoicedChip
+                        number={amounts.get(entry.id)!.invoice!.number}
+                        changed={amounts.get(entry.id)!.invoice!.status === 'changed'}
+                      />
+                    </Box>
+                  )}
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

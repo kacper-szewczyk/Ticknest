@@ -31,6 +31,11 @@ service cloud.firestore {
       return isOwner(workspaceId) || isManager(workspaceId);
     }
 
+    // Owners and managers manage clients, projects, and tasks.
+    function canManageCatalog(workspaceId) {
+      return isOwner(workspaceId) || isManager(workspaceId);
+    }
+
     function validWorkspace(data) {
       return data.keys().hasAll(['name', 'ownerUid', 'weekStartsOn', 'createdAt', 'updatedAt'])
         && data.keys().hasOnly(['name', 'ownerUid', 'weekStartsOn', 'createdAt', 'updatedAt'])
@@ -89,6 +94,45 @@ service cloud.firestore {
       return value == null || (value is string && value.size() <= maxLength);
     }
 
+    function boundedText(value, maxLength) {
+      return value is string && value.size() <= maxLength;
+    }
+
+    // A client's billing details (the invoicing feature). A company keeps them all here, readable by every member.
+    // A private person keeps only the buyer type, country and currency here; their name, address and email are in
+    // clientPersonBilling, which only owners and managers can read.
+    function validClientBilling(billing) {
+      return billing is map
+        && billing.get('country', '') is string
+        && billing.get('country', '').matches('^[A-Z]{2}$')
+        && billing.get('currency', '') is string
+        && billing.get('currency', '').matches('^([A-Z]{3})?$')
+        && (
+          (billing.get('buyerType', '') == 'company'
+            && billing.keys().hasAll([
+              'buyerType', 'legalName', 'taxIdKind', 'taxId', 'street', 'postcode', 'city', 'country', 'email', 'currency'
+            ])
+            && billing.keys().hasOnly([
+              'buyerType', 'legalName', 'taxIdKind', 'taxId', 'street', 'postcode', 'city', 'country', 'email', 'currency'
+            ])
+            && boundedText(billing.legalName, 200)
+            && billing.taxIdKind in ['nip', 'euVat', 'other', 'none']
+            && boundedText(billing.taxId, 32)
+            && (billing.taxIdKind != 'none' || billing.taxId == '')
+            && boundedText(billing.street, 200)
+            && boundedText(billing.postcode, 16)
+            && boundedText(billing.city, 100)
+            && boundedText(billing.email, 254))
+          || (billing.get('buyerType', '') == 'person'
+            && billing.keys().hasAll(['buyerType', 'country', 'currency'])
+            && billing.keys().hasOnly(['buyerType', 'country', 'currency']))
+        );
+    }
+
+    function validOptionalClientBilling(data) {
+      return !('billing' in data) || validClientBilling(data.billing);
+    }
+
     function optionalNonNegativeInt(value) {
       return value == null || (value is int && value >= 0);
     }
@@ -136,6 +180,25 @@ service cloud.firestore {
       allow delete: if signedIn() && request.auth.uid == uid;
     }
 
+    // The MCP server's OAuth state: registered AI clients, pending consent requests, single-use codes, and connections
+    // with their hashed tokens. Only the Admin SDK in Functions reads or writes it; the web app lists and revokes a
+    // user's connections through the listMcpConnections and revokeMcpConnection callables.
+    match /mcpClients/{clientId} {
+      allow read, write: if false;
+    }
+
+    match /mcpAuthRequests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /mcpAuthCodes/{codeId} {
+      allow read, write: if false;
+    }
+
+    match /mcpGrants/{grantId} {
+      allow read, write: if false;
+    }
+
     // Collection-group query used to discover the current user's workspaces.
     match /{path=**}/members/{memberId} {
       allow get, list: if signedIn() && resource.data.uid == request.auth.uid;
@@ -171,23 +234,48 @@ service cloud.firestore {
 
       match /clients/{clientId} {
         allow read: if isMember(workspaceId);
-        allow create: if isOwner(workspaceId)
+        allow create: if canManageCatalog(workspaceId)
           && request.resource.data.keys().hasAll(['name', 'archived', 'createdAt', 'updatedAt'])
-          && request.resource.data.keys().hasOnly(['name', 'archived', 'createdAt', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['name', 'archived', 'billing', 'createdAt', 'updatedAt'])
           && validName(request.resource.data)
           && request.resource.data.archived is bool
+          && validOptionalClientBilling(request.resource.data)
           && validCreateTimestamps(request.resource.data);
-        allow update: if isOwner(workspaceId)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'archived', 'updatedAt'])
+        allow update: if canManageCatalog(workspaceId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'archived', 'billing', 'updatedAt'])
           && validName(request.resource.data)
           && request.resource.data.archived is bool
+          && validOptionalClientBilling(request.resource.data)
           && validUpdateTimestamps(request.resource.data);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if canManageCatalog(workspaceId);
+      }
+
+      // A private-person client's name, address and invoice email. Only owners and managers can read or write them,
+      // and only for a client that exists, or is created in the same batch, and is billed as a person.
+      match /clientPersonBilling/{clientId} {
+        function clientAfter() {
+          return getAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/clients/$(clientId));
+        }
+
+        allow read: if canManageCatalog(workspaceId);
+        allow create, update: if canManageCatalog(workspaceId)
+          && request.resource.data.keys().hasAll(['firstName', 'lastName', 'street', 'postcode', 'city', 'email', 'updatedAt'])
+          && request.resource.data.keys().hasOnly(['firstName', 'lastName', 'street', 'postcode', 'city', 'email', 'updatedAt'])
+          && boundedText(request.resource.data.firstName, 100)
+          && boundedText(request.resource.data.lastName, 100)
+          && boundedText(request.resource.data.street, 200)
+          && boundedText(request.resource.data.postcode, 16)
+          && boundedText(request.resource.data.city, 100)
+          && boundedText(request.resource.data.email, 254)
+          && request.resource.data.updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/workspaces/$(workspaceId)/clients/$(clientId))
+          && clientAfter().data.get('billing', {}).get('buyerType', '') == 'person';
+        allow delete: if canManageCatalog(workspaceId);
       }
 
       match /projects/{projectId} {
         allow read: if isMember(workspaceId);
-        allow create: if isOwner(workspaceId)
+        allow create: if canManageCatalog(workspaceId)
           && request.resource.data.keys().hasAll([
             'name', 'clientId', 'description', 'color', 'estimateMinutes', 'archived', 'createdAt', 'updatedAt'
           ])
@@ -203,7 +291,7 @@ service cloud.firestore {
           && optionalNonNegativeInt(request.resource.data.estimateMinutes)
           && request.resource.data.archived is bool
           && validCreateTimestamps(request.resource.data);
-        allow update: if isOwner(workspaceId)
+        allow update: if canManageCatalog(workspaceId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
             'name', 'clientId', 'description', 'color', 'estimateMinutes', 'archived', 'updatedAt'
           ])
@@ -216,12 +304,12 @@ service cloud.firestore {
           && optionalNonNegativeInt(request.resource.data.estimateMinutes)
           && request.resource.data.archived is bool
           && validUpdateTimestamps(request.resource.data);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if canManageCatalog(workspaceId);
       }
 
       match /tasks/{taskId} {
         allow read: if isMember(workspaceId);
-        allow create: if isOwner(workspaceId)
+        allow create: if canManageCatalog(workspaceId)
           && request.resource.data.keys().hasAll(['name', 'projectId', 'estimateMinutes', 'billable', 'archived', 'createdAt', 'updatedAt'])
           && request.resource.data.keys().hasOnly(['name', 'projectId', 'estimateMinutes', 'billable', 'archived', 'createdAt', 'updatedAt'])
           && validName(request.resource.data)
@@ -232,7 +320,7 @@ service cloud.firestore {
           && request.resource.data.archived is bool
           && validCreateTimestamps(request.resource.data);
         // Tasks created before the billable flag existed may still lack it.
-        allow update: if isOwner(workspaceId)
+        allow update: if canManageCatalog(workspaceId)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'projectId', 'estimateMinutes', 'billable', 'archived', 'updatedAt'])
           && request.resource.data.get('billable', false) is bool
           && validName(request.resource.data)
@@ -241,7 +329,7 @@ service cloud.firestore {
           && optionalNonNegativeInt(request.resource.data.estimateMinutes)
           && request.resource.data.archived is bool
           && validUpdateTimestamps(request.resource.data);
-        allow delete: if isOwner(workspaceId);
+        allow delete: if canManageCatalog(workspaceId);
       }
 
       match /timeEntries/{entryId} {
@@ -388,6 +476,100 @@ service cloud.firestore {
         allow create, update: if isMember(workspaceId)
           && request.auth.uid == uid
           && validCalendarPreferences(request.resource.data);
+      }
+
+      // Hourly rates (the invoicing feature), one document per level and target with a deterministic ID; see
+      // shared/billableRates.ts. Owners and managers read and set them; members cannot read rates or amounts.
+      match /rates/{rateId} {
+        function validRateValue(value) {
+          return value is int && value >= 0 && value <= 100000000;
+        }
+
+        function workspacePath(collectionName, documentId) {
+          return /databases/$(database)/documents/workspaces/$(workspaceId)/$(collectionName)/$(documentId);
+        }
+
+        function validRateId(data) {
+          return (data.level == 'workspace' && rateId == 'workspace')
+            || (data.level == 'client' && rateId == 'client_' + data.clientId
+              && exists(workspacePath('clients', data.clientId)))
+            || (data.level == 'project' && rateId == 'project_' + data.projectId
+              && exists(workspacePath('projects', data.projectId)))
+            || (data.level == 'member' && rateId == 'member_' + data.userId
+              && exists(workspacePath('members', data.userId)))
+            || (data.level == 'memberProject' && rateId == 'memberProject_' + data.userId + '_' + data.projectId
+              && exists(workspacePath('members', data.userId))
+              && exists(workspacePath('projects', data.projectId)));
+        }
+
+        function validRate(data) {
+          return data.updatedBy == request.auth.uid
+            && data.updatedAt == request.time
+            && (
+              (data.get('level', '') == 'workspace'
+                && data.keys().hasAll(['level', 'currency', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'currency', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.currency is string
+                && data.currency.matches('^[A-Z]{3}$')
+                && (data.hourlyRateMinor == null || validRateValue(data.hourlyRateMinor)))
+              || (data.get('level', '') == 'client'
+                && data.keys().hasAll(['level', 'clientId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'clientId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.clientId is string && data.clientId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+              || (data.get('level', '') == 'project'
+                && data.keys().hasAll(['level', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.projectId is string && data.projectId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+              || (data.get('level', '') == 'member'
+                && data.keys().hasAll(['level', 'userId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'userId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.userId is string && data.userId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+              || (data.get('level', '') == 'memberProject'
+                && data.keys().hasAll(['level', 'userId', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.keys().hasOnly(['level', 'userId', 'projectId', 'hourlyRateMinor', 'updatedBy', 'updatedAt'])
+                && data.userId is string && data.userId.matches('^[A-Za-z0-9-]{1,128}$')
+                && data.projectId is string && data.projectId.matches('^[A-Za-z0-9-]{1,128}$')
+                && validRateValue(data.hourlyRateMinor))
+            )
+            && validRateId(data);
+        }
+
+        allow get, list: if canSeeAllEntries(workspaceId);
+        allow create, update: if canManageCatalog(workspaceId) && validRate(request.resource.data);
+        allow delete: if canManageCatalog(workspaceId);
+      }
+
+      // The rate and amount of each completed billable entry, written only by the syncTimeEntryRate trigger and the
+      // recalculateEntryRates callable. Owners and managers read them for reports.
+      match /entryRates/{entryId} {
+        allow get, list: if canSeeAllEntries(workspaceId);
+        allow create, update, delete: if false;
+      }
+
+      // Invoices in Fakturownia (the invoicing feature), written only by the invoicing Functions. The owner sees the
+      // connection (subdomain and the token's last four characters) and the invoices; managers see which entries are
+      // invoiced, for reports.
+      match /integrations/{integrationId} {
+        allow get, list: if isOwner(workspaceId);
+        allow create, update, delete: if false;
+      }
+
+      // The Fakturownia API token. No web client can read or write it, not even the owner.
+      match /integrationSecrets/{integrationId} {
+        allow read, write: if false;
+      }
+
+      match /invoices/{invoiceId} {
+        allow get, list: if isOwner(workspaceId);
+        allow create, update, delete: if false;
+      }
+
+      match /invoicedEntries/{entryId} {
+        allow get, list: if canSeeAllEntries(workspaceId);
+        allow create, update, delete: if false;
       }
 
       match /{collection}/{documentId} {

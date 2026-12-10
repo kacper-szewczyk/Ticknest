@@ -7,6 +7,7 @@ import Typography from '@mui/material/Typography'
 import type { User } from 'firebase/auth'
 import { useEffect, useMemo, useState } from 'react'
 import { useAppLanguage, useTranslation } from './i18n'
+import { CALENDAR_NAMESPACE } from './i18n/calendarNamespace'
 import type { Catalog } from './lib/catalog'
 import { saveCalendarPreferences, withDismissed, type CalendarPreferences } from './lib/calendarPreferences'
 import {
@@ -60,7 +61,7 @@ export function CalendarSuggestions({
   now: number
   onAccept: (suggestion: CalendarSuggestion, work: WorkDetails | undefined) => void
 }) {
-  const { t } = useTranslation()
+  const { t } = useTranslation(CALENDAR_NAMESPACE)
   const language = useAppLanguage()
   const token = useCalendarToken()
   const [eventState, setEventState] = useState<EventState | null>(null)
@@ -130,7 +131,7 @@ export function CalendarSuggestions({
       })
     } catch (saveError) {
       console.error('Could not save the dismissed event.', saveError instanceof Error ? saveError.name : '')
-      setError(t('calendar.dismissFailed'))
+      setError(t('dismissFailed'))
     } finally {
       setPending(false)
     }
@@ -168,7 +169,7 @@ export function CalendarSuggestions({
     if (ready.length === 0) return
     const totalSeconds = ready.reduce((sum, item) => sum + item.suggestion.durationSeconds, 0)
     const confirmed = window.confirm(
-      t('calendar.suggestions.acceptAllConfirm', {
+      t('suggestions.acceptAllConfirm', {
         count: ready.length,
         duration: formatHoursMinutes(totalSeconds),
         day: dayLabel(day),
@@ -193,7 +194,7 @@ export function CalendarSuggestions({
         result.added += 1
       } catch (saveError) {
         result.skipped.push({
-          title: suggestion.title || t('calendar.suggestions.untitled'),
+          title: suggestion.title || t('suggestions.untitled'),
           reason: readableError(saveError),
         })
       }
@@ -211,11 +212,11 @@ export function CalendarSuggestions({
     >
       <Stack direction="row" sx={{ alignItems: 'center', justifyContent: 'space-between', gap: 1, flexWrap: 'wrap' }}>
         <Typography id="calendar-suggestions-heading" component="h2" variant="subtitle2" sx={{ fontWeight: 650 }}>
-          {t('calendar.suggestions.title')}
+          {t('suggestions.title')}
         </Typography>
         {token && (
           <Button size="small" onClick={() => setReloadCount((count) => count + 1)} disabled={!current}>
-            {t('calendar.suggestions.refresh')}
+            {t('suggestions.refresh')}
           </Button>
         )}
       </Stack>
@@ -224,7 +225,7 @@ export function CalendarSuggestions({
         <Box role="status" sx={{ mt: 1 }}>
           {acceptAllResult.added > 0 && (
             <FormMessage severity="success">
-              {t('calendar.suggestions.acceptAllAdded', {
+              {t('suggestions.acceptAllAdded', {
                 count: acceptAllResult.added,
                 day: dayLabel(acceptAllResult.day),
               })}
@@ -232,10 +233,10 @@ export function CalendarSuggestions({
           )}
           {acceptAllResult.skipped.length > 0 && (
             <FormMessage severity="error">
-              {t('calendar.suggestions.acceptAllSkipped', { count: acceptAllResult.skipped.length })}
+              {t('suggestions.acceptAllSkipped', { count: acceptAllResult.skipped.length })}
               <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5 }}>
                 {acceptAllResult.skipped.map((item, index) => (
-                  <li key={index}>{t('calendar.suggestions.skippedItem', item)}</li>
+                  <li key={index}>{t('suggestions.skippedItem', item)}</li>
                 ))}
               </Box>
             </FormMessage>
@@ -248,18 +249,18 @@ export function CalendarSuggestions({
           sx={{ alignItems: { xs: 'flex-start', sm: 'center' }, justifyContent: 'space-between', gap: 1, mt: 1 }}
         >
           <Typography variant="body2" color="text.secondary">
-            {t('calendar.suggestions.reconnectPrompt')}
+            {t('suggestions.reconnectPrompt')}
           </Typography>
           <Button variant="outlined" size="small" onClick={() => void reconnect()}>
-            {t('calendar.suggestions.reconnect')}
+            {t('suggestions.reconnect')}
           </Button>
         </Stack>
       ) : !current ? (
-        <EmptyText>{t('calendar.suggestions.loading')}</EmptyText>
+        <EmptyText>{t('suggestions.loading')}</EmptyText>
       ) : current.status === 'failed' ? (
         <FormMessage severity="error">{current.message}</FormMessage>
       ) : suggestions.length === 0 ? (
-        <EmptyText>{t('calendar.suggestions.empty')}</EmptyText>
+        <EmptyText>{t('suggestions.empty')}</EmptyText>
       ) : (
         <Box sx={{ mt: 1 }}>
           {days.map((day) => {
@@ -275,16 +276,16 @@ export function CalendarSuggestions({
                       size="small"
                       onClick={() => void acceptAll(day)}
                       disabled={pending}
-                      aria-label={t('calendar.suggestions.acceptAllLabel', { count: readyCount, day: dayLabel(day) })}
+                      aria-label={t('suggestions.acceptAllLabel', { count: readyCount, day: dayLabel(day) })}
                     >
-                      {t('calendar.suggestions.acceptAll', { count: readyCount })}
+                      {t('suggestions.acceptAll', { count: readyCount })}
                     </Button>
                   )}
                 </Stack>
                 {withWork
                   .filter(({ suggestion }) => suggestion.day === day)
                   .map(({ suggestion, work }) => {
-                    const title = suggestion.title || t('calendar.suggestions.untitled')
+                    const title = suggestion.title || t('suggestions.untitled')
                     return (
                       <Box
                         component="article"
@@ -309,7 +310,7 @@ export function CalendarSuggestions({
                             color="text.secondary"
                             sx={{ fontVariantNumeric: 'tabular-nums' }}
                           >
-                            {t('calendar.suggestions.timeRange', {
+                            {t('suggestions.timeRange', {
                               start: time(suggestion.start),
                               end: time(suggestion.end),
                               duration: formatHoursMinutes(suggestion.durationSeconds),
@@ -330,17 +331,17 @@ export function CalendarSuggestions({
                             variant="outlined"
                             onClick={() => onAccept(suggestion, work)}
                             disabled={pending}
-                            aria-label={t('calendar.suggestions.acceptLabel', { title })}
+                            aria-label={t('suggestions.acceptLabel', { title })}
                           >
-                            {t('calendar.suggestions.accept')}
+                            {t('suggestions.accept')}
                           </Button>
                           <Button
                             size="small"
                             onClick={() => void dismiss([suggestion.id])}
                             disabled={pending}
-                            aria-label={t('calendar.suggestions.dismissLabel', { title })}
+                            aria-label={t('suggestions.dismissLabel', { title })}
                           >
-                            {t('calendar.suggestions.dismiss')}
+                            {t('suggestions.dismiss')}
                           </Button>
                         </Stack>
                       </Box>

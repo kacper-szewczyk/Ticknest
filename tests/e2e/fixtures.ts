@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { test as base, expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS, type DemoAccountRole } from '../../functions/src/demo/accounts.ts'
+import type { WorkspaceView } from '../../src/lib/workspaceViews.ts'
 import type { PaletteId } from '../../src/palettes.ts'
 
 const run = promisify(execFile)
@@ -11,7 +12,7 @@ const run = promisify(execFile)
  * Call it from `test.beforeAll` in every spec file, so each file starts from the same data.
  */
 export async function reseedEmulators(): Promise<void> {
-  await run(process.execPath, ['functions/lib/demo/seed-emulators.js'], { env: process.env })
+  await run(process.execPath, ['functions/lib/functions/src/demo/seed-emulators.js'], { env: process.env })
 }
 
 /** The first seeded demo account with `role`. */
@@ -54,39 +55,98 @@ export async function setProfilePalette(role: DemoAccountRole, palette: PaletteI
   if (!update.ok) throw new Error(`Could not set the ${role} palette: ${update.status} ${await update.text()}`)
 }
 
+const DOCUMENTS = `projects/${PROJECT_ID}/databases/(default)/documents`
+
+/** Signs a demo account in to the Auth emulator over REST and returns its ID token, to call Firestore as that user. */
+export async function idTokenFor(role: DemoAccountRole): Promise<string> {
+  const authHost = emulatorHost('FIREBASE_AUTH_EMULATOR_HOST', '127.0.0.1:9099')
+  const { email, password } = demoAccount(role)
+  const response = await fetch(
+    `http://${authHost}/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-api-key`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password, returnSecureToken: true }),
+    },
+  )
+  const { idToken } = (await response.json()) as { idToken?: string }
+  if (!idToken) throw new Error(`Could not sign in the ${role} demo account: ${response.status}`)
+  return idToken
+}
+
+/** The path (from `workspaces/`) of the one document in collection group `group` whose `name` is `name`. */
+export async function findDocumentPath(group: string, name: string): Promise<string> {
+  const firestoreHost = emulatorHost('FIRESTORE_EMULATOR_HOST', '127.0.0.1:8080')
+  const response = await fetch(`http://${firestoreHost}/v1/${DOCUMENTS}:runQuery`, {
+    method: 'POST',
+    headers: { Authorization: 'Bearer owner', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      structuredQuery: {
+        from: [{ collectionId: group, allDescendants: true }],
+        where: { fieldFilter: { field: { fieldPath: 'name' }, op: 'EQUAL', value: { stringValue: name } } },
+      },
+    }),
+  })
+  const results = (await response.json()) as { document?: { name: string } }[]
+  const paths = results.flatMap((result) => (result.document ? [result.document.name.split('/documents/')[1]!] : []))
+  if (paths.length !== 1) throw new Error(`Expected one ${group} document named ${name}, found ${paths.length}.`)
+  return paths[0]!
+}
+
+/**
+ * Reads a document from the Firestore emulator as the user whose ID token is given, so the security rules apply.
+ * Returns the HTTP status and the document's fields in Firestore's REST encoding.
+ */
+export async function readDocumentAs(
+  idToken: string,
+  path: string,
+): Promise<{ status: number; fields: Record<string, unknown> }> {
+  const firestoreHost = emulatorHost('FIRESTORE_EMULATOR_HOST', '127.0.0.1:8080')
+  const response = await fetch(`http://${firestoreHost}/v1/${DOCUMENTS}/${path}`, {
+    headers: { Authorization: `Bearer ${idToken}` },
+  })
+  const body = (await response.json()) as { fields?: Record<string, unknown> }
+  return { status: response.status, fields: body.fields ?? {} }
+}
+
+/**
+ * The tests find elements by `data-testid` (see "Test ids" in CODING_STANDARDS.md), never by their text, so they
+ * pass in any interface language. Only language.spec.ts checks translated text.
+ */
+
 /** Signs in with a demo account button on the sign-in screen and waits for the workspace. */
 export async function signInAs(page: Page, role: DemoAccountRole): Promise<void> {
   const account = demoAccount(role)
   await page.goto('/')
-  await page
-    .getByRole('listitem')
-    .filter({ hasText: account.email })
-    .getByRole('button', { name: 'Use this account' })
-    .click()
-  await expect(page.getByRole('region', { name: 'Timer' })).toBeVisible()
+  await page.getByTestId('demo-account').filter({ hasText: account.email }).getByTestId('demo-account-use').click()
+  await expect(page.getByTestId('timer')).toBeVisible()
 }
 
-/** Opens a sidebar item, through the navigation drawer on small screens. */
-export function escapeRegExp(text: string): string {
-  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+/** Opens the navigation drawer on small screens, where the sidebar is hidden; does nothing on large screens. */
+export async function openNavigation(page: Page): Promise<void> {
+  const button = page.getByTestId('nav-open')
+  if (await button.isVisible()) {
+    await button.click()
+    await expect(page.getByTestId('nav-drawer')).toBeVisible()
+  }
 }
 
-export async function navigateTo(page: Page, label: string): Promise<void> {
-  const openNavigation = page.getByRole('button', { name: 'Open navigation' })
-  if (await openNavigation.isVisible()) await openNavigation.click()
-  await page
-    .getByRole('navigation', { name: 'Main navigation' })
-    // The label, maybe followed by a badge ("Time-off approvals, 3 requests waiting"), but not by more letters:
-    // "Budgets" must match neither "My budgets" nor a longer label that starts with it.
-    .getByRole('button', { name: new RegExp(`^${escapeRegExp(label)}(?!\\p{L})`, 'u') })
-    .click()
+/** The sidebar (or drawer) button that opens `view`. Only the visible copy counts: the hidden sidebar has one too. */
+export function navItem(page: Page, view: WorkspaceView) {
+  return page.getByTestId(`nav-${view}`).filter({ visible: true })
+}
+
+/** Opens a view from the sidebar, through the navigation drawer on small screens, and waits until it shows. */
+export async function navigateTo(page: Page, view: WorkspaceView): Promise<void> {
+  await openNavigation(page)
+  await navItem(page, view).click()
+  await expect(page.getByTestId('main')).toHaveAttribute('data-view', view)
 }
 
 /** Signs out from the sidebar footer, through the navigation drawer on small screens. */
 export async function signOut(page: Page): Promise<void> {
-  const openNavigation = page.getByRole('button', { name: 'Open navigation' })
-  if (await openNavigation.isVisible()) await openNavigation.click()
-  await page.getByRole('button', { name: 'Sign out' }).click()
+  await openNavigation(page)
+  await page.getByTestId('sign-out').filter({ visible: true }).click()
 }
 
 type Fixtures = {

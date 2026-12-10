@@ -13,6 +13,7 @@ import { type FormEvent, useState } from 'react'
 import { useTranslation } from './i18n'
 import { readableError } from './lib/errors'
 import { type LeaveAllowance, type LeaveRequest, type LeaveType, previewLeaveRequest } from './lib/leave'
+import { testIdProps } from './lib/testIds'
 import { type LeaveRequestInput, submitLeaveRequest } from './lib/timeOff'
 import { leaveTypeName, useFormatDays } from './useLeaveFormat'
 import { FormMessage, SelectField } from './ui'
@@ -87,7 +88,7 @@ export function LeaveRequestDialog({
       maxWidth="sm"
       fullWidth
       aria-labelledby="leave-request-title"
-      slotProps={{ paper: { sx: { borderRadius: '16px' } } }}
+      slotProps={{ paper: { ...testIdProps('leave-request'), sx: { borderRadius: '16px' } } }}
     >
       <Box component="form" onSubmit={handleSubmit} aria-busy={pending} noValidate>
         <DialogTitle id="leave-request-title" sx={{ fontWeight: 650 }}>
@@ -100,6 +101,7 @@ export function LeaveRequestDialog({
             value={typeId}
             onChange={(event) => setTypeId(event.target.value)}
             required
+            slotProps={{ htmlInput: { 'data-testid': 'leave-request-type' } }}
           >
             {types.map((item) => (
               <option key={item.id} value={item.id}>
@@ -117,7 +119,10 @@ export function LeaveRequestDialog({
                 if (!endDate || event.target.value > endDate) setEndDate(event.target.value)
               }}
               required
-              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'aria-describedby': problemId } }}
+              slotProps={{
+                inputLabel: { shrink: true },
+                htmlInput: { 'aria-describedby': problemId, 'data-testid': 'leave-request-start' },
+              }}
             />
             <TextField
               label={t('timeOff.request.end')}
@@ -127,7 +132,11 @@ export function LeaveRequestDialog({
               required
               slotProps={{
                 inputLabel: { shrink: true },
-                htmlInput: { min: startDate || undefined, 'aria-describedby': problemId },
+                htmlInput: {
+                  min: startDate || undefined,
+                  'aria-describedby': problemId,
+                  'data-testid': 'leave-request-end',
+                },
               }}
             />
           </Box>
@@ -157,7 +166,12 @@ export function LeaveRequestDialog({
             {preview && !preview.ok && <Alert severity="info">{t(`timeOff.request.problem.${preview.problem}`)}</Alert>}
             {preview?.ok && (
               <>
-                <Typography variant="body2">
+                <Typography
+                  variant="body2"
+                  data-testid="leave-request-preview"
+                  data-days={preview.days}
+                  data-balance-after={preview.balanceAfter ?? undefined}
+                >
                   {preview.balanceAfter === null
                     ? t('timeOff.request.usesUnlimited', { days: formatDays(preview.days) })
                     : t('timeOff.request.uses', {
@@ -186,7 +200,7 @@ export function LeaveRequestDialog({
           <Button onClick={onClose} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="contained" type="submit" disabled={pending || !preview?.ok}>
+          <Button variant="contained" type="submit" disabled={pending || !preview?.ok} data-testid="leave-request-send">
             {pending ? t('timeOff.request.sending') : t('timeOff.request.send')}
           </Button>
         </DialogActions>
