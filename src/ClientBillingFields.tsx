@@ -25,7 +25,14 @@ export function MissingInvoiceNote({ missing, id }: { missing: readonly MissingI
   if (missing.length === 0) return null
   const fields = missing.map((field) => t(`clientBilling.missing.${field}`)).join(', ')
   return (
-    <Typography id={id} component="span" variant="caption" sx={{ display: 'block', color: 'warning.dark' }}>
+    <Typography
+      id={id}
+      component="span"
+      variant="caption"
+      data-testid="invoice-missing"
+      data-missing={missing.join(' ')}
+      sx={{ display: 'block', color: 'warning.dark' }}
+    >
       {t('clientBilling.missingNote', { fields })}
     </Typography>
   )
@@ -70,14 +77,19 @@ export function ClientBillingFields({
       helperText={extra.helperText}
       placeholder={extra.placeholder}
       slotProps={{
-        htmlInput: { maxLength, autoComplete: extra.autoComplete ?? 'off' },
+        htmlInput: { maxLength, autoComplete: extra.autoComplete ?? 'off', 'data-testid': `billing-${field}` },
         inputLabel: extra.placeholder ? { shrink: true } : undefined,
       }}
     />
   )
 
   return (
-    <Box component="section" aria-labelledby={headingId} sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}>
+    <Box
+      component="section"
+      aria-labelledby={headingId}
+      data-testid="client-billing"
+      sx={{ borderTop: 1, borderColor: 'divider', pt: 2 }}
+    >
       <Stack direction="row" sx={{ alignItems: 'baseline', justifyContent: 'space-between', gap: 1, mb: 0.5 }}>
         <Typography variant="subtitle1" component="h3" id={headingId} sx={{ fontWeight: 650 }}>
           {t('clientBilling.heading')}
@@ -94,7 +106,7 @@ export function ClientBillingFields({
           <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
             {t('clientBilling.intro')}
           </Typography>
-          <Button variant="outlined" onClick={onAdd}>
+          <Button variant="outlined" onClick={onAdd} data-testid="billing-add">
             {t('clientBilling.add')}
           </Button>
         </Box>
@@ -109,8 +121,12 @@ export function ClientBillingFields({
             onChange={(_, value: BuyerType | null) => value && onChange({ buyerType: value }, 'taxId')}
             sx={{ justifySelf: 'start' }}
           >
-            <ToggleButton value="company">{t('clientBilling.company')}</ToggleButton>
-            <ToggleButton value="person">{t('clientBilling.person')}</ToggleButton>
+            <ToggleButton value="company" data-testid="billing-buyer-company">
+              {t('clientBilling.company')}
+            </ToggleButton>
+            <ToggleButton value="person" data-testid="billing-buyer-person">
+              {t('clientBilling.person')}
+            </ToggleButton>
           </ToggleButtonGroup>
 
           {draft.buyerType === 'company' ? (
@@ -137,7 +153,13 @@ export function ClientBillingFields({
                   onChange={(event) => onChange({ taxId: event.target.value }, 'taxId')}
                   error={!!errors.taxId}
                   helperText={errors.taxId ? t(`clientBilling.errors.${errors.taxId}`) : undefined}
-                  slotProps={{ htmlInput: { maxLength: BILLING_LIMITS.taxId, autoComplete: 'off' } }}
+                  slotProps={{
+                    htmlInput: {
+                      maxLength: BILLING_LIMITS.taxId,
+                      autoComplete: 'off',
+                      'data-testid': 'billing-tax-id',
+                    },
+                  }}
                 />
               )}
             </>
@@ -164,6 +186,7 @@ export function ClientBillingFields({
             onChange={(event) => onChange({ country: event.target.value }, 'country')}
             error={!!errors.country}
             helperText={errors.country ? t(`clientBilling.errors.${errors.country}`) : undefined}
+            slotProps={{ htmlInput: { 'data-testid': 'billing-country' } }}
           >
             {countries.map((option) => (
               <option key={option.code} value={option.code}>

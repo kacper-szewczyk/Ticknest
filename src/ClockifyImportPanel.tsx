@@ -22,6 +22,7 @@ import {
 } from './lib/clockifyImport'
 import { formatElapsed } from './lib/dates'
 import { readableError } from './lib/errors'
+import { testIdProps } from './lib/testIds'
 import { type WorkspaceMember, subscribeToWorkspaceMembers } from './lib/workspaces'
 import { FormMessage, SectionCard, SectionHeading, SelectField } from './ui'
 
@@ -111,7 +112,7 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
   }
 
   return (
-    <SectionCard labelledBy="clockify-import-heading">
+    <SectionCard labelledBy="clockify-import-heading" testId="clockify-import">
       <SectionHeading id="clockify-import-heading" kicker={t('import.kicker')} title={t('import.title')} />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, lineHeight: 1.6 }}>
         {t('import.intro')}
@@ -122,7 +123,13 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
         <Box sx={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 1.5, mt: 2.5 }}>
           <Button variant={file ? 'outlined' : 'contained'} component="label" disabled={importing || !members}>
             {file ? t('import.chooseAnother') : t('import.chooseFile')}
-            <input type="file" accept=".csv,text/csv" hidden onChange={(event) => void handleFile(event)} />
+            <input
+              type="file"
+              accept=".csv,text/csv"
+              hidden
+              onChange={(event) => void handleFile(event)}
+              data-testid="import-file"
+            />
           </Button>
           {fileName && (
             <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
@@ -141,6 +148,9 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
               onChange={(event) => setDateOrder(event.target.value as DateOrder)}
               disabled={importing}
               helperText={file.detectedDateOrder ? t('import.dateFormatDetected') : t('import.dateFormatAmbiguous')}
+              slotProps={{
+                htmlInput: { 'data-testid': 'import-date-format', 'data-detected': Boolean(file.detectedDateOrder) },
+              }}
             >
               {DATE_ORDERS.map((order) => (
                 <option key={order} value={order}>
@@ -169,7 +179,14 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
             </Typography>
             <Box component="ul" sx={{ m: 0, mt: 1, pl: 2.5, display: 'grid', gap: 0.5 }}>
               {plan.users.map((user) => (
-                <Typography component="li" variant="body2" key={user.email} sx={{ overflowWrap: 'anywhere' }}>
+                <Typography
+                  component="li"
+                  variant="body2"
+                  key={user.email}
+                  data-testid="import-user"
+                  data-matched={Boolean(user.member)}
+                  sx={{ overflowWrap: 'anywhere' }}
+                >
                   {user.member
                     ? t('import.userMatched', {
                         email: user.email,
@@ -189,13 +206,13 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
               >
                 <FormControlLabel
                   value="skip"
-                  control={<Radio size="small" />}
+                  control={<Radio size="small" slotProps={{ input: testIdProps('import-unknown-skip') }} />}
                   label={t('import.unknownUsersSkip')}
                   disabled={importing}
                 />
                 <FormControlLabel
                   value="assign-to-me"
-                  control={<Radio size="small" />}
+                  control={<Radio size="small" slotProps={{ input: testIdProps('import-unknown-assign') }} />}
                   label={t('import.unknownUsersAssign')}
                   disabled={importing}
                 />
@@ -216,6 +233,7 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
                 <NameList
                   label={t('import.newClients', { count: plan.catalog.clients.length })}
                   names={plan.catalog.clients}
+                  testId="import-new-clients"
                 />
                 <NameList
                   label={t('import.newProjects', { count: plan.catalog.projects.length })}
@@ -238,7 +256,7 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
             <Typography id="import-summary-heading" variant="subtitle2" component="h3">
               {t('import.summaryHeading')}
             </Typography>
-            <Typography variant="body2" sx={{ mt: 0.5 }}>
+            <Typography variant="body2" sx={{ mt: 0.5 }} data-testid="import-summary">
               {t('import.summaryReady', { count: plan.rows.length, duration: formatElapsed(plan.totalSeconds) })}
             </Typography>
             {plan.shortenedCount > 0 && (
@@ -265,7 +283,12 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
             </Box>
           ) : (
             <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
-              <Button variant="contained" disabled={plan.rows.length === 0} onClick={() => void handleImport()}>
+              <Button
+                variant="contained"
+                disabled={plan.rows.length === 0}
+                onClick={() => void handleImport()}
+                data-testid="import-start"
+              >
                 {t('import.start', { count: plan.rows.length })}
               </Button>
               <Button onClick={reset}>{t('import.cancel')}</Button>
@@ -275,17 +298,17 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
       )}
 
       {report && (
-        <Box sx={{ mt: 3 }} role="status">
+        <Box sx={{ mt: 3 }} role="status" data-testid="import-report">
           <Typography variant="subtitle2" component="h3">
             {report.notSentCount > 0 ? t('import.reportStoppedHeading') : t('import.reportHeading')}
           </Typography>
-          <Typography variant="body2" sx={{ mt: 0.5 }}>
+          <Typography variant="body2" sx={{ mt: 0.5 }} data-testid="import-report-imported">
             {t('import.reportImported', {
               count: report.importedCount,
               duration: formatElapsed(report.importedSeconds),
             })}
           </Typography>
-          <Typography variant="body2">
+          <Typography variant="body2" data-testid="import-report-created">
             {t('import.reportCreated', {
               clients: report.created.clients,
               projects: report.created.projects,
@@ -296,7 +319,7 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
             <Typography variant="body2">{t('import.reportNotSent', { count: report.notSentCount })}</Typography>
           )}
           {report.skipped.length > 0 && <ProblemList problems={report.skipped} />}
-          <Button variant="outlined" onClick={reset} sx={{ mt: 2 }}>
+          <Button variant="outlined" onClick={reset} sx={{ mt: 2 }} data-testid="import-another">
             {t('import.importAnother')}
           </Button>
         </Box>
@@ -305,12 +328,12 @@ export function ClockifyImportPanel({ workspaceId, currentUserId, catalog, defau
   )
 }
 
-function NameList({ label, names }: { label: string; names: string[] }) {
+function NameList({ label, names, testId }: { label: string; names: string[]; testId?: string }) {
   const { t } = useTranslation()
   if (names.length === 0) return null
   const shown = names.slice(0, LIST_LIMIT)
   return (
-    <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }}>
+    <Typography variant="body2" sx={{ overflowWrap: 'anywhere' }} data-testid={testId}>
       <strong>{label}:</strong> {shown.join(', ')}
       {names.length > shown.length && ` ${t('import.andMore', { count: names.length - shown.length })}`}
     </Typography>
@@ -327,7 +350,14 @@ function ProblemList({ problems }: { problems: RowProblem[] }) {
       </Typography>
       <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2.5, maxHeight: 280, overflowY: 'auto' }}>
         {shown.map((problem) => (
-          <Typography component="li" variant="body2" key={`${problem.line}-${problem.reason}`}>
+          <Typography
+            component="li"
+            variant="body2"
+            key={`${problem.line}-${problem.reason}`}
+            data-testid="import-problem"
+            data-line={problem.line}
+            data-reason={problem.reason}
+          >
             {t('import.skippedRow', { line: problem.line, reason: t(`import.reasons.${problem.reason}`) })}
           </Typography>
         ))}

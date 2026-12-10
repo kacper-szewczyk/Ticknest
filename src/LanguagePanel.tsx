@@ -33,13 +33,17 @@ export function LanguagePanel({ user }: { user: User }) {
   }
 
   return (
-    <SectionCard labelledBy="language-heading">
+    <SectionCard labelledBy="language-heading" testId="language-settings">
       <SectionHeading id="language-heading" kicker={t('language.kicker')} title={t('language.title')} />
       <Typography variant="body2" color="text.secondary" sx={{ mt: 1, mb: 2.5, lineHeight: 1.6 }}>
         {t('language.intro')}
       </Typography>
       {outcome === 'failed' && <FormMessage severity="error">{t('language.saveFailed')}</FormMessage>}
-      {outcome === 'saved' && <FormMessage severity="success">{t('language.saved')}</FormMessage>}
+      {outcome === 'saved' && (
+        <FormMessage severity="success" testId="language-saved">
+          {t('language.saved')}
+        </FormMessage>
+      )}
       <LanguageSelect
         onChange={(next, previous) => void handleChange(next, previous)}
         disabled={pending}

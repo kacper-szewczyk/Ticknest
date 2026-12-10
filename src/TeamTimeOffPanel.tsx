@@ -139,7 +139,13 @@ export function TeamTimeOffPanel({
         title={t('timeOff.team.title')}
         action={
           pendingCount > 0 && (
-            <Button variant="outlined" color="warning" onClick={onOpenApprovals}>
+            <Button
+              variant="outlined"
+              color="warning"
+              onClick={onOpenApprovals}
+              data-testid="team-time-off-pending"
+              data-count={pendingCount}
+            >
               {t('timeOff.team.pendingButton', { count: pendingCount })}
             </Button>
           )
@@ -224,6 +230,8 @@ export function TeamTimeOffPanel({
             <Table
               size="small"
               aria-label={t('timeOff.team.tableLabel', { month: monthLabel })}
+              data-testid="team-time-off-table"
+              data-month={`${month.year}-${String(month.month).padStart(2, '0')}`}
               sx={{
                 tableLayout: 'fixed',
                 minWidth: NAME_COLUMN_WIDTH + days.length * DAY_COLUMN_WIDTH,
@@ -261,7 +269,7 @@ export function TeamTimeOffPanel({
               </TableHead>
               <TableBody>
                 {calendar.rows.map((row) => (
-                  <TableRow key={row.member.uid}>
+                  <TableRow key={row.member.uid} data-testid="team-time-off-row">
                     <TableCell component="th" scope="row" sx={{ ...nameCellSx, fontWeight: 600 }}>
                       <Box sx={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                         {rowName(row.member)}
@@ -272,6 +280,7 @@ export function TeamTimeOffPanel({
                         {leave.length > 0 && (
                           <LeaveCell
                             leave={leave}
+                            day={days[index]}
                             label={cellLabel(
                               t,
                               rowName(row.member),
@@ -359,7 +368,17 @@ function cellLabel(
 }
 
 /** One member's day: filled for approved leave, hatched for pending, half filled for a half day. */
-function LeaveCell({ leave, label, color }: { leave: CalendarLeave[]; label: string; color: string | undefined }) {
+function LeaveCell({
+  leave,
+  day,
+  label,
+  color,
+}: {
+  leave: CalendarLeave[]
+  day: string
+  label: string
+  color: string | undefined
+}) {
   const [first] = leave
   const fill = color ?? '#888888'
   const pending = first.request.status === 'pending'
@@ -374,6 +393,10 @@ function LeaveCell({ leave, label, color }: { leave: CalendarLeave[]; label: str
       role="img"
       aria-label={label}
       title={label}
+      data-testid="leave-cell"
+      data-date={day}
+      data-type-id={first.request.typeId}
+      data-status={first.request.status}
       sx={{
         height: 22,
         borderRadius: '5px',

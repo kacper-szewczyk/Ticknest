@@ -1,27 +1,28 @@
 // Automated accessibility scan: runs axe (WCAG 2.2 A and AA) on every main view, dialog and drawer, in a light and
 // a dark palette. Known, tracked violations are listed in ./axe.ts. See "Accessibility checks" in CONTRIBUTING.md.
-import type { Page } from '@playwright/test'
+import type { Locator, Page } from '@playwright/test'
+import type { WorkspaceView } from '../../src/lib/workspaceViews.ts'
 import type { PaletteId } from '../../src/palettes.ts'
 import { expectNoAxeViolations } from './axe'
-import { escapeRegExp, expect, navigateTo, reseedEmulators, setProfilePalette, signInAs, test } from './fixtures'
+import { expect, navigateTo, reseedEmulators, setProfilePalette, signInAs, test } from './fixtures'
 
 // Contrast differs per palette, so scan one light and one dark one. The unit contrast tests cover the others.
 const PALETTES: PaletteId[] = ['forest', 'forest-night']
 
 // Every view the owner can open; the owner sees all of them, including the team and admin views.
-const OWNER_VIEWS = [
-  'Timesheet',
-  'Team dashboard',
-  'Reports',
-  'My budgets',
-  'Budget progress',
-  'Budgets',
-  'Time off',
-  'Time-off approvals',
-  'Team time off',
-  'Clients & projects',
-  'Members',
-  'Settings',
+const OWNER_VIEWS: WorkspaceView[] = [
+  'timesheet',
+  'dashboard',
+  'reports',
+  'my-budgets',
+  'team-budgets',
+  'budgets',
+  'time-off',
+  'time-off-approvals',
+  'team-time-off',
+  'catalog',
+  'members',
+  'settings',
 ]
 
 test.beforeAll(reseedEmulators)
@@ -29,42 +30,43 @@ test.beforeAll(reseedEmulators)
 // Each scan takes a second or two, and some tests run a dozen of them.
 test.describe.configure({ timeout: 120_000 })
 
-/**
- * Waits until the view is open (its title starts with the nav label) and nothing is still loading. Pass no label
- * while a timer runs: the title then shows the elapsed time instead.
- */
-async function waitForView(page: Page, label?: string): Promise<void> {
-  if (label) await expect(page).toHaveTitle(new RegExp(`^${escapeRegExp(label)} · `))
-  await expect(page.getByRole('main').locator('h1')).toBeVisible()
+/** Waits until the open view has its h1 and nothing is still loading. */
+async function waitForView(page: Page): Promise<void> {
+  await expect(page.getByTestId('main').locator('h1')).toBeVisible()
   await expect(page.getByRole('progressbar')).toHaveCount(0)
+}
+
+/** A dialog or drawer must be named, in whatever language the app is in; axe checks the rest. */
+async function expectNamedDialog(dialog: Locator): Promise<void> {
+  await expect(dialog).toBeVisible()
+  await expect(dialog).toHaveAccessibleName(/\S/)
 }
 
 test('the sign-in and sign-up screens', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('button', { name: 'Use this account' }).first()).toBeVisible()
+  await expect(page.getByTestId('demo-account-use').first()).toBeVisible()
   await expectNoAxeViolations(page, 'sign-in screen')
 
-  await page.getByRole('button', { name: 'Create an account' }).click()
-  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible()
+  await page.getByTestId('auth-show-sign-up').click()
+  await expect(page.getByTestId('auth-name')).toBeVisible()
   await expectNoAxeViolations(page, 'sign-up screen')
 })
 
 test('the onboarding screen and the setup wizard', async ({ page }) => {
   // A new account has no workspace, so it lands on onboarding; creating one opens the setup wizard.
   await page.goto('/')
-  await page.getByRole('button', { name: 'Create an account' }).click()
-  await page.getByLabel('Full name').fill('Axe Tester')
-  await page.getByLabel('Email address').fill(`axe-${Date.now()}@example.test`)
-  await page.getByLabel('Password').fill(`e2e-${Date.now()}`)
-  await page.getByRole('button', { name: 'Create account' }).click()
+  await page.getByTestId('auth-show-sign-up').click()
+  await page.getByTestId('auth-name').fill('Axe Tester')
+  await page.getByTestId('auth-email').fill(`axe-${Date.now()}@example.test`)
+  await page.getByTestId('auth-password').fill(`e2e-${Date.now()}`)
+  await page.getByTestId('auth-submit').click()
 
-  await expect(page.getByRole('heading', { name: 'Create a workspace' })).toBeVisible()
+  await expect(page.getByTestId('onboarding-heading')).toBeVisible()
   await expectNoAxeViolations(page, 'onboarding screen')
 
-  await page.getByLabel('Workspace name').fill('Axe Studio')
-  await page.getByRole('button', { name: 'Create workspace' }).click()
-  await expect(page.getByRole('main').locator('h1')).toBeVisible()
-  await expect(page.getByRole('progressbar')).toHaveCount(0)
+  await page.getByTestId('onboarding-workspace-name').fill('Axe Studio')
+  await page.getByTestId('onboarding-submit').click()
+  await waitForView(page)
   await expectNoAxeViolations(page, 'setup wizard')
 })
 
@@ -79,63 +81,68 @@ for (const palette of PALETTES) {
       for (const view of OWNER_VIEWS) {
         await test.step(view, async () => {
           await navigateTo(page, view)
-          await waitForView(page, view)
-          // Refresh is disabled while budgets load; scanning mid-transition would catch its faded colour.
-          if (view === 'Budget progress') await expect(page.getByRole('button', { name: 'Refresh' })).toBeEnabled()
+          await waitForView(page)
+          // These buttons are disabled while data loads; scanning mid-transition would catch their faded colour.
+          if (view === 'team-budgets') await expect(page.getByTestId('team-budgets-refresh')).toBeEnabled()
+          if (view === 'reports') await expect(page.getByTestId('reports-export-pdf')).toBeEnabled()
+          if (view === 'time-off') await expect(page.getByTestId('time-off-request')).toBeEnabled()
           await expectNoAxeViolations(page, `${view} (${palette})`)
         })
       }
     })
 
     test('the Timesheet with a running timer', async ({ page }) => {
-      const timer = page.getByRole('region', { name: 'Timer' })
-      await timer.getByRole('textbox', { name: 'What are you working on?' }).fill('Axe scan')
-      await timer.getByRole('button', { name: 'Start' }).click()
-      await expect(timer.getByRole('button', { name: 'Stop' })).toBeVisible()
+      const timer = page.getByTestId('timer')
+      await timer.getByTestId('timer-description').fill('Axe scan')
+      await timer.getByTestId('timer-start').click()
+      await expect(timer.getByTestId('timer-stop')).toBeVisible()
       await waitForView(page)
       await expectNoAxeViolations(page, `Timesheet with a running timer (${palette})`)
 
-      await timer.getByRole('button', { name: 'Stop' }).click()
-      await expect(timer.getByRole('button', { name: 'Start' })).toBeVisible()
+      await timer.getByTestId('timer-stop').click()
+      await expect(timer.getByTestId('timer-start')).toBeVisible()
     })
 
     test('the dialogs and drawers', async ({ page }) => {
       await test.step('entry editor', async () => {
-        await page.getByRole('button', { name: 'Add time' }).hover()
-        await page.getByRole('menuitem', { name: 'Add manual entry' }).click()
-        const editor = page.getByRole('dialog', { name: 'Add time entry' })
-        await expect(editor).toBeVisible()
+        await page.getByTestId('entries-add-time').hover()
+        await page.getByTestId('entries-add-manual').click()
+        const editor = page.getByTestId('entry-editor')
+        await expectNamedDialog(editor)
         await expectNoAxeViolations(page, `entry editor (${palette})`)
         await page.keyboard.press('Escape')
         await expect(editor).toHaveCount(0)
       })
 
       await test.step('catalog editor', async () => {
-        await navigateTo(page, 'Clients & projects')
-        await waitForView(page, 'Clients & projects')
-        await page.getByRole('button', { name: /^Add / }).click()
-        await expect(page.getByRole('heading', { name: /^New / })).toBeVisible()
+        await navigateTo(page, 'catalog')
+        await waitForView(page)
+        await page.getByTestId('catalog-add').click()
+        const editor = page.getByTestId('catalog-editor')
+        await expect(editor).toHaveAttribute('data-mode', 'new')
+        await expectNamedDialog(editor)
         await expectNoAxeViolations(page, `catalog editor (${palette})`)
         await page.keyboard.press('Escape')
-        await expect(page.getByRole('heading', { name: /^New / })).toHaveCount(0)
+        await expect(editor).toHaveCount(0)
       })
 
       await test.step('budget editor', async () => {
-        await navigateTo(page, 'Budgets')
-        await waitForView(page, 'Budgets')
-        await page.getByRole('button', { name: 'New budget' }).click()
-        await expect(page.getByRole('heading', { name: 'New budget' })).toBeVisible()
+        await navigateTo(page, 'budgets')
+        await waitForView(page)
+        await page.getByTestId('budgets-new').click()
+        const editor = page.getByTestId('budget-editor')
+        await expectNamedDialog(editor)
         await expectNoAxeViolations(page, `budget editor (${palette})`)
         await page.keyboard.press('Escape')
-        await expect(page.getByRole('heading', { name: 'New budget' })).toHaveCount(0)
+        await expect(editor).toHaveCount(0)
       })
 
       await test.step('leave request', async () => {
-        await navigateTo(page, 'Time off')
-        await waitForView(page, 'Time off')
-        await page.getByRole('button', { name: 'Request time off' }).click()
-        const dialog = page.getByRole('dialog', { name: 'Request time off' })
-        await expect(dialog).toBeVisible()
+        await navigateTo(page, 'time-off')
+        await waitForView(page)
+        await page.getByTestId('time-off-request').click()
+        const dialog = page.getByTestId('leave-request')
+        await expectNamedDialog(dialog)
         await expectNoAxeViolations(page, `leave request (${palette})`)
         await page.keyboard.press('Escape')
         await expect(dialog).toHaveCount(0)
@@ -146,14 +153,15 @@ for (const palette of PALETTES) {
 
 test('the small-screen layout and navigation drawer @mobile', async ({ page }) => {
   await signInAs(page, 'member')
-  await waitForView(page, 'Timesheet')
+  await waitForView(page)
   await expectNoAxeViolations(page, 'Timesheet')
 
-  const openNavigation = page.getByRole('button', { name: 'Open navigation' })
+  const openNavigation = page.getByTestId('nav-open')
   // The drawer exists only on small screens; on desktop this test checks the Timesheet alone.
   if (await openNavigation.isVisible()) {
+    await expect(openNavigation).toHaveAccessibleName(/\S/)
     await openNavigation.click()
-    await expect(page.getByRole('dialog', { name: 'Main navigation' })).toBeVisible()
+    await expectNamedDialog(page.getByTestId('nav-drawer'))
     await expectNoAxeViolations(page, 'navigation drawer')
   }
 })

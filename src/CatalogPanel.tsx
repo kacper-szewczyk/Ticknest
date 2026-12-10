@@ -153,14 +153,14 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
   const archivedCount = records.filter((record) => record.archived).length
 
   return (
-    <SectionCard labelledBy="catalog-heading">
+    <SectionCard labelledBy="catalog-heading" testId="catalog">
       <SectionHeading
         id="catalog-heading"
         level={1}
         kicker={t('catalog.kicker')}
         title={t('catalog.title')}
         action={
-          <Button variant="contained" onClick={() => openEditor()} disabled={!catalog}>
+          <Button variant="contained" onClick={() => openEditor()} disabled={!catalog} data-testid="catalog-add">
             {t(`catalog.kinds.${kind}.add`)}
           </Button>
         }
@@ -181,7 +181,11 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
         ))}
       </ToggleButtonGroup>
       {error && <FormMessage severity="error">{error}</FormMessage>}
-      {notice && <FormMessage severity="success">{notice}</FormMessage>}
+      {notice && (
+        <FormMessage severity="success" testId="catalog-notice">
+          {notice}
+        </FormMessage>
+      )}
 
       <Box component="section" aria-label={t(`catalog.kinds.${kind}.section`)} sx={{ mt: 2 }}>
         <Stack
@@ -503,6 +507,8 @@ function CatalogRow({
   return (
     <Box
       component="li"
+      data-testid="catalog-row"
+      data-kind={kind}
       sx={{
         display: 'flex',
         alignItems: 'center',
@@ -515,6 +521,7 @@ function CatalogRow({
     >
       <ButtonBase
         onClick={onOpen}
+        data-testid="catalog-row-open"
         sx={{
           flex: 1,
           minWidth: 0,

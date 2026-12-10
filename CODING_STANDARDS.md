@@ -103,6 +103,17 @@ These standards apply to all application code and contributions to Tickness. The
 - Run the repository's formatter, lint, type check, and relevant test commands before submitting a change; report any checks that could not be run.
 - Do not claim a check passed unless it was actually run and completed successfully.
 
+### Test ids
+
+The end-to-end specs in `tests/e2e` find elements by a `data-testid` attribute, never by their text, accessible name or label, so they pass in every interface language and a copy edit does not break them. The suite runs in English and in Polish on CI.
+
+- Name an id `<area>-<element>` in kebab-case: the view, panel or dialog first, then the element, such as `timer-start`, `budgets-new`, `entry-editor-save` or `reports-export-csv`. Sidebar buttons are `nav-<view>`, using the `WorkspaceView` id (`nav-time-off`).
+- Give an id to what a test clicks, fills or checks, and to the container a test scopes to (`entry-editor`, `clockify-import`). A repeated element, such as a list row, shares one id (`entry-row`); tests pick a row by the user data in it, which is not translated.
+- When a test needs to know what an element says, expose it as data rather than reading the sentence: a `data-*` attribute with a code or number (`data-status="pending"`, `data-reason="invalidDate"`, `data-available="18"`), or an id on the element holding just the value (`reports-total-entries`).
+- Put the id on the element the test acts on. For an MUI text field or native select that is the input: `slotProps={{ htmlInput: { 'data-testid': … } }}`. Where a slot-props type rejects a written-out `data-*` key, spread `testIdProps()` from `src/lib/testIds.ts`. `FormMessage`, `SectionCard` and `ListRow` take a `testId` prop.
+- Test ids stay in production builds; they are a few bytes and let the suite run against any build.
+- Only `tests/e2e/language.spec.ts` checks translated text, reading the expected strings from the catalogs. Missing translations are caught by the type check and `tests/unit/locales.test.ts`. Accessibility specs check that controls and dialogs have a name (`toHaveAccessibleName(/\S/)`), not what it says.
+
 ## 10. Dependencies and configuration
 
 - Use exact, reproducible package versions and commit the lockfile.
