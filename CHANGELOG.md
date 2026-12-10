@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.64.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.63.0...ticknest-v1.64.0) (2026-12-10)
+
+
+### Features
+
+* install /deploy-tickness as a Claude Code plugin ([#378](https://github.com/kacper-szewczyk/Ticknest/issues/378)) ([5187fe8](https://github.com/kacper-szewczyk/Ticknest/commit/5187fe81a5fd48d8dc6f60346dfb35dd3ee500ec))
+
 ## [1.63.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.62.0...ticknest-v1.63.0) (2026-12-10)
 
 
