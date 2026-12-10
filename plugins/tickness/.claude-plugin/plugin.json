@@ -1,11 +1,12 @@
 {
   "name": "tickness",
   "description": "Deploy Tickness, the open-source time tracker, to your own Firebase project with /deploy-tickness.",
-  "author": { "name": "Tickness contributors" },
+  "author": {
+    "name": "Tickness contributors"
+  },
   "homepage": "https://github.com/kacper-szewczyk/Ticknest#deploy",
   "repository": "https://github.com/kacper-szewczyk/Ticknest",
   "license": "MIT",
-  "icon": "./public/icon-512.png",
-  "keywords": ["tickness", "time-tracking", "firebase", "deploy", "self-host"],
-  "skills": "./.claude/skills/deploy-tickness"
+  "icon": "./icon.png",
+  "keywords": ["tickness", "time-tracking", "firebase", "deploy", "self-host"]
 }
