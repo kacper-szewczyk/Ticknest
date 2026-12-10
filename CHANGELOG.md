@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.64.2](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.64.1...ticknest-v1.64.2) (2026-12-10)
+
+
+### Bug Fixes
+
+* find the clone from a subfolder in /deploy-tickness ([#404](https://github.com/kacper-szewczyk/Ticknest/issues/404)) ([6ab0b30](https://github.com/kacper-szewczyk/Ticknest/commit/6ab0b3013f59ec709ddd58c70d6cd6dd3178dc85))
+
 ## [1.64.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.64.0...ticknest-v1.64.1) (2026-12-10)
 
 
