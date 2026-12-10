@@ -9,8 +9,8 @@ test.beforeEach(async ({ page }) => {
 
 /** Expands every collapsed day in the Timesheet, so all of this week's entries are on screen. */
 async function expandAllDays(page: Page): Promise<void> {
-  const expandAll = page.getByRole('button', { name: 'Expand all' })
-  const collapseAll = page.getByRole('button', { name: 'Collapse all' })
+  const expandAll = page.getByTestId('entries-expand-all')
+  const collapseAll = page.getByTestId('entries-collapse-all')
   // Wait for the week's entries to load: the toggle only appears once a day has entries.
   await expect(expandAll.or(collapseAll)).toBeVisible()
   if (await expandAll.isVisible()) await expandAll.click()
@@ -18,13 +18,13 @@ async function expandAllDays(page: Page): Promise<void> {
 }
 
 async function startAndStopTimer(page: Page, description: string): Promise<void> {
-  const timer = page.getByRole('region', { name: 'Timer' })
-  await timer.getByRole('textbox', { name: 'What are you working on?' }).fill(description)
-  await timer.getByRole('button', { name: 'Start' }).click()
+  const timer = page.getByTestId('timer')
+  await timer.getByTestId('timer-description').fill(description)
+  await timer.getByTestId('timer-start').click()
 
-  await expect(timer.getByRole('textbox', { name: 'Description of the running timer' })).toHaveValue(description)
-  await timer.getByRole('button', { name: 'Stop' }).click()
-  await expect(timer.getByRole('button', { name: 'Start' })).toBeVisible()
+  await expect(timer.getByTestId('timer-running-description')).toHaveValue(description)
+  await timer.getByTestId('timer-stop').click()
+  await expect(timer.getByTestId('timer-start')).toBeVisible()
 }
 
 test('starting and stopping a timer adds the entry to the Timesheet', async ({ page }) => {
@@ -33,7 +33,7 @@ test('starting and stopping a timer adds the entry to the Timesheet', async ({ p
   await startAndStopTimer(page, description)
   await expandAllDays(page)
 
-  await expect(page.getByText(description, { exact: true })).toBeVisible()
+  await expect(page.getByTestId('entry-description').filter({ hasText: description })).toBeVisible()
 })
 
 test('a timer without a description is saved as an untitled entry', async ({ page }) => {
@@ -41,5 +41,5 @@ test('a timer without a description is saved as an untitled entry', async ({ pag
   await expandAllDays(page)
 
   // Every seeded entry has a description, so this is the one just stopped.
-  await expect(page.getByText('Untitled entry', { exact: true })).toHaveCount(1)
+  await expect(page.getByTestId('entry-untitled')).toHaveCount(1)
 })

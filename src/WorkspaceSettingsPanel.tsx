@@ -56,7 +56,7 @@ export function WorkspaceSettingsPanel({ workspace, onSaved }: Props) {
   }
 
   return (
-    <SectionCard labelledBy="workspace-settings-heading">
+    <SectionCard labelledBy="workspace-settings-heading" testId="workspace-settings">
       <SectionHeading
         id="workspace-settings-heading"
         kicker={t('workspaceSettings.kicker')}

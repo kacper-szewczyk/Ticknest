@@ -400,12 +400,18 @@ export function ReportsPanel({
         description={t('reports.datesIn', { timeZone: timezone })}
         action={
           <Stack direction="row" useFlexGap sx={{ flexWrap: 'wrap', gap: 1.5, flexShrink: 0 }}>
-            <Button variant="outlined" onClick={() => void exportCsv()} disabled={invalidRange || exportBusy}>
+            <Button
+              variant="outlined"
+              onClick={() => void exportCsv()}
+              disabled={invalidRange || exportBusy}
+              data-testid="reports-export-csv"
+            >
               {exporting ? t('reports.export.csvProgress', { rows: exportProgress }) : t('reports.export.csv')}
             </Button>
             <Button
               variant="outlined"
               onClick={() => void exportPdf()}
+              data-testid="reports-export-pdf"
               // The PDF is built from the summary, so it waits until every matching entry has loaded.
               disabled={invalidRange || summaryLoading || exportBusy}
             >
@@ -420,6 +426,7 @@ export function ReportsPanel({
                 <Button
                   variant="outlined"
                   id="billable-summary-button"
+                  data-testid="reports-billable-summary"
                   aria-haspopup="menu"
                   aria-controls={summaryMenu ? 'billable-summary-menu' : undefined}
                   aria-expanded={summaryMenu ? 'true' : undefined}
@@ -437,7 +444,11 @@ export function ReportsPanel({
                   slotProps={{ list: { 'aria-labelledby': 'billable-summary-button' } }}
                 >
                   {LINE_GROUPINGS.map((grouping) => (
-                    <MenuItem key={grouping} onClick={() => void exportBillableSummary(grouping)}>
+                    <MenuItem
+                      key={grouping}
+                      onClick={() => void exportBillableSummary(grouping)}
+                      data-testid={`reports-billable-summary-${grouping}`}
+                    >
                       {t(`invoices.groupings.${grouping}`)}
                     </MenuItem>
                   ))}
@@ -447,7 +458,11 @@ export function ReportsPanel({
           </Stack>
         }
       />
-      {exportNotice && <FormMessage severity="success">{exportNotice}</FormMessage>}
+      {exportNotice && (
+        <FormMessage severity="success" testId="reports-notice">
+          {exportNotice}
+        </FormMessage>
+      )}
       <Box
         sx={{
           display: 'grid',
@@ -466,20 +481,21 @@ export function ReportsPanel({
           type="date"
           value={filters.startDay}
           onChange={(event) => updateFilter('startDay', event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'reports-from' } }}
         />
         <TextField
           label={t('reports.filters.through')}
           type="date"
           value={filters.endDay}
           onChange={(event) => updateFilter('endDay', event.target.value)}
-          slotProps={{ inputLabel: { shrink: true } }}
+          slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'reports-through' } }}
         />
         {canSeeAllEntries && (
           <SelectField
             label={t('reports.filters.member')}
             value={filters.userId}
             onChange={(event) => updateFilter('userId', event.target.value)}
+            slotProps={{ htmlInput: { 'data-testid': 'reports-member' } }}
           >
             <option value="">{t('reports.filters.everyone')}</option>
             {members
@@ -495,6 +511,7 @@ export function ReportsPanel({
           label={t('reports.filters.client')}
           value={filters.clientId}
           onChange={(event) => updateFilter('clientId', event.target.value)}
+          slotProps={{ htmlInput: { 'data-testid': 'reports-client' } }}
         >
           <option value="">{t('reports.filters.allClients')}</option>
           {catalog.clients.map((client) => (
@@ -559,16 +576,17 @@ export function ReportsPanel({
         }}
       >
         {[
-          [t('reports.totals.totalTracked'), formatElapsed(totalSeconds)],
-          [t('reports.totals.billable'), formatElapsed(billableSeconds)],
-          ...(showAmounts ? [[t('reports.totals.amount'), amountText]] : []),
+          ['total', t('reports.totals.totalTracked'), formatElapsed(totalSeconds)],
+          ['billable', t('reports.totals.billable'), formatElapsed(billableSeconds)],
+          ...(showAmounts ? [['amount', t('reports.totals.amount'), amountText]] : []),
           [
+            'entries',
             t('reports.totals.entries'),
             `${summaryEntries.length.toLocaleString(language)}${summaryLoading ? '…' : ''}`,
           ],
-        ].map(([label, value]) => (
+        ].map(([id, label, value]) => (
           <Paper
-            key={label}
+            key={id}
             variant="outlined"
             sx={{ display: 'grid', gap: 0.75, p: { xs: 1.25, sm: 1.75 }, minWidth: 0, bgcolor: 'app.surface' }}
           >
@@ -582,6 +600,7 @@ export function ReportsPanel({
                 fontSize: { xs: 15, sm: 18 },
                 fontWeight: 700,
               }}
+              data-testid={`reports-total-${id}`}
             >
               {value}
             </Typography>

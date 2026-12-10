@@ -30,6 +30,7 @@ import { weekdayName } from './lib/dates'
 import { readableError } from './lib/errors'
 import { formatHoursInput, parseHoursInput } from './lib/hours'
 import { formatBudgetDay, formatBudgetMinutes } from './lib/memberBudgets'
+import { testIdProps } from './lib/testIds'
 import { FormMessage, SelectField } from './ui'
 
 type HoursDraft = Record<Weekday, string>
@@ -249,7 +250,11 @@ export function BudgetEditor({
       open={open}
       onClose={requestClose}
       slotProps={{
-        paper: { 'aria-labelledby': 'budget-editor-heading', sx: { width: { xs: '100%', sm: 520 } } },
+        paper: {
+          ...testIdProps('budget-editor'),
+          'aria-labelledby': 'budget-editor-heading',
+          sx: { width: { xs: '100%', sm: 520 } },
+        },
       }}
     >
       <Box

@@ -107,6 +107,7 @@ export function TimeOffPanel({
             variant="contained"
             onClick={() => setRequesting(true)}
             disabled={loading || activeTypes.length === 0}
+            data-testid="time-off-request"
           >
             {t('timeOff.mine.request')}
           </Button>
@@ -114,7 +115,11 @@ export function TimeOffPanel({
       />
       <YearSwitcher year={year} onChange={setYear} />
       {error && <FormMessage severity="error">{error}</FormMessage>}
-      {notice && <FormMessage severity="success">{notice}</FormMessage>}
+      {notice && (
+        <FormMessage severity="success" testId="time-off-notice">
+          {notice}
+        </FormMessage>
+      )}
       {loading ? (
         <LoadingState label={t('timeOff.loading')} sx={{ py: 6 }} />
       ) : (
@@ -132,7 +137,14 @@ export function TimeOffPanel({
             }}
           >
             {balanceTypes.map((type) => (
-              <Paper component="li" key={type.id} variant="outlined" sx={{ p: 2, borderRadius: '14px' }}>
+              <Paper
+                component="li"
+                key={type.id}
+                variant="outlined"
+                data-testid="leave-balance"
+                data-type-id={type.id}
+                sx={{ p: 2, borderRadius: '14px' }}
+              >
                 <LeaveTypeLabel type={type} />
                 <Box sx={{ mt: 1 }}>
                   <BalanceSummary
@@ -222,7 +234,7 @@ export function LeaveRequestRow({
   const formatDays = useFormatDays()
   const formatRange = useFormatLeaveRange()
   return (
-    <ListRow sx={{ alignItems: 'flex-start', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
+    <ListRow testId="leave-request-row" sx={{ alignItems: 'flex-start', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}>
       <Box sx={{ minWidth: 0, flex: 1 }}>
         {showMember && (
           <Typography variant="body2" sx={{ fontWeight: 700, overflowWrap: 'anywhere' }}>
@@ -249,7 +261,13 @@ export function LeaveRequestRow({
           </Typography>
         )}
         {request.decisionNote && (
-          <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 0.5, overflowWrap: 'anywhere' }}>
+          <Typography
+            variant="caption"
+            color="text.secondary"
+            component="p"
+            data-testid="leave-decision-note"
+            sx={{ mt: 0.5, overflowWrap: 'anywhere' }}
+          >
             {t('timeOff.decisionNote', { note: request.decisionNote })}
           </Typography>
         )}

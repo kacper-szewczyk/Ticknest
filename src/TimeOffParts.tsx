@@ -19,7 +19,7 @@ export function StepButton({
   onClick: () => void
 }) {
   return (
-    <IconButton onClick={onClick} aria-label={label} sx={{ width: 44, height: 44 }}>
+    <IconButton onClick={onClick} aria-label={label} data-testid={`step-${direction}`} sx={{ width: 44, height: 44 }}>
       <NavIcon>
         <path d={direction === 'previous' ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'} />
       </NavIcon>
@@ -52,7 +52,16 @@ const STATUS_COLORS: Record<LeaveStatus, 'warning' | 'success' | 'error' | 'defa
 
 export function LeaveStatusChip({ status }: { status: LeaveStatus }) {
   const { t } = useTranslation()
-  return <Chip size="small" variant="outlined" color={STATUS_COLORS[status]} label={t(`timeOff.status.${status}`)} />
+  return (
+    <Chip
+      size="small"
+      variant="outlined"
+      color={STATUS_COLORS[status]}
+      label={t(`timeOff.status.${status}`)}
+      data-testid="leave-status"
+      data-status={status}
+    />
+  )
 }
 
 export function OverAllowanceChip({ days }: { days: number }) {
@@ -74,7 +83,13 @@ export function BalanceSummary({ balance }: { balance: LeaveBalance }) {
   const { t } = useTranslation()
   const formatDays = useFormatDays()
   return (
-    <Box>
+    // The numbers as data attributes, so the e2e tests can read them in any language.
+    <Box
+      data-testid="leave-balance-summary"
+      data-available={balance.availableDays ?? undefined}
+      data-taken={balance.approvedDays}
+      data-pending={balance.pendingDays}
+    >
       <Typography
         variant="h3"
         component="p"
