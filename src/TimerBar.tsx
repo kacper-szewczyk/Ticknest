@@ -169,7 +169,12 @@ export function TimerBar({ user, workspaceId, catalog }: { user: User; workspace
   )
 
   return (
-    <Box component="section" aria-label={t('timer.region')} sx={{ px: { xs: 1.5, sm: 2.25, md: 4 }, py: 1.25 }}>
+    <Box
+      component="section"
+      aria-label={t('timer.region')}
+      data-testid="timer"
+      sx={{ px: { xs: 1.5, sm: 2.25, md: 4 }, py: 1.25 }}
+    >
       {error && <FormMessage severity="error">{error}</FormMessage>}
       <Box role="status" sx={visuallyHiddenSx}>
         {announcement}
@@ -228,6 +233,7 @@ export function TimerBar({ user, workspaceId, catalog }: { user: User; workspace
             ref={stopButtonRef}
             onClick={() => void handleStop(runningEntry.id, runningEntry.startAt?.toMillis() ?? null)}
             disabled={pending}
+            data-testid="timer-stop"
             sx={{ flexShrink: 0 }}
           >
             {pending ? t('common.saving') : t('timer.stop')}
@@ -255,14 +261,16 @@ export function TimerBar({ user, workspaceId, catalog }: { user: User; workspace
             onChange={(event) => setDescription(event.target.value)}
             inputRef={descriptionInputRef}
             placeholder={t('timer.placeholder')}
-            slotProps={{ htmlInput: { maxLength: 500, 'aria-label': t('timer.placeholder') } }}
+            slotProps={{
+              htmlInput: { maxLength: 500, 'aria-label': t('timer.placeholder'), 'data-testid': 'timer-description' },
+            }}
           />
           <Box sx={{ gridColumn: { xs: '1 / -1', lg: 'auto' }, gridRow: { xs: 2, lg: 'auto' }, minWidth: 0 }}>
             <WorkPicker size="small" catalog={catalog} value={work} onChange={setWork} disabled={pending} />
           </Box>
           <Box sx={{ display: { xs: 'none', sm: 'block' } }}>{work.billable && <BillableChip />}</Box>
           <Box sx={{ display: { xs: 'none', sm: 'block' } }}>{elapsedText}</Box>
-          <Button variant="contained" type="submit" disabled={pending} sx={{ flexShrink: 0 }}>
+          <Button variant="contained" type="submit" disabled={pending} data-testid="timer-start" sx={{ flexShrink: 0 }}>
             {pending ? t('timer.starting') : t('timer.start')}
           </Button>
         </Box>
@@ -341,6 +349,7 @@ function RunningDescriptionField({
         htmlInput: {
           maxLength: 500,
           'aria-label': t('timer.runningDescription'),
+          'data-testid': 'timer-running-description',
           readOnly: saving,
           'aria-busy': saving,
           'aria-invalid': failed,

@@ -26,6 +26,7 @@ import {
   subscribeToLeaveRequests,
   subscribeToLeaveTypes,
 } from './lib/timeOff'
+import { testIdProps } from './lib/testIds'
 import { type WorkspaceMember, type WorkspaceRole, subscribeToWorkspaceMembers } from './lib/workspaces'
 import { LeaveAllowanceDialog } from './LeaveAllowanceDialog'
 import { LeaveRequestRow, YearSwitcher } from './TimeOffPanel'
@@ -174,7 +175,11 @@ export function TimeOffApprovalsPanel({
           {t('timeOff.approvals.intro')}
         </Typography>
         {error && <FormMessage severity="error">{error}</FormMessage>}
-        {notice && <FormMessage severity="success">{notice}</FormMessage>}
+        {notice && (
+          <FormMessage severity="success" testId="time-off-approvals-notice">
+            {notice}
+          </FormMessage>
+        )}
         {loading ? (
           <LoadingState label={t('timeOff.loading')} sx={{ py: 6 }} />
         ) : pending.length === 0 ? (
@@ -204,6 +209,7 @@ export function TimeOffApprovalsPanel({
                           size="small"
                           variant="contained"
                           onClick={() => setDeciding({ request, decision: 'approve' })}
+                          data-testid="leave-approve"
                         >
                           {t('timeOff.approvals.approve')}
                         </Button>
@@ -212,6 +218,7 @@ export function TimeOffApprovalsPanel({
                           variant="outlined"
                           color="error"
                           onClick={() => setDeciding({ request, decision: 'reject' })}
+                          data-testid="leave-reject"
                         >
                           {t('timeOff.approvals.reject')}
                         </Button>
@@ -410,7 +417,7 @@ function DecisionDialog({
       maxWidth="xs"
       fullWidth
       aria-labelledby="leave-decision-title"
-      slotProps={{ paper: { sx: { borderRadius: '16px' } } }}
+      slotProps={{ paper: { ...testIdProps('leave-decision'), sx: { borderRadius: '16px' } } }}
     >
       <Box component="form" onSubmit={handleSubmit} aria-busy={pending}>
         <DialogTitle id="leave-decision-title" sx={{ fontWeight: 650 }}>
@@ -432,14 +439,20 @@ function DecisionDialog({
             multiline
             minRows={2}
             autoFocus
-            slotProps={{ htmlInput: { maxLength: 500 } }}
+            slotProps={{ htmlInput: { maxLength: 500, 'data-testid': 'leave-decision-comment' } }}
           />
         </DialogContent>
         <DialogActions sx={{ px: 3, pb: 2.5 }}>
           <Button onClick={onClose} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button type="submit" variant="contained" color={approving ? 'primary' : 'error'} disabled={pending}>
+          <Button
+            type="submit"
+            variant="contained"
+            color={approving ? 'primary' : 'error'}
+            disabled={pending}
+            data-testid="leave-decision-confirm"
+          >
             {pending ? t('timeOff.saving') : approving ? t('timeOff.approvals.approve') : t('timeOff.approvals.reject')}
           </Button>
         </DialogActions>

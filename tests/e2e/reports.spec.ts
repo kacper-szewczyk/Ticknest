@@ -11,15 +11,14 @@ const ROLES: DemoAccountRole[] = ['manager', 'member']
 for (const role of ROLES) {
   test(`a ${role} exports the report as a PDF`, async ({ page, consoleErrors }) => {
     await signInAs(page, role)
-    await navigateTo(page, 'Reports')
-    await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
+    await navigateTo(page, 'reports')
 
-    // The button reads "Loading entries…" and stays disabled until the summary has every matching entry.
-    const exportPdf = page.getByRole('button', { name: 'Export PDF' })
+    // The button stays disabled until the summary has every matching entry.
+    const exportPdf = page.getByTestId('reports-export-pdf')
     await expect(exportPdf).toBeEnabled()
 
-    const startDay = await page.getByLabel('From').inputValue()
-    const endDay = await page.getByLabel('Through').inputValue()
+    const startDay = await page.getByTestId('reports-from').inputValue()
+    const endDay = await page.getByTestId('reports-through').inputValue()
 
     const downloadEvent = page.waitForEvent('download')
     await exportPdf.click()
@@ -28,7 +27,7 @@ for (const role of ROLES) {
     expect(download.suggestedFilename()).toBe(`tickness-report-${startDay}-to-${endDay}.pdf`)
     const contents = await readFile(await download.path())
     expect(contents.subarray(0, 5).toString('latin1')).toBe('%PDF-')
-    await expect(page.getByText(/^Exported [\d,]+ entr(y|ies) to PDF\.$/)).toBeVisible()
+    await expect(page.getByTestId('reports-notice')).toBeVisible()
 
     expect(consoleErrors).toEqual([])
   })
@@ -40,9 +39,9 @@ function warsawDay(offset: number): string {
   return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Warsaw' }).format(date)
 }
 
-/** The value of a stat tile above the summary, such as "Entries" or "Total tracked". */
-function statValue(page: Page, label: string) {
-  return page.getByText(label, { exact: true }).locator('xpath=following-sibling::*[1]')
+/** A total tile above the summary: `entries` or `total`. */
+function total(page: Page, id: 'entries' | 'total') {
+  return page.getByTestId(`reports-total-${id}`)
 }
 
 test('a member filters the report by date range and exports it as CSV', async ({ page, consoleErrors }) => {
@@ -51,38 +50,39 @@ test('a member filters the report by date range and exports it as CSV', async ({
     delete (window as { showSaveFilePicker?: unknown }).showSaveFilePicker
   })
   await signInAs(page, 'member')
-  await navigateTo(page, 'Reports')
-  await expect(page.getByRole('heading', { name: 'Reports', exact: true })).toBeVisible()
+  await navigateTo(page, 'reports')
 
   await test.step('a range before the demo data has no entries', async () => {
-    await page.getByLabel('From').fill('2001-01-01')
-    await page.getByLabel('Through').fill('2001-01-31')
-    await expect(statValue(page, 'Entries')).toHaveText('0')
-    await expect(statValue(page, 'Total tracked')).toHaveText('00:00:00')
+    await page.getByTestId('reports-from').fill('2001-01-01')
+    await page.getByTestId('reports-through').fill('2001-01-31')
+    await expect(total(page, 'entries')).toHaveText('0')
+    await expect(total(page, 'total')).toHaveText('00:00:00')
   })
 
   const startDay = warsawDay(-13)
   const endDay = warsawDay(0)
 
   await test.step('the last two weeks have entries and totals', async () => {
-    await page.getByLabel('From').fill(startDay)
-    await page.getByLabel('Through').fill(endDay)
-    await expect(statValue(page, 'Entries')).toHaveText(/^[1-9]\d*$/)
-    await expect(statValue(page, 'Total tracked')).not.toHaveText('00:00:00')
+    await page.getByTestId('reports-from').fill(startDay)
+    await page.getByTestId('reports-through').fill(endDay)
+    await expect(total(page, 'entries')).toHaveText(/^[1-9]\d*$/)
+    await expect(total(page, 'total')).not.toHaveText('00:00:00')
   })
 
   await test.step('Export CSV downloads the filtered range', async () => {
     const downloadEvent = page.waitForEvent('download')
-    await page.getByRole('button', { name: 'Export CSV' }).click()
+    await page.getByTestId('reports-export-csv').click()
     const download = await downloadEvent
 
     expect(download.suggestedFilename()).toBe(`tickness-report-${startDay}-to-${endDay}.csv`)
     const [header, ...rows] = (await readFile(await download.path(), 'utf8')).replace(/^﻿/, '').split('\r\n')
-    expect(header).toBe(
-      'Date,User,Description,Client,Project,Task,Start (Europe/Warsaw),End (Europe/Warsaw),Duration,Billable',
-    )
-    expect(rows.filter(Boolean).length).toBeGreaterThan(0)
-    await expect(page.getByText(/^Exported [\d,]+ entr(y|ies)\.$/)).toBeVisible()
+    // Date, user, description, client, project, task, start, end, duration, billable; the names are translated.
+    expect(header!.split(',')).toHaveLength(10)
+    expect(header).toContain('(Europe/Warsaw)')
+    const entries = rows.filter(Boolean)
+    expect(entries.length).toBeGreaterThan(0)
+    expect(entries[0]).toMatch(new RegExp(`^${startDay.slice(0, 4)}-\\d{2}-\\d{2},`))
+    await expect(page.getByTestId('reports-notice')).toBeVisible()
   })
 
   expect(consoleErrors).toEqual([])

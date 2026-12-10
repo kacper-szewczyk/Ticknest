@@ -11,7 +11,7 @@ const { getAuth } = require('firebase-admin/auth')
 const { FieldValue, getFirestore } = require('firebase-admin/firestore')
 const { DEMO_ACCOUNTS } = require('./lib/functions/src/demo/accounts.js')
 const { resetDemoProject } = require('./lib/functions/src/demo/reset.js')
-const { buildDemoData } = require('./lib/functions/src/demo/seed.js')
+const { buildDemoData, writeDemoData } = require('./lib/functions/src/demo/seed.js')
 
 const PROJECT_ID = 'demo-ticknest'
 
@@ -95,4 +95,19 @@ test('a reset over an already reset project succeeds', async () => {
   assert.equal(result.deletedDocuments, expected.documents.length)
   assert.equal((await listAllUsers()).length, DEMO_ACCOUNTS.length)
   assert.deepEqual(await listAllDocumentPaths(), expected.documents.map((document) => document.path).sort())
+})
+
+test('seeding over an account that already has a demo uid overwrites it', async () => {
+  // What a resent createUser leaves behind: the account exists before the seed writes it.
+  const resetDay = new Date('2026-11-02T02:00:00Z')
+  await resetDemoProject(auth, db, resetDay)
+  const data = buildDemoData(resetDay)
+  const [first] = data.users
+  await auth.deleteUsers(data.users.map((user) => user.uid))
+  await auth.createUser({ uid: first.uid, email: first.email, password: 'stale-password', displayName: 'Stale' })
+
+  await writeDemoData(auth, db, data)
+
+  assert.equal((await listAllUsers()).length, DEMO_ACCOUNTS.length)
+  assert.equal((await auth.getUser(first.uid)).displayName, first.displayName)
 })

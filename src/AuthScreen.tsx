@@ -159,7 +159,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) 
           <Typography variant="overline" component="p">
             {isReset ? t('auth.kickerReset') : t('auth.kickerWelcome')}
           </Typography>
-          <Typography variant="h2" id="auth-heading" sx={{ fontSize: 34, mt: 1, mb: 1 }}>
+          <Typography variant="h2" id="auth-heading" data-testid="auth-heading" sx={{ fontSize: 34, mt: 1, mb: 1 }}>
             {isReset ? t('auth.titleReset') : isSignUp ? t('auth.titleSignUp') : t('auth.titleSignIn')}
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 3.5, lineHeight: 1.6 }}>
@@ -213,7 +213,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) 
                 value={name}
                 onChange={(event) => setName(event.target.value)}
                 required
-                slotProps={{ htmlInput: { maxLength: 80 } }}
+                slotProps={{ htmlInput: { maxLength: 80, 'data-testid': 'auth-name' } }}
               />
             )}
             <TextField
@@ -224,6 +224,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) 
               value={email}
               onChange={(event) => setEmail(event.target.value)}
               required
+              slotProps={{ htmlInput: { 'data-testid': 'auth-email' } }}
             />
             {!isReset && (
               <TextField
@@ -234,12 +235,12 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) 
                 value={password}
                 onChange={(event) => setPassword(event.target.value)}
                 required
-                slotProps={{ htmlInput: { minLength: 6 } }}
+                slotProps={{ htmlInput: { minLength: 6, 'data-testid': 'auth-password' } }}
               />
             )}
             {error && <FormMessage severity="error">{error}</FormMessage>}
             {notice && <FormMessage severity="success">{notice}</FormMessage>}
-            <Button variant="contained" size="large" type="submit" disabled={pending}>
+            <Button variant="contained" size="large" type="submit" disabled={pending} data-testid="auth-submit">
               {pending
                 ? t('auth.pleaseWait')
                 : isReset
@@ -279,6 +280,7 @@ export function AuthScreen({ onAuthenticated }: { onAuthenticated: (user: User) 
                 {isSignUp ? t('auth.haveAccount') : t('auth.newToTickness')}{' '}
                 <Button
                   size="small"
+                  data-testid={isSignUp ? 'auth-show-sign-in' : 'auth-show-sign-up'}
                   onClick={() => {
                     setError('')
                     setMode(isSignUp ? 'sign-in' : 'sign-up')

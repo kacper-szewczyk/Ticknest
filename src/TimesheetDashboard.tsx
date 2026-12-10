@@ -290,7 +290,12 @@ export function TimesheetDashboard({ user, workspaceId, canSeeAllEntries, isOwne
   const selected = stats.find((item) => item.person.uid === selectedUid)
 
   return (
-    <Box component="section" aria-labelledby="dashboard-heading" sx={{ display: 'grid', gap: 2.5, minWidth: 0 }}>
+    <Box
+      component="section"
+      aria-labelledby="dashboard-heading"
+      data-testid={canSeeAllEntries ? 'dashboard-team' : 'dashboard-self'}
+      sx={{ display: 'grid', gap: 2.5, minWidth: 0 }}
+    >
       <Stack
         direction={{ xs: 'column', md: 'row' }}
         sx={{ alignItems: { xs: 'stretch', md: 'flex-end' }, justifyContent: 'space-between', gap: 2 }}
@@ -403,7 +408,9 @@ export function TimesheetDashboard({ user, workspaceId, canSeeAllEntries, isOwne
                 placeholder={t('dashboard.searchMembersPlaceholder')}
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
-                slotProps={{ htmlInput: { 'aria-label': t('dashboard.searchMembers') } }}
+                slotProps={{
+                  htmlInput: { 'aria-label': t('dashboard.searchMembers'), 'data-testid': 'dashboard-member-search' },
+                }}
                 sx={{ maxWidth: { sm: 320 } }}
               />
               <SelectField
@@ -427,7 +434,11 @@ export function TimesheetDashboard({ user, workspaceId, canSeeAllEntries, isOwne
               </Typography>
             </Stack>
             <Box sx={{ overflowX: 'auto' }}>
-              <Table size="small" sx={{ minWidth: { xs: 0, md: 860 }, '& td, & th': { borderColor: 'divider' } }}>
+              <Table
+                size="small"
+                data-testid="dashboard-team-table"
+                sx={{ minWidth: { xs: 0, md: 860 }, '& td, & th': { borderColor: 'divider' } }}
+              >
                 <TableHead>
                   <TableRow
                     sx={{

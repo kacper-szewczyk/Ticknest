@@ -41,34 +41,35 @@ async function measure(page: Page, step: () => Promise<void>): Promise<Firestore
 }
 
 async function startAndStopTimer(page: Page, description: string): Promise<void> {
-  const timer = page.getByRole('region', { name: 'Timer' })
-  await timer.getByRole('textbox', { name: 'What are you working on?' }).fill(description)
-  await timer.getByRole('button', { name: 'Start' }).click()
-  await expect(timer.getByRole('button', { name: 'Stop' })).toBeVisible()
+  const timer = page.getByTestId('timer')
+  await timer.getByTestId('timer-description').fill(description)
+  await timer.getByTestId('timer-start').click()
+  await expect(timer.getByTestId('timer-stop')).toBeVisible()
   await page.waitForTimeout(SETTLE_MS)
-  await timer.getByRole('button', { name: 'Stop' }).click()
-  await expect(timer.getByRole('button', { name: 'Start' })).toBeVisible()
+  await timer.getByTestId('timer-stop').click()
+  await expect(timer.getByTestId('timer-start')).toBeVisible()
 }
 
 async function addManualEntry(page: Page, description: string): Promise<void> {
-  await page.getByRole('button', { name: 'Add time' }).hover()
-  await page.getByRole('menuitem', { name: 'Add manual entry' }).click()
-  const editor = page.getByRole('dialog', { name: 'Add time entry' })
-  await editor.getByLabel('Description').fill(description)
-  await editor.getByLabel('Start').fill('06:00')
-  await editor.getByLabel('End').fill('06:30')
-  await editor.getByRole('button', { name: 'Add entry' }).click()
-  await expect(page.getByText('Time entry added.')).toBeVisible()
+  await page.getByTestId('entries-add-time').hover()
+  await page.getByTestId('entries-add-manual').click()
+  const editor = page.getByTestId('entry-editor')
+  await editor.getByTestId('entry-editor-description').fill(description)
+  await editor.getByTestId('entry-editor-start').fill('06:00')
+  await editor.getByTestId('entry-editor-end').fill('06:30')
+  await editor.getByTestId('entry-editor-save').click()
+  await expect(editor).toHaveCount(0)
+  await expect(page.getByTestId('entries-notice')).toBeVisible()
 }
 
 async function openReports(page: Page): Promise<void> {
-  await navigateTo(page, 'Reports')
-  await expect(page.getByRole('button', { name: 'Export PDF' })).toBeEnabled()
+  await navigateTo(page, 'reports')
+  await expect(page.getByTestId('reports-export-pdf')).toBeEnabled()
 }
 
 async function openTimesheet(page: Page): Promise<void> {
-  await navigateTo(page, 'Timesheet')
-  await expect(page.getByRole('heading', { name: 'Timesheet', exact: true })).toBeVisible()
+  await navigateTo(page, 'timesheet')
+  await expect(page.getByTestId('main').locator('h1')).toBeVisible()
 }
 
 for (const role of ['member', 'manager'] as DemoAccountRole[]) {
@@ -79,7 +80,7 @@ for (const role of ['member', 'manager'] as DemoAccountRole[]) {
     measured.signIn = await usage(page)
 
     await page.reload()
-    await expect(page.getByRole('region', { name: 'Timer' })).toBeVisible()
+    await expect(page.getByTestId('timer')).toBeVisible()
     measured.openApp = await usage(page)
 
     measured.timer = await measure(page, () => startAndStopTimer(page, `Cost measurement ${role}`))

@@ -10,6 +10,7 @@ import { useTranslation } from './i18n'
 import type { Catalog } from './lib/catalog'
 import { localDateTimeValue } from './lib/dates'
 import { readableError } from './lib/errors'
+import { testIdProps } from './lib/testIds'
 import { saveManualTimeEntry, type TimeEntry } from './lib/timeEntries'
 import { type WorkDetails, workDetails } from './lib/workOptions'
 import { BillableChip, FormMessage } from './ui'
@@ -90,7 +91,7 @@ export function EntryEditor({
       maxWidth="sm"
       fullWidth
       aria-labelledby="entry-editor-title"
-      slotProps={{ paper: { sx: { borderRadius: '16px' } } }}
+      slotProps={{ paper: { ...testIdProps('entry-editor'), sx: { borderRadius: '16px' } } }}
     >
       <Box component="form" onSubmit={handleSubmit} aria-busy={pending}>
         <DialogTitle id="entry-editor-title" sx={{ fontWeight: 650 }}>
@@ -107,7 +108,7 @@ export function EntryEditor({
             }}
             autoFocus
             {...fieldProps('description')}
-            slotProps={{ htmlInput: { maxLength: 500 } }}
+            slotProps={{ htmlInput: { maxLength: 500, 'data-testid': 'entry-editor-description' } }}
           />
           <Box sx={{ display: 'grid', gridTemplateColumns: { xs: '1fr', sm: '2fr 1fr 1fr' }, gap: 1.5 }}>
             <TextField
@@ -133,7 +134,7 @@ export function EntryEditor({
               }}
               required
               {...fieldProps('startAt')}
-              slotProps={{ inputLabel: { shrink: true } }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'entry-editor-start' } }}
             />
             <TextField
               label={t('entryEditor.end')}
@@ -145,7 +146,7 @@ export function EntryEditor({
               }}
               required
               {...fieldProps('endAt')}
-              slotProps={{ inputLabel: { shrink: true } }}
+              slotProps={{ inputLabel: { shrink: true }, htmlInput: { 'data-testid': 'entry-editor-end' } }}
             />
           </Box>
           <WorkPicker catalog={catalog} value={work} onChange={setWork} />
@@ -159,7 +160,7 @@ export function EntryEditor({
           <Button onClick={onClose} disabled={pending}>
             {t('common.cancel')}
           </Button>
-          <Button variant="contained" type="submit" disabled={pending}>
+          <Button variant="contained" type="submit" disabled={pending} data-testid="entry-editor-save">
             {pending ? t('common.saving') : entry ? t('entryEditor.saveChanges') : t('entryEditor.addEntry')}
           </Button>
         </DialogActions>
