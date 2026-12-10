@@ -3,7 +3,7 @@
  * `false`, and a default-off feature is turned on only by `true`, so deployments that set nothing keep today's
  * behaviour. Read flags only through this module, not `import.meta.env`.
  */
-export type Feature = 'budgets' | 'timeOff' | 'mcp' | 'invoicing'
+export type Feature = 'budgets' | 'timeOff' | 'mcp' | 'invoicing' | 'calendarSuggestions'
 
 type Flag = { defaultEnabled: boolean; value: () => string | undefined }
 
@@ -13,6 +13,10 @@ const FLAGS: Record<Feature, Flag> = {
   timeOff: { defaultEnabled: false, value: () => import.meta.env.VITE_FEATURE_TIME_OFF_ENABLED },
   mcp: { defaultEnabled: false, value: () => import.meta.env.VITE_FEATURE_MCP_ENABLED },
   invoicing: { defaultEnabled: false, value: () => import.meta.env.VITE_FEATURE_INVOICING_ENABLED },
+  calendarSuggestions: {
+    defaultEnabled: false,
+    value: () => import.meta.env.VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED,
+  },
 }
 
 export function isFeatureEnabled(feature: Feature): boolean {

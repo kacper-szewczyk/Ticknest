@@ -67,3 +67,14 @@ describe('isFeatureEnabled for invoicing (off by default)', () => {
     expect(isFeatureEnabled('invoicing')).toBe(true)
   })
 })
+
+describe('isFeatureEnabled for Google Calendar suggestions (off by default)', () => {
+  it('stays off unless the flag is true', () => {
+    for (const value of ['', 'false', '1', 'TRUE']) {
+      vi.stubEnv('VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED', value)
+      expect(isFeatureEnabled('calendarSuggestions')).toBe(false)
+    }
+    vi.stubEnv('VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED', 'true')
+    expect(isFeatureEnabled('calendarSuggestions')).toBe(true)
+  })
+})
