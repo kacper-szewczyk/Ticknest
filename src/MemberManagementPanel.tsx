@@ -27,6 +27,7 @@ import {
   type WorkspaceRole,
 } from './lib/workspaces'
 import { i18n, useAppLanguage, useTranslation } from './i18n'
+import { readableError } from './lib/errors'
 import { isFeatureEnabled } from './lib/featureFlags'
 import { invitationUrl } from './lib/inviteLink'
 import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading } from './ui'
@@ -105,7 +106,7 @@ export function MemberManagementPanel({ workspaceId, currentUserId }: { workspac
 
   // The parent keys this panel by workspace, so switching workspaces starts with fresh state.
   useEffect(() => {
-    const handleError = (issue: Error) => setError(issue.message)
+    const handleError = (issue: Error) => setError(readableError(issue))
     const stopMembers = subscribeToWorkspaceMembers(workspaceId, setMembers, handleError)
     const stopInvitations = subscribeToWorkspaceInvitations(workspaceId, setInvitations, handleError)
     return () => {
@@ -126,7 +127,7 @@ export function MemberManagementPanel({ workspaceId, currentUserId }: { workspac
       setNotice(t('members.invitationCreated', { email: email.trim() }))
       setEmail('')
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : t('members.createFailed'))
+      setError(issue instanceof Error ? readableError(issue) : t('members.createFailed'))
     } finally {
       setPending(false)
     }
@@ -141,7 +142,7 @@ export function MemberManagementPanel({ workspaceId, currentUserId }: { workspac
       setNotice(t('members.revoked', { email: invitation.email }))
       setInviteUrl('')
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : t('members.revokeFailed'))
+      setError(issue instanceof Error ? readableError(issue) : t('members.revokeFailed'))
     } finally {
       setPending(false)
     }
@@ -156,7 +157,7 @@ export function MemberManagementPanel({ workspaceId, currentUserId }: { workspac
       await removeWorkspaceMember(workspaceId, member.uid)
       setNotice(t('members.removed', { name: memberName(member) }))
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : t('members.removeFailed'))
+      setError(issue instanceof Error ? readableError(issue) : t('members.removeFailed'))
     } finally {
       setBusyMemberUid('')
     }
@@ -179,7 +180,7 @@ export function MemberManagementPanel({ workspaceId, currentUserId }: { workspac
       await setWorkspaceMemberRole(workspaceId, member.uid, role)
       setNotice(role === 'manager' ? t('members.nowManager', { name }) : t('members.nowMember', { name }))
     } catch (issue) {
-      setError(issue instanceof Error ? issue.message : t('members.roleChangeFailed'))
+      setError(issue instanceof Error ? readableError(issue) : t('members.roleChangeFailed'))
     } finally {
       setBusyMemberUid('')
     }

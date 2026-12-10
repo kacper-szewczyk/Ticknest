@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore'
-import { HttpsError } from 'firebase-functions/v2/https'
+import { appError } from '../errors'
 
 type CatalogRef = { id: string | null; name: string | null }
 
@@ -29,12 +29,12 @@ function isAbortedError(error: unknown): boolean {
  * Adds or edits a completed time entry: the logic behind the `saveManualTimeEntry` callable, shared with the MCP
  * tools. Checks the caller's membership and role, the catalog references and overlaps with other entries and the
  * running timer, all in the transaction that writes. Owners may edit anyone's entry; everyone else only their own.
- * Throws `HttpsError` with a message that can be shown as is.
+ * Throws an `appError` whose `details.reason` the web app translates.
  */
 export async function saveManualEntry(db: Firestore, author: EntryAuthor, input: ManualEntryInput): Promise<string> {
   const { workspaceId, entryId, description, clientId, projectId, taskId, billable, startAt, endAt } = input
   if (endAt.toMillis() <= startAt.toMillis()) {
-    throw new HttpsError('invalid-argument', 'The end time must be later than the start time.')
+    throw appError('invalid-argument', 'endNotAfterStart')
   }
 
   const workspaceRef = db.collection('workspaces').doc(workspaceId)
@@ -49,18 +49,18 @@ export async function saveManualEntry(db: Firestore, author: EntryAuthor, input:
         entryId ? transaction.get(entryRef) : Promise.resolve(null),
       ])
       if (!caller.exists || caller.data()?.status === 'removed') {
-        throw new HttpsError('permission-denied', 'You are not a member of this workspace.')
+        throw appError('permission-denied', 'notWorkspaceMember')
       }
       const existingData = existing?.data()
       if (existing && (!existing.exists || !existingData)) {
-        throw new HttpsError('not-found', 'This time entry no longer exists.')
+        throw appError('not-found', 'entryNotFound')
       }
       if (existingData && !(existingData.endAt instanceof Timestamp)) {
-        throw new HttpsError('failed-precondition', 'Stop the running timer before editing its entry.')
+        throw appError('failed-precondition', 'stopTimerBeforeEditing')
       }
       const userId = existingData ? (existingData.userId as string) : author.uid
       if (userId !== author.uid && caller.data()?.role !== 'owner') {
-        throw new HttpsError('permission-denied', 'You can only edit your own time entries.')
+        throw appError('permission-denied', 'ownEntriesOnly')
       }
 
       // An unchanged reference keeps its stored snapshot even if the catalog item was archived later.
@@ -71,7 +71,7 @@ export async function saveManualEntry(db: Firestore, author: EntryAuthor, input:
         }
         const item = (await transaction.get(workspaceRef.collection(collectionName).doc(id))).data()
         if (!item || item.archived !== false || typeof item.name !== 'string') {
-          throw new HttpsError('failed-precondition', 'Choose an active client, project, and task.')
+          throw appError('failed-precondition', 'activeWorkRequired')
         }
         return { ref: { id, name: item.name.slice(0, 100) }, item, isNew: true }
       }
@@ -81,10 +81,10 @@ export async function saveManualEntry(db: Firestore, author: EntryAuthor, input:
         resolveRef('tasks', taskId, 'taskId', 'taskName'),
       ])
       if (project.isNew && project.item?.clientId != null && project.item.clientId !== clientId) {
-        throw new HttpsError('failed-precondition', 'This project belongs to a different client.')
+        throw appError('failed-precondition', 'projectClientMismatch')
       }
       if (task.isNew && task.item?.projectId !== projectId) {
-        throw new HttpsError('failed-precondition', 'This task belongs to a different project.')
+        throw appError('failed-precondition', 'taskProjectMismatch')
       }
 
       const lockRef = workspaceRef.collection('timeEntryLocks').doc(userId)
@@ -97,17 +97,11 @@ export async function saveManualEntry(db: Firestore, author: EntryAuthor, input:
         ),
       ])
       if (overlapping.docs.some((entry) => entry.id !== entryRef.id)) {
-        throw new HttpsError(
-          'failed-precondition',
-          'This time overlaps another entry for this user. Adjust the start or end time.',
-        )
+        throw appError('failed-precondition', 'overlapsEntry')
       }
       const activeStartAt = active.data()?.startAt
       if (activeStartAt instanceof Timestamp && endAt.toMillis() > activeStartAt.toMillis()) {
-        throw new HttpsError(
-          'failed-precondition',
-          'This time overlaps the user’s running timer. Stop the timer or choose a different time.',
-        )
+        throw appError('failed-precondition', 'overlapsTimer')
       }
 
       const now = FieldValue.serverTimestamp()
@@ -141,10 +135,7 @@ export async function saveManualEntry(db: Firestore, author: EntryAuthor, input:
     })
   } catch (error) {
     if (isAbortedError(error)) {
-      throw new HttpsError(
-        'aborted',
-        'Another change to these time entries was saved at the same moment. Try saving again.',
-      )
+      throw appError('aborted', 'entriesChangedConcurrently')
     }
     throw error
   }
