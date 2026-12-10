@@ -15,7 +15,6 @@ import { NavIcon } from './AppShell'
 import { EntryEditor, type EntryDraft } from './EntryEditor'
 import { useAppLanguage, useTranslation } from './i18n'
 import { dayDate, formatElapsed, formatWeekLabel, localDayString, shiftDayString, startOfWeekString } from './lib/dates'
-import { saveCalendarPreferences, withSeriesWork } from './lib/calendarPreferences'
 import { readableError } from './lib/errors'
 import { isGoogleCalendarAvailable } from './lib/googleCalendarConfig'
 import { testIdProps } from './lib/testIds'
@@ -447,15 +446,18 @@ export function TimeEntriesPanel({
             if (seriesId && work.projectId && calendarPreferences) {
               const remembered = calendarPreferences.seriesWork[seriesId]
               if (remembered?.projectId !== work.projectId || remembered?.taskId !== work.taskId) {
-                saveCalendarPreferences(workspaceId, user.uid, {
-                  ...calendarPreferences,
-                  seriesWork: withSeriesWork(calendarPreferences.seriesWork, seriesId, {
-                    projectId: work.projectId,
-                    taskId: work.taskId,
-                  }),
-                }).catch((saveError: unknown) =>
-                  console.error('Could not remember the project.', saveError instanceof Error ? saveError.name : ''),
-                )
+                const preferences = calendarPreferences
+                const projectId = work.projectId
+                import('./lib/calendarPreferences')
+                  .then(({ saveCalendarPreferences, withSeriesWork }) =>
+                    saveCalendarPreferences(workspaceId, user.uid, {
+                      ...preferences,
+                      seriesWork: withSeriesWork(preferences.seriesWork, seriesId, { projectId, taskId: work.taskId }),
+                    }),
+                  )
+                  .catch((saveError: unknown) =>
+                    console.error('Could not remember the project.', saveError instanceof Error ? saveError.name : ''),
+                  )
               }
             }
             // Show the saved entry: open its day if it falls in the week on screen.
