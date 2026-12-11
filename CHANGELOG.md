@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.69.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.69.0...ticknest-v1.69.1) (2026-12-11)
+
+
+### Bug Fixes
+
+* name the sidebar account button by its visible name and email ([#424](https://github.com/kacper-szewczyk/Ticknest/issues/424)) ([3987b41](https://github.com/kacper-szewczyk/Ticknest/commit/3987b41f25df4314ac806a9f96bef69660e23e03))
+
 ## [1.69.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.68.0...ticknest-v1.69.0) (2026-12-11)
 
 
