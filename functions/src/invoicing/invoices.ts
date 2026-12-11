@@ -52,6 +52,7 @@ import {
   type ConnectionSummary,
   type ConnectorLine,
   type Credentials,
+  type ExemptionReason,
   type ExternalId,
   type InvoicingConnector,
   type RemoteInvoice,
@@ -84,6 +85,7 @@ export type InvoicingErrorCode =
   | 'notCorrectable'
   | 'noChanges'
   | 'numberTaken'
+  | 'exemptionRequired'
 
 export class InvoicingError extends Error {
   constructor(
@@ -423,14 +425,26 @@ function remoteFields(remote: RemoteInvoice) {
   }
 }
 
+/** The owner's choices for a new invoice, beyond what the preview shows. */
+export type InvoiceOptions = {
+  /**
+   * The number the owner chose, such as one that continues the series of the tool used before; null lets the tool
+   * number the invoice.
+   */
+  number: string | null
+  /** The tool's ID of the reason for a `zw` exemption, for a tool with `exemptions`. Ignored at any other rate. */
+  exemptionId: string | null
+  /** Send the invoice to KSeF as soon as the tool creates it, for a tool with `sendToKsef`. */
+  sendToKsef: boolean
+}
+
+const NO_OPTIONS: InvoiceOptions = { number: null, exemptionId: null, sendToKsef: false }
+
 /**
  * Creates the invoice in the connected tool and records it. `expectedEntryIds` are the entries the owner saw in the
- * preview; if the entries changed since, nothing is created, so the invoice always matches what was previewed.
- */
-/**
- * Creates the invoice in the connected tool. `number` is the number the owner chose, such as one that continues the
- * series of the tool used before; without it the tool numbers the invoice. A number already given to an invoice of the
- * same kind in Tickness is refused (`numberTaken`), whichever tool issued it.
+ * preview; if the entries changed since, nothing is created, so the invoice always matches what was previewed. A
+ * number already given to an invoice of the same kind in Tickness is refused (`numberTaken`), whichever tool issued
+ * it.
  */
 export async function createInvoice(
   db: Firestore,
@@ -438,11 +452,20 @@ export async function createInvoice(
   request: InvoiceRequest,
   expectedEntryIds: readonly string[],
   uid: string,
-  number: string | null = null,
+  options: InvoiceOptions = NO_OPTIONS,
 ): Promise<CreatedInvoice> {
+  const { number, sendToKsef } = options
+  const exemptionId = request.taxRate === 'zw' ? options.exemptionId : null
   return withInvoicingLock(db, workspaceRef, null, async ({ connector, credentials }) => {
-    if (!connector.kinds.includes(request.kind) || !connector.taxRates.includes(request.taxRate)) {
+    if (
+      !connector.kinds.includes(request.kind) ||
+      !connector.taxRates.includes(request.taxRate) ||
+      (sendToKsef && !connector.sendToKsef)
+    ) {
       throw new InvoicingError('notSupported', [], connector)
+    }
+    if (connector.exemptions && request.taxRate === 'zw' && !exemptionId) {
+      throw new InvoicingError('exemptionRequired', [], connector)
     }
     if (number !== null) {
       const taken = await workspaceRef
@@ -477,6 +500,8 @@ export async function createInvoice(
       timezone: request.timezone,
       grouping: request.grouping,
       taxRate: request.taxRate,
+      ...(connector.exemptions && exemptionId ? { exemptionId } : {}),
+      ...(connector.sendToKsef ? { sendToKsef } : {}),
       currency: preview.currency,
       lines: withoutEntryIds(lines),
       totalNetMinor: preview.totalNetMinor,
@@ -513,6 +538,8 @@ export async function createInvoice(
         sellDay: request.endDay,
         currency: preview.currency,
         taxRate: request.taxRate,
+        exemptionId: connector.exemptions ? exemptionId : null,
+        sendToKsef,
         number,
         buyer: { clientName: client.name, billing: client.billing, person: client.person },
         lines: lines.map(connectorLine),
@@ -536,6 +563,16 @@ export async function createInvoice(
     await integrationRef(workspaceRef, connector.id).set({ lastTaxRate: request.taxRate }, { merge: true })
     return { invoiceId: invoiceRef.id, number: created.number, externalId: created.externalId, provider: connector.id }
   })
+}
+
+/**
+ * The reasons for a VAT exemption the connected tool offers, for its `zw` rate. Empty for a tool that takes the reason
+ * from its own settings.
+ */
+export async function listExemptions(workspaceRef: DocumentReference): Promise<ExemptionReason[]> {
+  const { connector, credentials } = await readConnectionOf(workspaceRef, null)
+  if (!connector.exemptions || !connector.listExemptions) return []
+  return connector.listExemptions(credentials)
 }
 
 /**

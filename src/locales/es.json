@@ -1083,6 +1083,15 @@
           "apiToken": "Se comprueba con Fakturownia antes de guardarlo."
         }
       },
+      "infakt": {
+        "description": "inFakt (infakt.pl). Crea una clave de API con acceso a las facturas en Ustawienia › Inne opcje › API. Las facturas se crean como borradores, salvo que las envíes a KSeF en el momento.",
+        "fields": {
+          "apiKey": "Clave de API"
+        },
+        "fieldHelp": {
+          "apiKey": "Se comprueba con inFakt antes de guardarla."
+        }
+      },
       "fake": {
         "description": "Un servicio de prueba para los tests con emuladores. Nunca se ofrece en un proyecto desplegado.",
         "fields": {
@@ -1109,6 +1118,13 @@
       "numberHelp": "Déjalo vacío y {{connector}} la numera en su propia serie.",
       "numberContinues": "Continúa la numeración de {{previous}}, donde el último número fue {{number}}. Revísalo antes de crearla.",
       "numberInvalid": "Escribe un número de factura de hasta 40 caracteres en una sola línea.",
+      "exemption": "Motivo de la exención de IVA",
+      "chooseExemption": "Elige un motivo",
+      "exemptionHelp": "Los motivos elegidos en los ajustes de {{connector}}.",
+      "exemptionNone": "Primero elige los motivos de exención de IVA en los ajustes de {{connector}}.",
+      "sendToKsef": "Enviar a KSeF ahora",
+      "sendToKsefOff": "{{connector}} guarda la factura como borrador, para que la revises y la envíes tú a KSeF.",
+      "sendToKsefOn": "{{connector}} envía la factura a KSeF en cuanto la crea. Su estado en KSeF aparece en la lista de facturas.",
       "preview": "Vista previa",
       "create": {
         "vat": "Crear factura",
@@ -1187,6 +1203,7 @@
       "notCorrectable": "Solo se pueden rectificar facturas con IVA emitidas.",
       "noChanges": "Ninguna entrada de esta factura ha cambiado.",
       "numberTaken": "Otra factura ya tiene este número. Elige otro.",
+      "exemptionRequired": "Elige el motivo de la exención de IVA.",
       "unknownConnector": "Elige un servicio de facturación.",
       "otherConnected": "Desconecta {{connector}} antes de conectar otro servicio de facturación.",
       "notSupported": "{{connector}} no puede crear este documento.",
@@ -1390,6 +1407,7 @@
     "setupTitle": "Configura tu espacio de trabajo",
     "switchCompact": "Cambiar de espacio de trabajo (actual: {{name}})",
     "switchCompactNone": "Cambiar de espacio de trabajo (ninguno seleccionado)",
+    "currentCompact": "Espacio de trabajo: {{name}}",
     "role": {
       "owner": "Propietario del espacio",
       "manager": "Gestor del espacio",

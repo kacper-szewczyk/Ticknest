@@ -1,7 +1,6 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import ButtonBase from '@mui/material/ButtonBase'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
@@ -12,12 +11,13 @@ import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { type Theme, alpha } from '@mui/material/styles'
 import type { User } from 'firebase/auth'
-import { type ChangeEvent, type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react'
+import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { deleteCurrentAccount, getReauthMethod, sendVerificationEmail, signOutUser } from './lib/auth'
 import { type Catalog, subscribeToCatalog } from './lib/catalog'
 import { localeWeekStart, type WeekStart, weekdayName } from './lib/dates'
 import { setPageTitle } from './lib/documentTitle'
 import { readableError } from './lib/errors'
+import { initialOf } from './lib/initials'
 import { isFeatureEnabled } from './lib/featureFlags'
 import { usePendingLeaveCount } from './usePendingLeaveCount'
 import { InstallAppButton } from './InstallAppButton'
@@ -44,7 +44,6 @@ import {
 import { type WorkspaceView, DEFAULT_VIEW, canOpenView, isWorkspaceView, resolveView } from './lib/workspaceViews'
 import { type SettingsSection, settingsSectionFromHash } from './lib/settingsSections'
 import { AppShell, NavIcon, type NavItem } from './AppShell'
-import { useSidebarControls } from './sidebarControls'
 import { ProfileLanguageMenu } from './ProfileLanguageMenu'
 import { i18n, useAppLanguage, useTranslation } from './i18n'
 import { Brand } from './Brand'
@@ -54,6 +53,7 @@ import { TimeEntriesPanel } from './TimeEntriesPanel'
 import { TimerBar } from './TimerBar'
 import { TimesheetDashboard } from './TimesheetDashboard'
 import { SettingsView } from './SettingsView'
+import { CompactWorkspaceSwitcher, WorkspaceSwitcher } from './WorkspaceSwitcher'
 import { FormMessage, LoadingState } from './ui'
 import { useEmailVerified } from './useEmailVerified'
 import { useFocusViewHeading } from './useFocusViewHeading'
@@ -516,59 +516,22 @@ export function WorkspaceScreen({ user }: { user: User }) {
     </Paper>
   )
 
-  const workspaceSwitcher =
-    workspaces && workspaces.length > 0 ? (
-      <Box component="label" sx={{ display: 'grid', gap: 0.5, px: 1 }}>
-        <Typography
-          component="span"
-          sx={{
-            fontSize: 11,
-            fontWeight: 700,
-            letterSpacing: '.12em',
-            textTransform: 'uppercase',
-            color: 'app.sidebar.muted',
-          }}
-        >
-          {t('shell.workspace')}
-        </Typography>
-        <Box
-          component="select"
-          value={activeId ?? ''}
-          onChange={(event: ChangeEvent<HTMLSelectElement>) => {
-            setSetupWorkspaceId(null)
-            setActiveId(event.target.value)
-            saveActiveWorkspaceId(user.uid, event.target.value)
-          }}
-          sx={{
-            width: '100%',
-            minHeight: 40,
-            px: 1.25,
-            borderRadius: '9px',
-            border: '1px solid',
-            borderColor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.16),
-            bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.06),
-            color: 'app.sidebar.strong',
-            font: 'inherit',
-            fontSize: 14,
-            fontWeight: 600,
-            '&:focus-visible': {
-              outline: (theme) => `3px solid ${theme.palette.app.sidebar.accent}`,
-              outlineOffset: 1,
-            },
-            '& option': { color: 'text.primary', bgcolor: 'background.paper' },
-          }}
-        >
-          {workspaces.map((workspace) => (
-            <option key={workspace.id} value={workspace.id}>
-              {workspace.name}
-            </option>
-          ))}
-        </Box>
-      </Box>
-    ) : null
+  const workspaceSwitcher = workspaces ? (
+    <WorkspaceSwitcher
+      workspaces={workspaces}
+      activeId={activeId}
+      onChange={(workspaceId) => {
+        setSetupWorkspaceId(null)
+        setActiveId(workspaceId)
+        saveActiveWorkspaceId(user.uid, workspaceId)
+      }}
+    />
+  ) : null
 
   const compactWorkspaceSwitcher =
-    workspaces && workspaces.length > 0 ? <CompactWorkspaceButton name={activeWorkspace?.name} /> : null
+    workspaces && workspaces.length > 0 ? (
+      <CompactWorkspaceSwitcher name={activeWorkspace?.name} canSwitch={workspaces.length > 1} />
+    ) : null
 
   const userAvatar = (
     <Box
@@ -958,39 +921,6 @@ export function WorkspaceScreen({ user }: { user: User }) {
         )}
       </Box>
     </AppShell>
-  )
-}
-
-function initialOf(name: string | null | undefined): string {
-  return (name || '?').trim().charAt(0).toUpperCase() || '?'
-}
-
-/** Collapsed-rail stand-in for the workspace switcher: expands the sidebar to reveal the select. */
-function CompactWorkspaceButton({ name }: { name: string | undefined }) {
-  const { expand } = useSidebarControls()
-  const { t } = useTranslation()
-  const label = name ? t('workspace.switchCompact', { name }) : t('workspace.switchCompactNone')
-  return (
-    <Tooltip title={label} placement="right">
-      <ButtonBase
-        aria-label={label}
-        onClick={expand}
-        sx={{
-          width: 40,
-          height: 40,
-          borderRadius: '10px',
-          border: '1px solid',
-          borderColor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.16),
-          bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.06),
-          color: 'app.sidebar.strong',
-          fontSize: 15,
-          fontWeight: 700,
-          '&:hover': { bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.12) },
-        }}
-      >
-        {initialOf(name)}
-      </ButtonBase>
-    </Tooltip>
   )
 }
 

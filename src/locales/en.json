@@ -1056,6 +1056,15 @@
           "apiToken": "Checked with Fakturownia before it is saved."
         }
       },
+      "infakt": {
+        "description": "inFakt (infakt.pl). Create an API key with access to invoices under Settings › Other options › API. Invoices are created as drafts, unless you send them to KSeF at once.",
+        "fields": {
+          "apiKey": "API key"
+        },
+        "fieldHelp": {
+          "apiKey": "Checked with inFakt before it is saved."
+        }
+      },
       "fake": {
         "description": "A stand-in service for the emulator tests. It is never offered in a deployed project.",
         "fields": {
@@ -1082,6 +1091,13 @@
       "numberHelp": "Leave empty and {{connector}} numbers it in its own series.",
       "numberContinues": "Continues the numbering from {{previous}}, where the last number was {{number}}. Check it before creating.",
       "numberInvalid": "Enter an invoice number of up to 40 characters on one line.",
+      "exemption": "Reason for the VAT exemption",
+      "chooseExemption": "Choose a reason",
+      "exemptionHelp": "The reasons chosen in your {{connector}} settings.",
+      "exemptionNone": "Choose the reasons for VAT exemption in your {{connector}} settings first.",
+      "sendToKsef": "Send to KSeF now",
+      "sendToKsefOff": "{{connector}} keeps the invoice as a draft, for you to check and send to KSeF yourself.",
+      "sendToKsefOn": "{{connector}} sends the invoice to KSeF as soon as it is created. Its KSeF status shows in the invoice list.",
       "preview": "Preview",
       "create": {
         "vat": "Create invoice",
@@ -1157,6 +1173,7 @@
       "notCorrectable": "Only issued VAT invoices can be corrected.",
       "noChanges": "No entries of this invoice changed.",
       "numberTaken": "Another invoice already has this number. Choose another one.",
+      "exemptionRequired": "Choose the reason for the VAT exemption.",
       "unknownConnector": "Choose an invoicing service.",
       "otherConnected": "Disconnect {{connector}} before connecting another invoicing service.",
       "notSupported": "{{connector}} cannot create this document.",
@@ -1348,6 +1365,7 @@
     "setupTitle": "Set up your workspace",
     "switchCompact": "Switch workspace (current: {{name}})",
     "switchCompactNone": "Switch workspace (no workspace selected)",
+    "currentCompact": "Workspace: {{name}}",
     "role": {
       "owner": "Workspace owner",
       "manager": "Workspace manager",

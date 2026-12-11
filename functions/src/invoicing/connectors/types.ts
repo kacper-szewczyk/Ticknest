@@ -78,9 +78,16 @@ export type NewInvoice = {
   sellDay: string
   currency: string
   taxRate: InvoiceTaxRate
+  /** The tool's ID of the reason for the VAT exemption, for the `zw` rate in a tool with `exemptions`; else null. */
+  exemptionId: string | null
+  /** Whether the tool sends the invoice to KSeF as soon as it creates it; only for a tool with `sendToKsef`. */
+  sendToKsef: boolean
   buyer: InvoiceBuyer
   lines: ConnectorLine[]
 }
+
+/** A reason for a VAT exemption, as the tool lists it: such as `art. 113 ust. 1` with its description. */
+export type ExemptionReason = { id: string; label: string }
 
 /**
  * A correction of an issued VAT invoice. `lines` holds only the lines whose quantity changed, each as it is on the
@@ -122,6 +129,16 @@ export interface InvoicingConnector {
   readonly taxRates: readonly InvoiceTaxRate[]
   /** Whether Tickness can issue correction invoices through the tool (`createCorrection`). */
   readonly corrections: boolean
+  /**
+   * Whether the tool can send an invoice to KSeF as soon as it creates it. The owner chooses it per invoice; otherwise
+   * the invoice stays a draft that the owner sends from the tool.
+   */
+  readonly sendToKsef: boolean
+  /**
+   * Whether an invoice at the `zw` rate needs the reason for the exemption, from `listExemptions`. Without it the tool
+   * takes the reason from its own settings.
+   */
+  readonly exemptions: boolean
 
   /**
    * Normalizes the credentials the owner typed, or the stored ones, keyed by credential field ID. Throws
@@ -141,15 +158,17 @@ export interface InvoicingConnector {
   /** Reads an invoice back: its number and KSeF status. */
   getInvoice(credentials: Credentials, externalId: ExternalId): Promise<RemoteInvoice>
   createCorrection?(credentials: Credentials, correction: NewCorrection): Promise<RemoteInvoice>
+  /** The reasons for a VAT exemption the account offers, for a tool with `exemptions`. */
+  listExemptions?(credentials: Credentials): Promise<ExemptionReason[]>
 }
 
 /** What the web app needs to show a connector in Settings and on the Invoices page. */
 export type ConnectorDescription = Pick<
   InvoicingConnector,
-  'id' | 'name' | 'credentialFields' | 'kinds' | 'taxRates' | 'corrections'
+  'id' | 'name' | 'credentialFields' | 'kinds' | 'taxRates' | 'corrections' | 'sendToKsef' | 'exemptions'
 >
 
 export function describeConnector(connector: InvoicingConnector): ConnectorDescription {
-  const { id, name, credentialFields, kinds, taxRates, corrections } = connector
-  return { id, name, credentialFields, kinds, taxRates, corrections }
+  const { id, name, credentialFields, kinds, taxRates, corrections, sendToKsef, exemptions } = connector
+  return { id, name, credentialFields, kinds, taxRates, corrections, sendToKsef, exemptions }
 }

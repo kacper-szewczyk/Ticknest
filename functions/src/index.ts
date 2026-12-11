@@ -57,6 +57,7 @@ import {
 } from '../../shared/invoicing'
 import { CONNECTORS, ConnectorError, CredentialsError, describeConnector } from './invoicing/connectors'
 import {
+  type InvoiceOptions,
   type InvoiceRequest,
   InvoicingError,
   LEGACY_PROVIDER,
@@ -65,6 +66,7 @@ import {
   createInvoice as runCreateInvoice,
   disconnectInvoicing as runDisconnectInvoicing,
   ignoreInvoiceChanges,
+  listExemptions as runListExemptions,
   previewInvoice as runPreviewInvoice,
   refreshInvoice as runRefreshInvoice,
   refreshInvoicedEntry,
@@ -1554,6 +1556,7 @@ const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCod
   notCorrectable: ['failed-precondition', 'Only issued VAT invoices can be corrected.'],
   noChanges: ['failed-precondition', 'No entries of this invoice changed.'],
   numberTaken: ['already-exists', 'Another invoice already has this number. Choose another one.'],
+  exemptionRequired: ['invalid-argument', 'Choose the reason for the VAT exemption.'],
 }
 
 const CONNECTOR_ERROR_MESSAGES: Record<ConnectorError['kind'], [CallableErrorCode, string]> = {
@@ -1635,12 +1638,21 @@ function getInvoiceRequest(data: CallableData): InvoiceRequest {
   }
 }
 
-/** The invoice number the owner chose, or null to let the invoicing tool number the invoice. */
-function getInvoiceNumber(data: CallableData): string | null {
+/**
+ * The owner's choices for a new invoice: the number they chose (null lets the invoicing tool number the invoice), the
+ * tool's ID of the reason for a VAT exemption, and whether to send the invoice to KSeF at once.
+ */
+function getInvoiceOptions(data: CallableData): InvoiceOptions {
   const number = typeof data.number === 'string' ? data.number.trim() : data.number
-  if (number === undefined || number === null || number === '') return null
-  if (!isInvoiceNumber(number)) throw appError('invalid-argument', 'invalidField', { field: 'number' })
-  return number
+  const noNumber = number === undefined || number === null || number === ''
+  if (!noNumber && !isInvoiceNumber(number)) throw appError('invalid-argument', 'invalidField', { field: 'number' })
+  const exemptionId = data.exemptionId ?? null
+  if (exemptionId !== null && (typeof exemptionId !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(exemptionId))) {
+    throw appError('invalid-argument', 'invalidField', { field: 'exemptionId' })
+  }
+  const sendToKsef = data.sendToKsef ?? false
+  if (typeof sendToKsef !== 'boolean') throw appError('invalid-argument', 'invalidField', { field: 'sendToKsef' })
+  return { number: noNumber ? null : (number as string), exemptionId, sendToKsef }
 }
 
 function getConnectorId(data: CallableData): string {
@@ -1688,8 +1700,8 @@ async function createHandler(request: CallableRequest<unknown>) {
   const { user, data, workspaceRef } = await requireInvoicingOwner(request)
   const invoiceRequest = getInvoiceRequest(data)
   const entryIds = getEntryIds(data)
-  const number = getInvoiceNumber(data)
-  return invoicingErrors(() => runCreateInvoice(db, workspaceRef, invoiceRequest, entryIds, user.uid, number))
+  const options = getInvoiceOptions(data)
+  return invoicingErrors(() => runCreateInvoice(db, workspaceRef, invoiceRequest, entryIds, user.uid, options))
 }
 
 async function correctHandler(request: CallableRequest<unknown>) {
@@ -1718,6 +1730,12 @@ export const listInvoicingConnectors = invoicingCallable(async (request) => {
 // The owner connects an account: the credentials are checked with the tool and stored where no web client can read
 // them. Only one tool can be connected at a time.
 export const connectInvoicing = invoicingCallable((request) => connectHandler(request, null))
+
+// The reasons for a VAT exemption the connected tool offers, for the invoice form's `zw` rate.
+export const listInvoicingExemptions = invoicingCallable(async (request) => {
+  const { workspaceRef } = await requireInvoicingOwner(request)
+  return { exemptions: await invoicingErrors(() => runListExemptions(workspaceRef)) }
+})
 export const disconnectInvoicing = invoicingCallable((request) => disconnectHandler(request, null))
 export const previewInvoice = invoicingCallable(previewHandler)
 export const createInvoice = invoicingCallable(createHandler)
