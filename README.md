@@ -57,10 +57,10 @@ For a team of 5 to 25 people tracking time every workday, **usually $0 a month**
 Tickness includes an optional MCP server, so people can work with their time from an AI app: "How many billable hours did I log for Maple last month?", "Log 9:00 to 11:30 yesterday on the Portal project" or "Stop my timer". The agent acts as the person who connected it, with their role in each workspace, so it sees and changes exactly what they can in the app.
 
 1. Turn it on for your deployment: set `ENABLE_MCP=true` and a few params, then deploy Functions and the web app. [Turn on the MCP server](docs/operations.md#mcp-server-for-ai-agents-optional) lists the steps.
-2. Each person copies the server URL from **Settings → Connected apps** in Tickness.
+2. Each person copies the server URL from **Settings → Integrations → Connected apps** in Tickness.
 3. They add it as a custom connector in their AI app (Claude.ai and Claude Desktop: Settings → Connectors; Claude Code: `claude mcp add --transport http tickness <server URL>`; Cursor: `mcp.json`; ChatGPT: a connector in developer mode), then sign in to Tickness and select **Allow**. [Connect an AI app](docs/operations.md#connect-an-ai-app) has the steps for each.
 
-Connected apps can be disconnected at any time under **Settings → Connected apps**.
+Connected apps can be disconnected at any time under **Settings → Integrations → Connected apps**.
 
 ## What Tickness doesn't do (yet)
 

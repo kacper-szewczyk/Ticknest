@@ -1374,6 +1374,16 @@
       }
     }
   },
+  "settings": {
+    "title": "Ajustes",
+    "tabsLabel": "Secciones de ajustes",
+    "tabs": {
+      "profile": "Perfil",
+      "workspace": "Espacio de trabajo",
+      "integrations": "Integraciones",
+      "import": "Importar"
+    }
+  },
   "workspace": {
     "kicker": "TU ESPACIO DE TRABAJO",
     "createTitle": "Crea un espacio de trabajo",
@@ -1429,7 +1439,9 @@
       "confirmPassword": "A continuación se te pedirá la contraseña.",
       "enterPassword": "Introduce tu contraseña para confirmar la eliminación de la cuenta.",
       "failed": "Tu cuenta no se ha eliminado. {{reason}}"
-    }
+    },
+    "signedInAs": "Has iniciado sesión como {{email}}.",
+    "switchHint": "Cambia de espacio de trabajo desde el menú de la parte superior de la barra lateral."
   },
   "workspaceSettings": {
     "kicker": "AJUSTES DEL ESPACIO DE TRABAJO",

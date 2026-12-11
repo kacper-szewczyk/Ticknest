@@ -2,6 +2,7 @@ import { execFile } from 'node:child_process'
 import { promisify } from 'node:util'
 import { test as base, expect, type Page } from '@playwright/test'
 import { DEMO_ACCOUNTS, type DemoAccountRole } from '../../functions/src/demo/accounts.ts'
+import type { SettingsSection } from '../../src/lib/settingsSections.ts'
 import type { WorkspaceView } from '../../src/lib/workspaceViews.ts'
 import type { PaletteId } from '../../src/palettes.ts'
 
@@ -141,6 +142,13 @@ export async function navigateTo(page: Page, view: WorkspaceView): Promise<void>
   await openNavigation(page)
   await navItem(page, view).click()
   await expect(page.getByTestId('main')).toHaveAttribute('data-view', view)
+}
+
+/** Opens Settings on one of its tabs. */
+export async function openSettingsSection(page: Page, section: SettingsSection): Promise<void> {
+  await navigateTo(page, 'settings')
+  await page.getByTestId(`settings-tab-${section}`).click()
+  await expect(page.getByTestId(`settings-panel-${section}`)).toBeVisible()
 }
 
 /** Signs out from the account menu in the sidebar footer, through the navigation drawer on small screens. */
