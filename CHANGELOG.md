@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.70.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.69.1...ticknest-v1.70.0) (2026-12-11)
+
+
+### Features
+
+* correction invoices in inFakt ([#426](https://github.com/kacper-szewczyk/Ticknest/issues/426)) ([012e2ac](https://github.com/kacper-szewczyk/Ticknest/commit/012e2ac08c07461677dab8df2643230603a9c10e)), closes [#411](https://github.com/kacper-szewczyk/Ticknest/issues/411)
+
 ## [1.69.1](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.69.0...ticknest-v1.69.1) (2026-12-11)
 
 
