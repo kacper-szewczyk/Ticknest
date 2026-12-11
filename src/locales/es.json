@@ -1052,35 +1052,57 @@
   "invoices": {
     "kicker": "FACTURACIÓN",
     "title": "Facturas",
-    "description": "Crea facturas en Fakturownia a partir de las horas facturables de un cliente. Tickness nunca envía facturas a KSeF: lo hace Fakturownia según su propia configuración.",
-    "notConnected": "Conecta una cuenta de Fakturownia en Ajustes para crear facturas.",
+    "description": "Crea facturas a partir de las horas facturables de un cliente en el servicio de facturación conectado en Ajustes. Tickness nunca envía facturas a KSeF por sí mismo: lo hace el servicio según su propia configuración.",
+    "notConnected": "Conecta un servicio de facturación en Ajustes para crear facturas.",
     "openSettings": "Abrir Ajustes",
     "connection": {
       "kicker": "FACTURACIÓN",
-      "title": "Fakturownia",
-      "description": "Conecta la cuenta en la que Tickness crea las facturas. El token de API está en Fakturownia, en Ajustes › Ajustes de la cuenta › Integración. Tickness lo guarda donde ningún navegador puede leerlo.",
-      "required": "Escribe la dirección de la cuenta y el token de API.",
-      "connected": "Fakturownia está conectada.",
-      "disconnected": "Fakturownia está desconectada. Las facturas ya creadas se quedan en Tickness y en Fakturownia.",
-      "confirmDisconnect": "¿Desconectar Fakturownia? Tickness olvidará el token de API. Las facturas ya creadas se quedan.",
-      "status": "Conectada a {{account}} con el token que termina en {{last4}}.",
+      "title": "Servicio de facturación",
+      "description": "Conecta el servicio en el que Tickness crea las facturas. Puedes conectar un servicio a la vez. Tickness guarda sus credenciales donde ningún navegador puede leerlas.",
+      "required": "Rellena todos los campos.",
+      "connected": "{{connector}} está conectado.",
+      "disconnected": "{{connector}} está desconectado. Las facturas ya creadas se quedan en Tickness y en {{connector}}, y sus horas no se vuelven a facturar.",
+      "confirmDisconnect": "¿Desconectar {{connector}}? Tickness olvidará sus credenciales. Las facturas ya creadas se quedan y sus horas no se vuelven a facturar.",
+      "status": "Conectado a {{account}} con la clave que termina en {{last4}}.",
       "disconnect": "Desconectar",
-      "subdomain": "Dirección de la cuenta",
-      "subdomainHelp": "Por ejemplo miempresa o miempresa.fakturownia.pl",
-      "apiToken": "Token de API",
-      "apiTokenHelp": "Se comprueba con Fakturownia antes de guardarlo.",
-      "connect": "Conectar"
+      "connect": "Conectar",
+      "oneAtATime": "Las facturas se crean en {{connector}}. Para usar otro servicio, desconecta primero {{connector}}.",
+      "unknownConnected": "Hay conectado un servicio de facturación que esta versión de Tickness no conoce.",
+      "none": "No hay servicios de facturación disponibles.",
+      "disconnectFirst": "Desconecta {{connector}} para conectar este servicio en su lugar."
+    },
+    "connectors": {
+      "fakturownia": {
+        "description": "Fakturownia (fakturownia.pl). Primero añade allí los datos de tu empresa, en Ustawienia › Dane firmy. El token de API está en Ajustes › Ajustes de la cuenta › Integración.",
+        "fields": {
+          "subdomain": "Dirección de la cuenta",
+          "apiToken": "Token de API"
+        },
+        "fieldHelp": {
+          "subdomain": "Por ejemplo miempresa o miempresa.fakturownia.pl",
+          "apiToken": "Se comprueba con Fakturownia antes de guardarlo."
+        }
+      },
+      "fake": {
+        "description": "Un servicio de prueba para los tests con emuladores. Nunca se ofrece en un proyecto desplegado.",
+        "fields": {
+          "apiKey": "Clave de API"
+        },
+        "fieldHelp": {
+          "apiKey": "Cualquier clave que acepte el servicio de prueba."
+        }
+      }
     },
     "create": {
       "defaultLineName": "Servicios",
       "noProject": "Otros trabajos",
       "chooseClient": "Elige un cliente",
       "lineNameRequired": "Escribe un nombre para la línea de la factura.",
-      "created": "Se creó la factura {{number}} en Fakturownia.",
+      "created": "Se creó la factura {{number}} en {{connector}}.",
       "taxRate": "Tipo de IVA",
       "kind": "Documento",
-      "vatHelp": "Una factura con IVA emitida. Si tu cuenta de Fakturownia envía las facturas a KSeF automáticamente, también enviará esta.",
-      "proformaHelp": "Una proforma que puedes convertir en factura con IVA en Fakturownia. Las proformas no se envían a KSeF y no se pueden rectificar desde Tickness.",
+      "vatHelp": "Una factura con IVA emitida. Si tu cuenta envía las facturas a KSeF automáticamente, también enviará esta.",
+      "proformaHelp": "Una proforma que puedes convertir en factura con IVA en {{connector}}. Las proformas no se envían a KSeF y no se pueden rectificar desde Tickness.",
       "grouping": "Líneas de la factura",
       "lineName": "Nombre de la línea",
       "preview": "Vista previa",
@@ -1127,14 +1149,15 @@
       "net": "neto",
       "open": "Abrir",
       "refresh": "Actualizar estado",
-      "refreshed": "Se actualizó el estado de la factura desde Fakturownia."
+      "refreshed": "Se actualizó el estado de la factura desde {{connector}}.",
+      "toolDisconnected": "{{connector}} no está conectado. Vuelve a conectarlo en Ajustes para actualizar o rectificar esta factura."
     },
     "changes": {
       "count_one": "{{count}} entrada cambiada después de facturar",
       "count_other": "{{count}} entradas cambiadas después de facturar",
       "count_many": "{{count}} entradas cambiadas después de facturar",
       "vatHelp": "Crea una factura rectificativa para las líneas cambiadas, o ignora los cambios y deja la factura como está. Las entradas que salen de su línea se pueden volver a facturar.",
-      "proformaHelp": "Las proformas no se pueden rectificar desde Tickness. Ignora los cambios o cambia la proforma en Fakturownia.",
+      "proformaHelp": "Las proformas no se pueden rectificar desde Tickness. Ignora los cambios o cambia la proforma en {{connector}}.",
       "reason": "Motivo de la rectificación",
       "reasonRequired": "Escribe un motivo para la rectificación.",
       "createCorrection": "Crear rectificativa",
@@ -1144,11 +1167,11 @@
       "ignored_one": "Se ignoró {{count}} cambio.",
       "ignored_other": "Se ignoraron {{count}} cambios.",
       "ignored_many": "Se ignoraron {{count}} cambios.",
-      "corrected": "Se creó la factura rectificativa {{number}} en Fakturownia.",
+      "corrected": "Se creó la factura rectificativa {{number}} en {{connector}}.",
       "recordedWithoutCorrection": "Los cambios no modifican las horas facturadas, así que no hizo falta una rectificativa. Quedan registrados."
     },
     "errors": {
-      "notConnected": "Conecta primero una cuenta de Fakturownia en Ajustes.",
+      "notConnected": "Conecta primero {{connector}} en Ajustes.",
       "busy": "Se está creando otra factura. Inténtalo de nuevo en un momento.",
       "clientNotFound": "Este cliente ya no existe.",
       "missingBilling": "Completa primero los datos de facturación del cliente.",
@@ -1159,13 +1182,17 @@
       "invoiceNotFound": "Esta factura ya no existe.",
       "notCorrectable": "Solo se pueden rectificar facturas con IVA emitidas.",
       "noChanges": "Ninguna entrada de esta factura ha cambiado.",
-      "fakturownia": {
-        "unauthorized": "Fakturownia rechazó el token de API. Compruébalo o vuelve a conectar la cuenta.",
-        "notFound": "Fakturownia no encontró esta cuenta o factura. Comprueba la dirección de la cuenta.",
-        "validation": "Fakturownia no aceptó la factura:",
-        "noSeller": "Fakturownia no tiene vendedor para esta factura. Añade los datos de tu empresa en Fakturownia, en Ustawienia › Dane firmy, y vuelve a intentarlo.",
-        "unavailable": "No se puede conectar con Fakturownia. Inténtalo más tarde.",
-        "unexpected": "Fakturownia devolvió una respuesta inesperada. Inténtalo más tarde."
+      "unknownConnector": "Elige un servicio de facturación.",
+      "otherConnected": "Desconecta {{connector}} antes de conectar otro servicio de facturación.",
+      "notSupported": "{{connector}} no puede crear este documento.",
+      "anyConnector": "un servicio de facturación",
+      "connector": {
+        "unauthorized": "{{connector}} rechazó las credenciales. Compruébalas o vuelve a conectar la cuenta.",
+        "notFound": "{{connector}} no encontró esta cuenta o factura. Comprueba los datos de la cuenta.",
+        "validation": "{{connector}} no aceptó la factura:",
+        "noSeller": "{{connector}} no tiene vendedor para esta factura. Añade los datos de tu empresa en {{connector}} y vuelve a intentarlo.",
+        "unavailable": "No se puede conectar con {{connector}}. Inténtalo más tarde.",
+        "unexpected": "{{connector}} devolvió una respuesta inesperada. Inténtalo más tarde."
       }
     },
     "reportChip": {

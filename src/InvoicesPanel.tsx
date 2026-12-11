@@ -20,24 +20,26 @@ import { readableError } from './lib/errors'
 import { formatMoney } from './lib/amounts'
 import { downloadBillableSummary } from './lib/billableSummaryExport'
 import {
-  type FakturowniaConnection,
   type InvoiceDraft,
   type InvoiceKind,
   type InvoicePreview,
   type InvoiceRecord,
   type InvoiceTaxRate,
+  type InvoicingConnection,
+  type InvoicingConnector,
   type LineGrouping,
   correctInvoice,
   createInvoice,
   ignoreInvoiceChanges,
   invoiceUrl,
   invoicingErrorMessage,
+  listInvoicingConnectors,
   previewInvoice,
   refreshInvoice,
-  subscribeToFakturowniaConnection,
+  subscribeToInvoicingConnection,
   subscribeToInvoices,
 } from './lib/invoicing'
-import { DEFAULT_TAX_RATE, INVOICE_TAX_RATES, LINE_GROUPINGS, quantityText } from '../shared/invoicing'
+import { DEFAULT_TAX_RATE, LINE_GROUPINGS, quantityText } from '../shared/invoicing'
 import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading, SelectField } from './ui'
 
 type Props = { workspaceId: string; catalog: Catalog; onOpenSettings: () => void }
@@ -54,23 +56,38 @@ function lastMonth(): { startDay: string; endDay: string } {
   }
 }
 
-/** Invoices in Fakturownia for the workspace owner (the invoicing feature): create, then follow changes. */
+/**
+ * Invoices in the connected invoicing tool for the workspace owner (the invoicing feature): create, then follow
+ * changes. Invoices from a tool that is no longer connected stay listed, but can only be refreshed or corrected after
+ * connecting that tool again.
+ */
 export function InvoicesPanel({ workspaceId, catalog, onOpenSettings }: Props) {
   const { t } = useTranslation()
-  const [connection, setConnection] = useState<FakturowniaConnection | null | undefined>(undefined)
+  const [connection, setConnection] = useState<InvoicingConnection | null | undefined>(undefined)
+  const [connectors, setConnectors] = useState<InvoicingConnector[]>([])
   const [invoices, setInvoices] = useState<InvoiceRecord[] | null>(null)
   const [error, setError] = useState('')
 
   useEffect(
-    () =>
-      subscribeToFakturowniaConnection(workspaceId, setConnection, (loadError) => setError(readableError(loadError))),
+    () => subscribeToInvoicingConnection(workspaceId, setConnection, (loadError) => setError(readableError(loadError))),
     [workspaceId],
   )
+  useEffect(() => {
+    let active = true
+    listInvoicingConnectors(workspaceId).then(
+      (list) => active && setConnectors(list),
+      (loadError: unknown) => active && setError(invoicingErrorMessage(loadError)),
+    )
+    return () => {
+      active = false
+    }
+  }, [workspaceId])
   useEffect(
     () => subscribeToInvoices(workspaceId, setInvoices, (loadError) => setError(readableError(loadError))),
     [workspaceId],
   )
 
+  const connected = connection ? connectors.find((connector) => connector.id === connection.connectorId) : undefined
   return (
     <>
       <SectionCard labelledBy="invoices-heading">
@@ -90,9 +107,22 @@ export function InvoicesPanel({ workspaceId, catalog, onOpenSettings }: Props) {
             </Button>
           </Stack>
         )}
-        {connection && <CreateInvoiceForm workspaceId={workspaceId} catalog={catalog} connection={connection} />}
+        {connection && connected && (
+          <CreateInvoiceForm
+            key={connected.id}
+            workspaceId={workspaceId}
+            catalog={catalog}
+            connection={connection}
+            connector={connected}
+          />
+        )}
       </SectionCard>
-      <InvoiceList workspaceId={workspaceId} invoices={invoices} connection={connection ?? null} />
+      <InvoiceList
+        workspaceId={workspaceId}
+        invoices={invoices}
+        connection={connection ?? null}
+        connectors={connectors}
+      />
     </>
   )
 }
@@ -101,18 +131,23 @@ function CreateInvoiceForm({
   workspaceId,
   catalog,
   connection,
+  connector,
 }: {
   workspaceId: string
   catalog: Catalog
-  connection: FakturowniaConnection
+  connection: InvoicingConnection
+  connector: InvoicingConnector
 }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
   const [range, setRange] = useState(lastMonth)
   const [clientId, setClientId] = useState('')
   const [grouping, setGrouping] = useState<LineGrouping>('project')
-  const [kind, setKind] = useState<InvoiceKind>('vat')
-  const [taxRate, setTaxRate] = useState<InvoiceTaxRate>(connection.lastTaxRate ?? DEFAULT_TAX_RATE)
+  const [kind, setKind] = useState<InvoiceKind>(connector.kinds[0] ?? 'vat')
+  const [taxRate, setTaxRate] = useState<InvoiceTaxRate>(() => {
+    const preferred = connection.lastTaxRate ?? DEFAULT_TAX_RATE
+    return connector.taxRates.includes(preferred) ? preferred : (connector.taxRates[0] ?? DEFAULT_TAX_RATE)
+  })
   const [singleLineName, setSingleLineName] = useState(() => t('invoices.create.defaultLineName'))
   const [preview, setPreview] = useState<{ key: string; draft: InvoiceDraft; result: InvoicePreview } | null>(null)
   const [pending, setPending] = useState(false)
@@ -205,7 +240,7 @@ function CreateInvoiceForm({
     try {
       const created = await createInvoice(preview.draft, current.entryIds)
       setPreview(null)
-      setNotice(t('invoices.create.created', { number: created.number }))
+      setNotice(t('invoices.create.created', { number: created.number, connector: connector.name }))
     } catch (createError) {
       setError(invoicingErrorMessage(createError))
     } finally {
@@ -240,7 +275,7 @@ function CreateInvoiceForm({
           value={taxRate}
           onChange={(event) => setTaxRate(event.target.value as InvoiceTaxRate)}
         >
-          {INVOICE_TAX_RATES.map((rate) => (
+          {connector.taxRates.map((rate) => (
             <option key={rate} value={rate}>
               {taxLabel(rate)}
             </option>
@@ -272,11 +307,14 @@ function CreateInvoiceForm({
         value={kind}
         onChange={(_, next: InvoiceKind | null) => next && setKind(next)}
       >
-        <ToggleButton value="vat">{t('invoices.kinds.vat')}</ToggleButton>
-        <ToggleButton value="proforma">{t('invoices.kinds.proforma')}</ToggleButton>
+        {connector.kinds.map((value) => (
+          <ToggleButton key={value} value={value}>
+            {t(`invoices.kinds.${value}`)}
+          </ToggleButton>
+        ))}
       </ToggleButtonGroup>
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
-        {t(`invoices.create.${kind}Help`)}
+        {t(`invoices.create.${kind}Help`, { connector: connector.name })}
       </Typography>
       <Typography variant="body2" component="p" sx={{ mt: 2, mb: 0.5 }} id="invoice-grouping-label">
         {t('invoices.create.grouping')}
@@ -378,10 +416,12 @@ function InvoiceList({
   workspaceId,
   invoices,
   connection,
+  connectors,
 }: {
   workspaceId: string
   invoices: InvoiceRecord[] | null
-  connection: FakturowniaConnection | null
+  connection: InvoicingConnection | null
+  connectors: InvoicingConnector[]
 }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -403,6 +443,8 @@ function InvoiceList({
     }
   }
 
+  const toolName = (provider: string) => connectors.find((connector) => connector.id === provider)?.name ?? provider
+
   function submitCorrection(invoice: InvoiceRecord) {
     const reason = correcting?.reason.trim() ?? ''
     if (!reason) {
@@ -413,7 +455,7 @@ function InvoiceList({
       const correction = await correctInvoice(workspaceId, invoice.id, reason, browserTimeZone())
       setCorrecting(null)
       return correction
-        ? t('invoices.changes.corrected', { number: correction.number })
+        ? t('invoices.changes.corrected', { number: correction.number, connector: toolName(correction.provider) })
         : t('invoices.changes.recordedWithoutCorrection')
     })
   }
@@ -429,108 +471,122 @@ function InvoiceList({
       {error && <FormMessage severity="error">{error}</FormMessage>}
       {notice && <FormMessage severity="success">{notice}</FormMessage>}
       {invoices !== null && invoices.length === 0 && <EmptyText>{t('invoices.list.empty')}</EmptyText>}
-      {invoices?.map((invoice) => (
-        <ListRow key={invoice.id} sx={{ flexDirection: 'column', alignItems: 'stretch' }}>
-          <Stack
-            direction={{ xs: 'column', sm: 'row' }}
-            spacing={1}
-            sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}
-          >
-            <Box sx={{ minWidth: 0 }}>
-              <Typography variant="body1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
-                {invoice.number ?? t('invoices.list.unconfirmed')} · {invoice.clientName}
-              </Typography>
-              <Typography variant="body2" color="text.secondary">
-                {t(`invoices.kinds.${invoice.kind}`)}
-                {invoice.correctsNumber && ` · ${t('invoices.list.corrects', { number: invoice.correctsNumber })}`}
-                {` · ${invoice.startDay} – ${invoice.endDay} · `}
-                {formatMoney(invoice.totalNetMinor, invoice.currency, language)} {t('invoices.list.net')}
-                {invoice.govStatus && ` · KSeF: ${invoice.govStatus}`}
-              </Typography>
-            </Box>
-            <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'center' }}>
-              {connection && invoice.token && (
-                <Link href={invoiceUrl(connection.subdomain, invoice.token)} target="_blank" rel="noopener noreferrer">
-                  {t('invoices.list.open')}
-                </Link>
-              )}
-              {connection && invoice.externalId !== null && (
-                <Button
-                  size="small"
-                  onClick={() =>
-                    void act(invoice.id, async () => {
-                      await refreshInvoice(workspaceId, invoice.id)
-                      return t('invoices.list.refreshed')
-                    })
-                  }
-                  disabled={pendingId === invoice.id}
-                >
-                  {t('invoices.list.refresh')}
-                </Button>
-              )}
-            </Stack>
-          </Stack>
-          {invoice.changedCount > 0 && (
-            <Box sx={{ mt: 1.5 }}>
-              <Chip
-                color="warning"
-                variant="outlined"
-                label={t('invoices.changes.count', { count: invoice.changedCount })}
-              />
-              <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
-                {invoice.kind === 'vat' ? t('invoices.changes.vatHelp') : t('invoices.changes.proformaHelp')}
-              </Typography>
-              {correcting?.id === invoice.id ? (
-                <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.5 }}>
-                  <TextField
-                    size="small"
-                    label={t('invoices.changes.reason')}
-                    value={correcting.reason}
-                    onChange={(event) => setCorrecting({ id: invoice.id, reason: event.target.value })}
-                    slotProps={{ htmlInput: { maxLength: 500 } }}
-                    sx={{ flex: 1 }}
-                  />
-                  <Button
-                    variant="contained"
-                    onClick={() => submitCorrection(invoice)}
-                    disabled={pendingId === invoice.id}
-                  >
-                    {t('invoices.changes.createCorrection')}
-                  </Button>
-                  <Button onClick={() => setCorrecting(null)} disabled={pendingId === invoice.id}>
-                    {t('common.cancel')}
-                  </Button>
-                </Stack>
-              ) : (
-                <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
-                  {invoice.kind === 'vat' && connection && (
-                    <Button
-                      size="small"
-                      variant="outlined"
-                      onClick={() => setCorrecting({ id: invoice.id, reason: t('invoices.changes.defaultReason') })}
-                      disabled={pendingId === invoice.id}
-                    >
-                      {t('invoices.changes.correct')}
-                    </Button>
-                  )}
+      {invoices?.map((invoice) => {
+        const connector = connectors.find((candidate) => candidate.id === invoice.provider)
+        const invoiceTool = toolName(invoice.provider)
+        // Refreshing and correcting call the invoice's tool, so they need that tool to be the connected one.
+        const toolConnected = connection?.connectorId === invoice.provider
+        const url = invoiceUrl(invoice, connection)
+        return (
+          <ListRow key={invoice.id} sx={{ flexDirection: 'column', alignItems: 'stretch' }}>
+            <Stack
+              direction={{ xs: 'column', sm: 'row' }}
+              spacing={1}
+              sx={{ justifyContent: 'space-between', alignItems: { sm: 'center' } }}
+            >
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body1" sx={{ fontWeight: 600, overflowWrap: 'anywhere' }}>
+                  {invoice.number ?? t('invoices.list.unconfirmed')} · {invoice.clientName}
+                </Typography>
+                <Typography variant="body2" color="text.secondary">
+                  {`${invoiceTool} · ${t(`invoices.kinds.${invoice.kind}`)}`}
+                  {invoice.correctsNumber && ` · ${t('invoices.list.corrects', { number: invoice.correctsNumber })}`}
+                  {` · ${invoice.startDay} – ${invoice.endDay} · `}
+                  {formatMoney(invoice.totalNetMinor, invoice.currency, language)} {t('invoices.list.net')}
+                  {invoice.govStatus && ` · KSeF: ${invoice.govStatus}`}
+                </Typography>
+              </Box>
+              <Stack direction="row" spacing={1} sx={{ flexShrink: 0, alignItems: 'center' }}>
+                {url && (
+                  <Link href={url} target="_blank" rel="noopener noreferrer">
+                    {t('invoices.list.open')}
+                  </Link>
+                )}
+                {toolConnected && invoice.externalId !== null && (
                   <Button
                     size="small"
                     onClick={() =>
                       void act(invoice.id, async () => {
-                        const count = await ignoreInvoiceChanges(workspaceId, invoice.id)
-                        return t('invoices.changes.ignored', { count })
+                        await refreshInvoice(workspaceId, invoice.id)
+                        return t('invoices.list.refreshed', { connector: invoiceTool })
                       })
                     }
                     disabled={pendingId === invoice.id}
                   >
-                    {t('invoices.changes.ignore')}
+                    {t('invoices.list.refresh')}
                   </Button>
-                </Stack>
-              )}
-            </Box>
-          )}
-        </ListRow>
-      ))}
+                )}
+              </Stack>
+            </Stack>
+            {!toolConnected && (invoice.externalId !== null || invoice.changedCount > 0) && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {t('invoices.list.toolDisconnected', { connector: invoiceTool })}
+              </Typography>
+            )}
+            {invoice.changedCount > 0 && (
+              <Box sx={{ mt: 1.5 }}>
+                <Chip
+                  color="warning"
+                  variant="outlined"
+                  label={t('invoices.changes.count', { count: invoice.changedCount })}
+                />
+                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                  {invoice.kind === 'vat'
+                    ? t('invoices.changes.vatHelp')
+                    : t('invoices.changes.proformaHelp', { connector: invoiceTool })}
+                </Typography>
+                {correcting?.id === invoice.id ? (
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.5 }}>
+                    <TextField
+                      size="small"
+                      label={t('invoices.changes.reason')}
+                      value={correcting.reason}
+                      onChange={(event) => setCorrecting({ id: invoice.id, reason: event.target.value })}
+                      slotProps={{ htmlInput: { maxLength: 500 } }}
+                      sx={{ flex: 1 }}
+                    />
+                    <Button
+                      variant="contained"
+                      onClick={() => submitCorrection(invoice)}
+                      disabled={pendingId === invoice.id}
+                    >
+                      {t('invoices.changes.createCorrection')}
+                    </Button>
+                    <Button onClick={() => setCorrecting(null)} disabled={pendingId === invoice.id}>
+                      {t('common.cancel')}
+                    </Button>
+                  </Stack>
+                ) : (
+                  <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
+                    {invoice.kind === 'vat' && toolConnected && connector?.corrections && (
+                      <Button
+                        size="small"
+                        variant="outlined"
+                        onClick={() => setCorrecting({ id: invoice.id, reason: t('invoices.changes.defaultReason') })}
+                        disabled={pendingId === invoice.id}
+                      >
+                        {t('invoices.changes.correct')}
+                      </Button>
+                    )}
+                    <Button
+                      size="small"
+                      onClick={() =>
+                        void act(invoice.id, async () => {
+                          const count = await ignoreInvoiceChanges(workspaceId, invoice.id)
+                          return t('invoices.changes.ignored', { count })
+                        })
+                      }
+                      disabled={pendingId === invoice.id}
+                    >
+                      {t('invoices.changes.ignore')}
+                    </Button>
+                  </Stack>
+                )}
+              </Box>
+            )}
+          </ListRow>
+        )
+      })}
     </SectionCard>
   )
 }

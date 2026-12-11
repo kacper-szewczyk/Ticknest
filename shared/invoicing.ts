@@ -1,14 +1,12 @@
 // Invoices from billable hours (the invoicing feature), shared by the web app and Cloud Functions. Pure: no Firebase,
-// no i18n, no network. functions/src/invoicing holds the Fakturownia client and the Firestore side.
+// no i18n, no network. functions/src/invoicing holds the connectors to invoicing tools and the Firestore side.
 //
 // An invoice line groups a client's billable entries by project, by project and task, or into one line, and also by
 // hourly rate, so every line has one net unit price and its quantity is hours. Quantities are kept in hundredths of an
 // hour, the precision an invoice shows, and a line's net total is quantity × unit price, which is what the invoicing
 // tool computes too.
 
-import type { ClientBilling, PersonBillingDetails, TaxIdKind } from './clientBilling'
-
-/** The documents Tickness creates: an issued VAT invoice, or a proforma the user converts in Fakturownia. */
+/** The documents Tickness creates: an issued VAT invoice, or a proforma the user converts in the invoicing tool. */
 export type InvoiceKind = 'vat' | 'proforma'
 export const INVOICE_KINDS: readonly InvoiceKind[] = ['vat', 'proforma']
 
@@ -16,7 +14,10 @@ export const INVOICE_KINDS: readonly InvoiceKind[] = ['vat', 'proforma']
 export type LineGrouping = 'project' | 'projectTask' | 'single'
 export const LINE_GROUPINGS: readonly LineGrouping[] = ['project', 'projectTask', 'single']
 
-/** VAT rates Fakturownia accepts on a position: percentages, `zw` (exempt) and `np` (not subject, e.g. reverse charge). */
+/**
+ * The VAT rates an invoice line can have: percentages, `zw` (exempt) and `np` (not subject, e.g. reverse charge). Each
+ * connector lists the ones its tool accepts and maps them to the tool's own codes.
+ */
 export const INVOICE_TAX_RATES = ['23', '8', '5', '0', 'zw', 'np'] as const
 export type InvoiceTaxRate = (typeof INVOICE_TAX_RATES)[number]
 export const DEFAULT_TAX_RATE: InvoiceTaxRate = '23'
@@ -28,7 +29,7 @@ export function isInvoiceTaxRate(value: unknown): value is InvoiceTaxRate {
 /** The most entries one invoice may cover; a longer range has to be split. */
 export const MAX_INVOICE_ENTRIES = 2000
 
-/** Line names are capped to what Fakturownia shows comfortably on a position. */
+/** Line names are capped to what invoicing tools show comfortably on a line. */
 export const MAX_LINE_NAME_LENGTH = 200
 
 /** A completed billable entry with its stored rate, ready to be put on an invoice line. */
@@ -74,14 +75,14 @@ export function lineGrossMinor(totalNetMinor: number, tax: InvoiceTaxRate): numb
   return totalNetMinor + vat
 }
 
-/** Hundredths of an hour as the decimal quantity sent to Fakturownia: 133 → "1.33". */
+/** Hundredths of an hour as a decimal quantity: 133 → "1.33". */
 export function quantityText(quantityHundredths: number): string {
   const sign = quantityHundredths < 0 ? '-' : ''
   const value = Math.abs(quantityHundredths)
   return `${sign}${Math.floor(value / 100)}.${String(value % 100).padStart(2, '0')}`
 }
 
-/** Minor units as a decimal amount for Fakturownia: 15050 → "150.50". */
+/** Minor units as a decimal amount: 15050 → "150.50". */
 export function minorText(minor: number): string {
   return quantityText(minor)
 }
@@ -151,68 +152,6 @@ export function buildInvoiceLines(
 /** The net total of lines in minor units. */
 export function invoiceTotalMinor(lines: readonly Pick<InvoiceLine, 'totalNetMinor'>[]): number {
   return lines.reduce((total, line) => total + line.totalNetMinor, 0)
-}
-
-/** Fakturownia's `buyer_tax_no_kind`: empty for a Polish NIP, `nip_ue` for an EU VAT number. */
-export function fakturowniaTaxNoKind(kind: TaxIdKind): '' | 'nip_ue' | 'other' | 'empty' {
-  switch (kind) {
-    case 'nip':
-      return ''
-    case 'euVat':
-      return 'nip_ue'
-    case 'other':
-      return 'other'
-    case 'none':
-      return 'empty'
-  }
-}
-
-export type FakturowniaBuyer = Record<string, string | boolean>
-
-/** The `buyer_*` fields of a Fakturownia invoice for a client's billing details. */
-export function fakturowniaBuyer(
-  clientName: string,
-  billing: ClientBilling,
-  person: PersonBillingDetails | undefined,
-): FakturowniaBuyer {
-  if (billing.buyerType === 'company') {
-    return {
-      buyer_company: true,
-      buyer_name: billing.legalName.trim() || clientName,
-      buyer_tax_no: billing.taxIdKind === 'none' ? '' : billing.taxId,
-      buyer_tax_no_kind: fakturowniaTaxNoKind(billing.taxIdKind),
-      buyer_street: billing.street,
-      buyer_post_code: billing.postcode,
-      buyer_city: billing.city,
-      buyer_country: billing.country,
-      buyer_email: billing.email,
-    }
-  }
-  const firstName = person?.firstName ?? ''
-  const lastName = person?.lastName ?? ''
-  return {
-    buyer_company: false,
-    buyer_name: `${firstName} ${lastName}`.trim() || clientName,
-    buyer_first_name: firstName,
-    buyer_last_name: lastName,
-    buyer_tax_no_kind: 'empty',
-    buyer_street: person?.street ?? '',
-    buyer_post_code: person?.postcode ?? '',
-    buyer_city: person?.city ?? '',
-    buyer_country: billing.country,
-    buyer_email: person?.email ?? '',
-  }
-}
-
-/**
- * A Fakturownia account prefix: the `SUBDOMAIN` of `SUBDOMAIN.fakturownia.pl`. Lower-case letters, digits and inner
- * dashes only, so it can never change the host the Functions call.
- */
-export function normalizeSubdomain(value: string): string | null {
-  let subdomain = value.trim().toLowerCase()
-  subdomain = subdomain.replace(/^https?:\/\//, '').replace(/\/.*$/, '')
-  subdomain = subdomain.replace(/\.fakturownia\.pl$/, '')
-  return /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/.test(subdomain) ? subdomain : null
 }
 
 /** What the change tracking saw last for an invoiced entry. */

@@ -35,7 +35,7 @@ export const WORKSPACE_VIEWS: readonly WorkspaceView[] = [
 /** Where a user lands when the requested view is unknown or not open to them. */
 export const DEFAULT_VIEW: WorkspaceView = 'timesheet'
 
-// Only owners create invoices: the Fakturownia token is theirs.
+// Only owners create invoices: the invoicing service credentials are theirs.
 const OWNER_VIEWS: readonly WorkspaceView[] = ['members', 'invoices']
 
 // Owners and managers manage budgets, follow everyone's progress on them, decide time off, manage clients,

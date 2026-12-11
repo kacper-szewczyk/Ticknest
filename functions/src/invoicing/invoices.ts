@@ -1,13 +1,17 @@
-// Invoices in Fakturownia from billable hours. See docs/firestore-data-model.md for the documents:
+// Invoices in an invoicing tool from billable hours, through one of the connectors in ./connectors. A workspace
+// connects at most one tool at a time. See docs/firestore-data-model.md for the documents:
 //
-// - integrationSecrets/fakturownia: the subdomain and API token. No web client can read it.
-// - integrations/fakturownia: what the owner sees: the subdomain and the token's last four characters.
-// - invoices/{invoiceId}: one Fakturownia invoice, proforma or correction, with its lines.
-// - invoicedEntries/{entryId}: which invoice line an entry is billed on, so it is never invoiced twice, and whether it
-//   changed after invoicing.
+// - integrationSecrets/{connectorId}: the connected account's credentials. No web client can read it.
+// - integrations/{connectorId}: what the owner sees: the account and the secret's last four characters.
+// - invoices/{invoiceId}: one invoice, proforma or correction in the tool (`provider`), with its lines.
+// - invoicedEntries/{entryId}: which invoice line an entry is billed on, so it is never invoiced twice, whichever tool
+//   it went to, and whether it changed after invoicing.
+//
+// Documents written before connectors existed are Fakturownia's: their IDs are `fakturownia`, and the code treats a
+// missing `provider` as Fakturownia, so they keep working without a migration.
 //
 // Creating an invoice or a correction takes a short lock on the integration, records the entries as pending, calls
-// Fakturownia, and then confirms or removes them, so two requests cannot bill the same entries.
+// the tool, and then confirms or removes them, so two requests cannot bill the same entries.
 
 import { randomUUID } from 'node:crypto'
 import {
@@ -15,6 +19,7 @@ import {
   Timestamp,
   type DocumentData,
   type DocumentReference,
+  type DocumentSnapshot,
   type Firestore,
 } from 'firebase-admin/firestore'
 import { WORKSPACE_RATE_ID, readCurrency, readRateMinor, resolveCurrency } from '../../../shared/billableRates'
@@ -36,24 +41,38 @@ import {
   type LineNames,
   MAX_INVOICE_ENTRIES,
   buildInvoiceLines,
-  fakturowniaBuyer,
   hoursHundredths,
   invoiceTotalMinor,
   invoicedEntryStatus,
   lineKey,
-  lineGrossMinor,
   lineTotalMinor,
-  minorText,
-  quantityText,
 } from '../../../shared/invoicing'
 import { ratedEntry } from '../rates/entryRates'
-import { type FakturowniaAccount, createInvoice, getInvoice, verifyAccount } from './fakturownia'
+import {
+  type ConnectionSummary,
+  type ConnectorLine,
+  type Credentials,
+  type ExternalId,
+  type InvoicingConnector,
+  type RemoteInvoice,
+  CredentialsError,
+  findConnector,
+} from './connectors'
 
-export const INTEGRATION_ID = 'fakturownia'
+/** What a connector gets of a line: never Tickness's own keys or entry IDs. */
+function connectorLine({ name, quantityHundredths, priceNetMinor, totalNetMinor }: ConnectorLine): ConnectorLine {
+  return { name, quantityHundredths, priceNetMinor, totalNetMinor }
+}
+
+/** The connector of invoices and connections stored before there were connectors. */
+export const LEGACY_PROVIDER = 'fakturownia'
 
 /** Expected failures, mapped to callable errors in index.ts. */
 export type InvoicingErrorCode =
   | 'notConnected'
+  | 'unknownConnector'
+  | 'otherConnected'
+  | 'notSupported'
   | 'busy'
   | 'clientNotFound'
   | 'missingBilling'
@@ -69,6 +88,8 @@ export class InvoicingError extends Error {
   constructor(
     readonly code: InvoicingErrorCode,
     readonly missing: MissingInvoiceField[] = [],
+    /** The tool the error is about, for `otherConnected` and for `notConnected` on an invoice of a known tool. */
+    readonly connector: InvoicingConnector | null = null,
   ) {
     super(code)
   }
@@ -81,67 +102,120 @@ const STALE_PENDING_MS = 10 * 60 * 1000
 const READ_CHUNK = 300
 const WRITE_CHUNK = 400
 
-const secretRef = (workspaceRef: DocumentReference) => workspaceRef.collection('integrationSecrets').doc(INTEGRATION_ID)
-const integrationRef = (workspaceRef: DocumentReference) => workspaceRef.collection('integrations').doc(INTEGRATION_ID)
+const secrets = (workspaceRef: DocumentReference) => workspaceRef.collection('integrationSecrets')
+const integrationRef = (workspaceRef: DocumentReference, connectorId: string) =>
+  workspaceRef.collection('integrations').doc(connectorId)
+
+/** A connected tool and its account's credentials. */
+type Connection = { connector: InvoicingConnector; credentials: Credentials }
+
+/** The connection a secrets document holds, or `null` for an unknown tool or credentials that are not valid. */
+function readConnection(secret: DocumentSnapshot): Connection | null {
+  const connector = findConnector(secret.id)
+  if (!connector || !secret.exists) return null
+  try {
+    return { connector, credentials: connector.readCredentials(secret.data() ?? {}) }
+  } catch (error) {
+    if (error instanceof CredentialsError) return null
+    throw error
+  }
+}
+
+/** The tool a stored invoice went to. */
+export function invoiceProvider(invoice: DocumentData): string {
+  return typeof invoice.provider === 'string' && invoice.provider ? invoice.provider : LEGACY_PROVIDER
+}
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Connecting
 
-/** Verifies the subdomain and token with Fakturownia, then stores them. Throws FakturowniaError when they are wrong. */
-export async function connectFakturownia(
+/**
+ * Verifies the credentials with the tool, then stores them. Only one tool can be connected at a time: connecting
+ * another one fails with `otherConnected` until the owner disconnects it. Connecting the same tool again replaces its
+ * credentials. Throws CredentialsError for a value that is not valid, and ConnectorError when the tool refuses them.
+ */
+export async function connectInvoicing(
   db: Firestore,
   workspaceRef: DocumentReference,
-  account: FakturowniaAccount,
+  connectorId: string,
+  input: Record<string, unknown>,
   uid: string,
-): Promise<{ subdomain: string; tokenLast4: string }> {
-  await verifyAccount(account)
-  const tokenLast4 = account.apiToken.slice(-4)
-  const batch = db.batch()
-  batch.set(secretRef(workspaceRef), { ...account, updatedAt: FieldValue.serverTimestamp() })
-  batch.set(
-    integrationRef(workspaceRef),
-    {
-      provider: INTEGRATION_ID,
-      subdomain: account.subdomain,
-      tokenLast4,
-      connectedBy: uid,
-      connectedAt: FieldValue.serverTimestamp(),
-    },
-    { merge: true },
-  )
-  await batch.commit()
-  return { subdomain: account.subdomain, tokenLast4 }
+): Promise<ConnectionSummary> {
+  const connector = findConnector(connectorId)
+  if (!connector) throw new InvoicingError('unknownConnector')
+  const credentials = connector.readCredentials(input)
+  const assertNoOther = (documents: DocumentSnapshot[]) => {
+    const other = documents.find((document) => document.id !== connector.id)
+    if (other) throw new InvoicingError('otherConnected', [], findConnector(other.id) ?? null)
+  }
+  // Checked before calling the tool and again when storing, so two owners cannot connect two tools at once.
+  assertNoOther((await secrets(workspaceRef).get()).docs)
+  await connector.verify(credentials)
+  const summary = connector.summary(credentials)
+  await db.runTransaction(async (transaction) => {
+    assertNoOther((await transaction.get(secrets(workspaceRef))).docs)
+    transaction.set(secrets(workspaceRef).doc(connector.id), {
+      ...credentials,
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+    transaction.set(
+      integrationRef(workspaceRef, connector.id),
+      {
+        provider: connector.id,
+        ...summary,
+        connectedBy: uid,
+        connectedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    )
+  })
+  return summary
 }
 
-/** Removes the token. Invoices and invoiced entries stay, so nothing is billed twice after reconnecting. */
-export async function disconnectFakturownia(db: Firestore, workspaceRef: DocumentReference): Promise<void> {
+/**
+ * Removes the credentials and the connection. Invoices and invoiced entries stay, so nothing is billed twice after
+ * reconnecting or switching to another tool.
+ */
+export async function disconnectInvoicing(
+  db: Firestore,
+  workspaceRef: DocumentReference,
+  connectorId: string,
+): Promise<void> {
+  if (!findConnector(connectorId)) throw new InvoicingError('unknownConnector')
   const batch = db.batch()
-  batch.delete(secretRef(workspaceRef))
-  batch.delete(integrationRef(workspaceRef))
+  batch.delete(secrets(workspaceRef).doc(connectorId))
+  batch.delete(integrationRef(workspaceRef, connectorId))
   await batch.commit()
+}
+
+/** The connected tool, or the one an invoice went to when `connectorId` is given; `notConnected` otherwise. */
+function pickConnection(documents: DocumentSnapshot[], connectorId: string | null): Connection {
+  for (const document of documents) {
+    const connection = readConnection(document)
+    if (connection && (connectorId === null || connection.connector.id === connectorId)) return connection
+  }
+  throw new InvoicingError('notConnected', [], connectorId === null ? null : (findConnector(connectorId) ?? null))
 }
 
 async function withInvoicingLock<T>(
   db: Firestore,
   workspaceRef: DocumentReference,
-  work: (account: FakturowniaAccount) => Promise<T>,
+  connectorId: string | null,
+  work: (connection: Connection) => Promise<T>,
 ): Promise<T> {
-  const ref = secretRef(workspaceRef)
   const lockId = randomUUID()
-  const account = await db.runTransaction(async (transaction) => {
-    const secret = await transaction.get(ref)
-    const subdomain = secret.get('subdomain')
-    const apiToken = secret.get('apiToken')
-    if (!secret.exists || typeof subdomain !== 'string' || typeof apiToken !== 'string') {
-      throw new InvoicingError('notConnected')
-    }
+  const connection = await db.runTransaction(async (transaction) => {
+    const documents = (await transaction.get(secrets(workspaceRef))).docs
+    const picked = pickConnection(documents, connectorId)
+    const secret = documents.find((document) => document.id === picked.connector.id)!
     const lockedUntil = secret.get('lockedUntil') as Timestamp | undefined
     if (lockedUntil && lockedUntil.toMillis() > Date.now()) throw new InvoicingError('busy')
-    transaction.update(ref, { lockId, lockedUntil: Timestamp.fromMillis(Date.now() + LOCK_MS) })
-    return { subdomain, apiToken }
+    transaction.update(secret.ref, { lockId, lockedUntil: Timestamp.fromMillis(Date.now() + LOCK_MS) })
+    return picked
   })
+  const ref = secrets(workspaceRef).doc(connection.connector.id)
   try {
-    return await work(account)
+    return await work(connection)
   } finally {
     await db.runTransaction(async (transaction) => {
       const secret = await transaction.get(ref)
@@ -152,14 +226,8 @@ async function withInvoicingLock<T>(
   }
 }
 
-async function readAccount(workspaceRef: DocumentReference): Promise<FakturowniaAccount> {
-  const secret = await secretRef(workspaceRef).get()
-  const subdomain = secret.get('subdomain')
-  const apiToken = secret.get('apiToken')
-  if (!secret.exists || typeof subdomain !== 'string' || typeof apiToken !== 'string') {
-    throw new InvoicingError('notConnected')
-  }
-  return { subdomain, apiToken }
+async function readConnectionOf(workspaceRef: DocumentReference, connectorId: string | null): Promise<Connection> {
+  return pickConnection((await secrets(workspaceRef).get()).docs, connectorId)
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -286,19 +354,22 @@ function withoutEntryIds(lines: InvoiceLine[]): Omit<InvoiceLine, 'entryIds'>[] 
   return lines.map(({ entryIds: _entryIds, ...line }) => line)
 }
 
+/** `connector` decides which billing details are required; without one, the general rules apply. */
 async function buildPreview(
   db: Firestore,
   workspaceRef: DocumentReference,
   request: InvoiceRequest,
+  connector: InvoicingConnector | null,
 ): Promise<{ preview: InvoicePreview; client: InvoiceClient; lines: InvoiceLine[]; entries: CandidateEntry[] }> {
   const client = await readClient(workspaceRef, request.clientId)
   const { currency, entries, skipped } = await loadCandidates(db, workspaceRef, request, client)
   const lines = buildInvoiceLines(entries, request.grouping, request.names)
   const entryIds = lines.flatMap((line) => line.entryIds).sort()
+  const missingFields = connector ? connector.missingBuyerFields : missingInvoiceFields
   return {
     preview: {
       currency,
-      missing: missingInvoiceFields(client.billing, client.person),
+      missing: missingFields(client.billing, client.person),
       lines: withoutEntryIds(lines),
       totalNetMinor: invoiceTotalMinor(lines),
       entryIds,
@@ -310,35 +381,20 @@ async function buildPreview(
   }
 }
 
-/** What an invoice for a client and period would contain. Nothing is written. */
+/**
+ * What an invoice for a client and period would contain, with the billing details the connected tool needs. Nothing
+ * is written.
+ */
 export async function previewInvoice(
   db: Firestore,
   workspaceRef: DocumentReference,
   request: InvoiceRequest,
 ): Promise<InvoicePreview> {
-  return (await buildPreview(db, workspaceRef, request)).preview
-}
-
-type PositionLine = Pick<InvoiceLine, 'name' | 'quantityHundredths' | 'priceNetMinor' | 'totalNetMinor'>
-
-/**
- * A Fakturownia position. Fakturownia requires the gross total and derives the rest from it, so the totals are sent
- * as the preview computes them: the net total, and the gross total that rounds back to it.
- */
-function positionFor(
-  line: PositionLine,
-  tax: InvoiceTaxRate,
-  totalGrossMinor = lineGrossMinor(line.totalNetMinor, tax),
-) {
-  return {
-    name: line.name,
-    quantity: quantityText(line.quantityHundredths),
-    quantity_unit: 'h',
-    price_net: minorText(line.priceNetMinor),
-    total_price_net: minorText(line.totalNetMinor),
-    total_price_gross: minorText(totalGrossMinor),
-    tax,
-  }
+  const connection = await readConnectionOf(workspaceRef, null).catch((error: unknown) => {
+    if (error instanceof InvoicingError) return null
+    throw error
+  })
+  return (await buildPreview(db, workspaceRef, request, connection?.connector ?? null)).preview
 }
 
 async function writeInChunks<T>(
@@ -353,21 +409,35 @@ async function writeInChunks<T>(
   }
 }
 
-export type CreatedInvoice = { invoiceId: string; number: string; externalId: number }
+export type CreatedInvoice = { invoiceId: string; number: string; externalId: ExternalId; provider: string }
+
+/** The fields an invoice record keeps from the tool. */
+function remoteFields(remote: RemoteInvoice) {
+  return {
+    externalId: remote.externalId,
+    number: remote.number,
+    govStatus: remote.govStatus,
+    govId: remote.govId,
+    url: remote.url,
+  }
+}
 
 /**
- * Creates the invoice in Fakturownia and records it. `expectedEntryIds` are the entries the owner saw in the preview;
- * if the entries changed since, nothing is created, so the invoice always matches what was previewed.
+ * Creates the invoice in the connected tool and records it. `expectedEntryIds` are the entries the owner saw in the
+ * preview; if the entries changed since, nothing is created, so the invoice always matches what was previewed.
  */
-export async function createFakturowniaInvoice(
+export async function createInvoice(
   db: Firestore,
   workspaceRef: DocumentReference,
   request: InvoiceRequest,
   expectedEntryIds: readonly string[],
   uid: string,
 ): Promise<CreatedInvoice> {
-  return withInvoicingLock(db, workspaceRef, async (account) => {
-    const { preview, client, lines, entries } = await buildPreview(db, workspaceRef, request)
+  return withInvoicingLock(db, workspaceRef, null, async ({ connector, credentials }) => {
+    if (!connector.kinds.includes(request.kind) || !connector.taxRates.includes(request.taxRate)) {
+      throw new InvoicingError('notSupported', [], connector)
+    }
+    const { preview, client, lines, entries } = await buildPreview(db, workspaceRef, request, connector)
     if (preview.missing.length > 0 || !client.billing) throw new InvoicingError('missingBilling', preview.missing)
     if (!preview.currency) throw new InvoicingError('noCurrency')
     if (lines.length === 0) throw new InvoicingError('noEntries')
@@ -380,7 +450,7 @@ export async function createFakturowniaInvoice(
     const entryLine = new Map(lines.flatMap((line) => line.entryIds.map((id) => [id, line.key] as const)))
     const pendingEntries = entries.filter((entry) => entryLine.has(entry.id))
     await invoiceRef.set({
-      provider: INTEGRATION_ID,
+      provider: connector.id,
       status: 'creating',
       kind: request.kind,
       clientId: request.clientId,
@@ -402,6 +472,7 @@ export async function createFakturowniaInvoice(
     })
     await writeInChunks(db, pendingEntries, (batch, entry) => {
       batch.set(workspaceRef.collection('invoicedEntries').doc(entry.id), {
+        provider: connector.id,
         invoiceId: invoiceRef.id,
         invoiceNumber: null,
         invoiceKind: request.kind,
@@ -418,16 +489,16 @@ export async function createFakturowniaInvoice(
       })
     })
 
-    let created
+    let created: RemoteInvoice
     try {
-      created = await createInvoice(account, {
+      created = await connector.createInvoice(credentials, {
         kind: request.kind,
-        number: null,
-        issue_date: request.issueDay,
-        sell_date: request.endDay,
+        issueDay: request.issueDay,
+        sellDay: request.endDay,
         currency: preview.currency,
-        ...fakturowniaBuyer(client.name, client.billing, client.person),
-        positions: lines.map((line) => positionFor(line, request.taxRate)),
+        taxRate: request.taxRate,
+        buyer: { clientName: client.name, billing: client.billing, person: client.person },
+        lines: lines.map(connectorLine),
       })
     } catch (error) {
       await writeInChunks(db, pendingEntries, (batch, entry) =>
@@ -437,15 +508,7 @@ export async function createFakturowniaInvoice(
       throw error
     }
 
-    await invoiceRef.update({
-      status: 'issued',
-      externalId: created.id,
-      number: created.number,
-      token: created.token,
-      govStatus: created.govStatus,
-      govId: created.govId,
-      updatedAt: FieldValue.serverTimestamp(),
-    })
+    await invoiceRef.update({ status: 'issued', ...remoteFields(created), updatedAt: FieldValue.serverTimestamp() })
     await writeInChunks(db, pendingEntries, (batch, entry) =>
       batch.update(workspaceRef.collection('invoicedEntries').doc(entry.id), {
         status: 'ok',
@@ -453,25 +516,33 @@ export async function createFakturowniaInvoice(
         updatedAt: FieldValue.serverTimestamp(),
       }),
     )
-    await integrationRef(workspaceRef).set({ lastTaxRate: request.taxRate }, { merge: true })
-    return { invoiceId: invoiceRef.id, number: created.number, externalId: created.id }
+    await integrationRef(workspaceRef, connector.id).set({ lastTaxRate: request.taxRate }, { merge: true })
+    return { invoiceId: invoiceRef.id, number: created.number, externalId: created.externalId, provider: connector.id }
   })
 }
 
-/** Reads the invoice back from Fakturownia: its number and, for KSeF, `gov_status` and `gov_id`. */
-export async function refreshFakturowniaInvoice(
+/**
+ * Reads the invoice back from its tool: its number and KSeF status and number. Fails with `notConnected` while that
+ * tool is not the connected one.
+ */
+export async function refreshInvoice(
   workspaceRef: DocumentReference,
   invoiceId: string,
 ): Promise<{ number: string; govStatus: string | null; govId: string | null }> {
   const invoiceRef = workspaceRef.collection('invoices').doc(invoiceId)
-  const invoice = await invoiceRef.get()
-  const externalId = invoice.get('externalId')
-  if (!invoice.exists || typeof externalId !== 'number') throw new InvoicingError('invoiceNotFound')
-  const remote = await getInvoice(await readAccount(workspaceRef), externalId)
+  const invoice = (await invoiceRef.get()).data()
+  const externalId = invoice?.externalId
+  if (!invoice || (typeof externalId !== 'number' && typeof externalId !== 'string')) {
+    throw new InvoicingError('invoiceNotFound')
+  }
+  const { connector, credentials } = await readConnectionOf(workspaceRef, invoiceProvider(invoice))
+  const remote = await connector.getInvoice(credentials, externalId)
   await invoiceRef.update({
     number: remote.number,
     govStatus: remote.govStatus,
     govId: remote.govId,
+    // Older Fakturownia records have only the share token; keep it, and add the link once the tool returns one.
+    ...(remote.url ? { url: remote.url } : {}),
     updatedAt: FieldValue.serverTimestamp(),
   })
   return { number: remote.number, govStatus: remote.govStatus, govId: remote.govId }
@@ -579,12 +650,12 @@ function readStoredLines(value: unknown): StoredLine[] {
 }
 
 /**
- * Issues a correction invoice in Fakturownia for the changed entries of a VAT invoice. Each affected line is corrected
- * from what it bills now to what its entries add up to now, at the line's unit price. Entries that no longer belong to
- * their line (deleted, no longer billable, moved to another client, project, task or rate) leave the invoice and can
- * be invoiced again; the others are billed as they are now.
+ * Issues a correction invoice in the invoice's tool for the changed entries of a VAT invoice. Each affected line is
+ * corrected from what it bills now to what its entries add up to now, at the line's unit price. Entries that no longer
+ * belong to their line (deleted, no longer billable, moved to another client, project, task or rate) leave the invoice
+ * and can be invoiced again; the others are billed as they are now. Needs the invoice's tool to be connected.
  */
-export async function correctFakturowniaInvoice(
+export async function correctInvoice(
   db: Firestore,
   workspaceRef: DocumentReference,
   invoiceId: string,
@@ -592,13 +663,21 @@ export async function correctFakturowniaInvoice(
   issueDay: string,
   uid: string,
 ): Promise<CreatedInvoice | null> {
-  return withInvoicingLock(db, workspaceRef, async (account) => {
-    const invoiceRef = workspaceRef.collection('invoices').doc(invoiceId)
+  const invoiceRef = workspaceRef.collection('invoices').doc(invoiceId)
+  const stored = (await invoiceRef.get()).data()
+  if (!stored) throw new InvoicingError('invoiceNotFound')
+  return withInvoicingLock(db, workspaceRef, invoiceProvider(stored), async ({ connector, credentials }) => {
     const invoice = (await invoiceRef.get()).data()
     if (!invoice) throw new InvoicingError('invoiceNotFound')
-    if (invoice.kind !== 'vat' || invoice.status !== 'issued' || typeof invoice.externalId !== 'number') {
+    const externalId = invoice.externalId as unknown
+    if (
+      invoice.kind !== 'vat' ||
+      invoice.status !== 'issued' ||
+      (typeof externalId !== 'number' && typeof externalId !== 'string')
+    ) {
       throw new InvoicingError('notCorrectable')
     }
+    if (!connector.corrections || !connector.createCorrection) throw new InvoicingError('notSupported', [], connector)
     const changed = await workspaceRef
       .collection('invoicedEntries')
       .where('invoiceId', '==', invoiceId)
@@ -633,48 +712,29 @@ export async function correctFakturowniaInvoice(
       ]
     })
     const tax = invoice.taxRate as InvoiceTaxRate
-    const positions = corrected
-      .filter(({ before, after }) => before.quantityHundredths !== after.quantityHundredths)
-      .map(({ before, after }) => {
-        // The difference position is after minus before, so its totals match the two attributes exactly.
-        const difference = {
-          ...after,
-          quantityHundredths: after.quantityHundredths - before.quantityHundredths,
-          totalNetMinor: after.totalNetMinor - before.totalNetMinor,
-        }
-        const grossDifference = lineGrossMinor(after.totalNetMinor, tax) - lineGrossMinor(before.totalNetMinor, tax)
-        return {
-          ...positionFor(difference, tax, grossDifference),
-          kind: 'correction',
-          correction_before_attributes: { ...positionFor(before, tax), kind: 'correction_before' },
-          correction_after_attributes: { ...positionFor(after, tax), kind: 'correction_after' },
-        }
-      })
+    const changedLines = corrected.filter(({ before, after }) => before.quantityHundredths !== after.quantityHundredths)
 
     const correctionRef = workspaceRef.collection('invoices').doc()
-    let created: Awaited<ReturnType<typeof createInvoice>> | null = null
+    let created: RemoteInvoice | null = null
     // Changes that do not move a line's rounded quantity need no correction document, only new records.
-    if (positions.length > 0) {
-      // Fakturownia needs the buyer on a correction too. It repeats the corrected invoice's buyer as Fakturownia
-      // stored it, which stays right even if the client's billing details changed since.
-      const original = await getInvoice(account, invoice.externalId)
-      created = await createInvoice(account, {
-        ...original.buyer,
-        ...(original.clientId === null ? {} : { client_id: original.clientId }),
-        kind: 'correction',
-        invoice_id: invoice.externalId,
-        from_invoice_id: invoice.externalId,
-        correction_reason: reason,
-        issue_date: issueDay,
-        currency: invoice.currency,
-        positions,
+    if (changedLines.length > 0) {
+      created = await connector.createCorrection(credentials, {
+        externalId,
+        reason,
+        issueDay,
+        currency: invoice.currency as string,
+        taxRate: tax,
+        lines: changedLines.map(({ before, after }) => ({
+          before: connectorLine(before),
+          after: connectorLine(after),
+        })),
       })
       const totalNetMinor = corrected.reduce(
         (total, { before, after }) => total + after.totalNetMinor - before.totalNetMinor,
         0,
       )
       await correctionRef.set({
-        provider: INTEGRATION_ID,
+        provider: connector.id,
         status: 'issued',
         kind: 'correction',
         correctsInvoiceId: invoiceId,
@@ -693,11 +753,7 @@ export async function correctFakturowniaInvoice(
         totalNetMinor,
         entryCount: changed.size,
         changedCount: 0,
-        externalId: created.id,
-        number: created.number,
-        token: created.token,
-        govStatus: created.govStatus,
-        govId: created.govId,
+        ...remoteFields(created),
         createdBy: uid,
         createdAt: FieldValue.serverTimestamp(),
         updatedAt: FieldValue.serverTimestamp(),
@@ -729,6 +785,8 @@ export async function correctFakturowniaInvoice(
       ...(created ? { correctionIds: FieldValue.arrayUnion(correctionRef.id) } : {}),
       updatedAt: FieldValue.serverTimestamp(),
     })
-    return created ? { invoiceId: correctionRef.id, number: created.number, externalId: created.id } : null
+    return created
+      ? { invoiceId: correctionRef.id, number: created.number, externalId: created.externalId, provider: connector.id }
+      : null
   })
 }

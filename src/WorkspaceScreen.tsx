@@ -89,8 +89,8 @@ const ConnectedAppsPanel = lazy(() =>
 )
 const RatesPanel = lazy(() => import('./RatesPanel').then((module) => ({ default: module.RatesPanel })))
 const InvoicesPanel = lazy(() => import('./InvoicesPanel').then((module) => ({ default: module.InvoicesPanel })))
-const FakturowniaConnectionCard = lazy(() =>
-  import('./FakturowniaConnectionCard').then((module) => ({ default: module.FakturowniaConnectionCard })),
+const InvoicingConnectionsCard = lazy(() =>
+  import('./InvoicingConnectionsCard').then((module) => ({ default: module.InvoicingConnectionsCard })),
 )
 const LeaveTypesPanel = lazy(() => import('./LeaveTypesPanel').then((module) => ({ default: module.LeaveTypesPanel })))
 // Setup runs once per workspace, right after it is created.
@@ -903,7 +903,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
                 />
                 {isOwner && invoicingEnabled && (
                   <Suspense fallback={null}>
-                    <FakturowniaConnectionCard key={activeWorkspace.id} workspaceId={activeWorkspace.id} />
+                    <InvoicingConnectionsCard key={activeWorkspace.id} workspaceId={activeWorkspace.id} />
                   </Suspense>
                 )}
                 {isOwner && timeOffEnabled && (

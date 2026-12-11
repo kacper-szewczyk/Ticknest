@@ -39,9 +39,9 @@ export type PersonBillingDetails = {
 export type MissingInvoiceField = 'billingDetails' | 'name' | 'taxId' | 'address' | 'country'
 
 /**
- * What a client still lacks for an automatic invoice (Fakturownia's KSeF rules): a company needs a tax ID unless its
- * kind is "none", and a person a first and last name. Both need a country and, in practice, a full address. The
- * legal name falls back to the client's name, so it is never missing.
+ * What a client still lacks for an automatic invoice under the KSeF rules, which every connector checks at least: a
+ * company needs a tax ID unless its kind is "none", and a person a first and last name. Both need a country and, in
+ * practice, a full address. The legal name falls back to the client's name, so it is never missing.
  */
 export function missingInvoiceFields(
   billing: ClientBilling | undefined,

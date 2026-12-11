@@ -549,15 +549,15 @@ service cloud.firestore {
         allow create, update, delete: if false;
       }
 
-      // Invoices in Fakturownia (the invoicing feature), written only by the invoicing Functions. The owner sees the
-      // connection (subdomain and the token's last four characters) and the invoices; managers see which entries are
-      // invoiced, for reports.
+      // Invoices in an invoicing tool such as Fakturownia (the invoicing feature), written only by the invoicing
+      // Functions. The owner sees the connection (the account and the last four characters of its key) and the
+      // invoices; managers see which entries are invoiced, for reports.
       match /integrations/{integrationId} {
         allow get, list: if isOwner(workspaceId);
         allow create, update, delete: if false;
       }
 
-      // The Fakturownia API token. No web client can read or write it, not even the owner.
+      // The invoicing tool's credentials, such as an API token. No web client can read or write them, not even the owner.
       match /integrationSecrets/{integrationId} {
         allow read, write: if false;
       }
