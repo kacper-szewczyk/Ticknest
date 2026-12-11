@@ -1,7 +1,7 @@
 // The billable summary export (the invoicing feature): a client's billable hours for a period as invoice lines in a
 // CSV file, for any invoicing tool. No Firebase here, so the Reports and Invoices pages and tests can use it freely.
 //
-// Lines are built exactly like a Fakturownia invoice's (shared/invoicing.ts): grouped per project, per project and
+// Lines are built exactly like an invoice's (shared/invoicing.ts): grouped per project, per project and
 // task, or into one line, split by hourly rate, with hours rounded to 0.01 h per line and amount = hours × rate. So a
 // summary and an invoice for the same client and period show the same lines and totals.
 

@@ -53,19 +53,19 @@ import {
   type InvoiceKind,
   type LineGrouping,
   isInvoiceTaxRate,
-  normalizeSubdomain,
 } from '../../shared/invoicing'
-import { FakturowniaError } from './invoicing/fakturownia'
+import { CONNECTORS, ConnectorError, CredentialsError, describeConnector } from './invoicing/connectors'
 import {
   type InvoiceRequest,
   InvoicingError,
-  connectFakturownia as runConnectFakturownia,
-  correctFakturowniaInvoice as runCorrectFakturowniaInvoice,
-  createFakturowniaInvoice as runCreateFakturowniaInvoice,
-  disconnectFakturownia as runDisconnectFakturownia,
+  LEGACY_PROVIDER,
+  connectInvoicing as runConnectInvoicing,
+  correctInvoice as runCorrectInvoice,
+  createInvoice as runCreateInvoice,
+  disconnectInvoicing as runDisconnectInvoicing,
   ignoreInvoiceChanges,
-  previewInvoice,
-  refreshFakturowniaInvoice as runRefreshFakturowniaInvoice,
+  previewInvoice as runPreviewInvoice,
+  refreshInvoice as runRefreshInvoice,
   refreshInvoicedEntry,
 } from './invoicing/invoices'
 import { isCalendarDay, zonedRange } from '../../shared/zonedDates'
@@ -1516,8 +1516,8 @@ export const recalculateEntryRates = INVOICING_ENABLED
     })
   : undefined
 
-// Invoices in Fakturownia (the invoicing feature), owner-only. Exported only with ENABLE_INVOICING=true, like the rate
-// Functions above. See functions/src/invoicing/invoices.ts.
+// Invoices in an invoicing tool (the invoicing feature), owner-only, through the connectors in invoicing/connectors.
+// Exported only with ENABLE_INVOICING=true, like the rate Functions above. See functions/src/invoicing/invoices.ts.
 function invoicingCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
   return INVOICING_ENABLED ? onCall({ ...FUNCTION_OPTIONS, timeoutSeconds: 120 }, handler) : undefined
 }
@@ -1533,8 +1533,12 @@ async function requireInvoicingOwner(request: CallableRequest<unknown>) {
   return { user, data, workspaceRef }
 }
 
+// `{{connector}}` is the tool's name, also sent in details.connector so the web app can show it in any language.
 const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCode, string]> = {
-  notConnected: ['failed-precondition', 'Connect a Fakturownia account first.'],
+  notConnected: ['failed-precondition', 'Connect {{connector}} first.'],
+  unknownConnector: ['invalid-argument', 'Choose an invoicing service.'],
+  otherConnected: ['failed-precondition', 'Disconnect {{connector}} before connecting another invoicing service.'],
+  notSupported: ['failed-precondition', '{{connector}} cannot create this document.'],
   busy: ['aborted', 'Another invoice is being created. Try again in a moment.'],
   clientNotFound: ['not-found', 'This client no longer exists.'],
   missingBilling: ['failed-precondition', "Complete the client's billing details first."],
@@ -1550,33 +1554,46 @@ const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCod
   noChanges: ['failed-precondition', 'No entries of this invoice changed.'],
 }
 
-const FAKTUROWNIA_ERROR_MESSAGES: Record<FakturowniaError['kind'], [CallableErrorCode, string]> = {
-  unauthorized: ['permission-denied', 'Fakturownia rejected the API token.'],
-  notFound: ['not-found', 'Fakturownia could not find this account or invoice.'],
-  validation: ['failed-precondition', 'Fakturownia did not accept the invoice.'],
-  noSeller: ['failed-precondition', 'Add your company details in Fakturownia first.'],
-  unavailable: ['unavailable', 'Fakturownia cannot be reached. Try again later.'],
-  unexpected: ['internal', 'Fakturownia returned an unexpected answer.'],
+const CONNECTOR_ERROR_MESSAGES: Record<ConnectorError['kind'], [CallableErrorCode, string]> = {
+  unauthorized: ['permission-denied', '{{connector}} rejected the credentials.'],
+  notFound: ['not-found', '{{connector}} could not find this account or invoice.'],
+  validation: ['failed-precondition', '{{connector}} did not accept the invoice.'],
+  noSeller: ['failed-precondition', 'Add your company details in {{connector}} first.'],
+  unavailable: ['unavailable', '{{connector}} cannot be reached. Try again later.'],
+  unexpected: ['internal', '{{connector}} returned an unexpected answer.'],
 }
 
-// Expected failures carry details.reason, which the web app translates. Fakturownia's validation messages are passed
-// on as they are, since they name the field to fix. The token is never logged.
+const withConnector = (message: string, connector: string) => message.replaceAll('{{connector}}', connector)
+
+// Expected failures carry details.reason, which the web app translates. The tool's validation messages are passed on
+// as they are, since they name the field to fix. Credentials are never logged.
 async function invoicingErrors<T>(work: () => Promise<T>): Promise<T> {
   try {
     return await work()
   } catch (error) {
     if (error instanceof InvoicingError) {
       const [code, message] = INVOICING_ERROR_MESSAGES[error.code]
-      throw new HttpsError(code, message, { reason: error.code, missing: error.missing })
+      const connector = error.connector?.name ?? ''
+      throw new HttpsError(code, withConnector(message, connector || 'an invoicing service'), {
+        reason: error.code,
+        missing: error.missing,
+        connector,
+      })
     }
-    if (error instanceof FakturowniaError) {
-      const [code, message] = FAKTUROWNIA_ERROR_MESSAGES[error.kind]
-      logger.warn('Fakturownia request failed', { kind: error.kind, status: error.status })
-      throw new HttpsError(code, message, {
-        reason: `fakturownia.${error.kind}`,
+    if (error instanceof ConnectorError) {
+      const [code, message] = CONNECTOR_ERROR_MESSAGES[error.kind]
+      logger.warn('Invoicing request failed', {
+        connector: error.connectorName,
+        kind: error.kind,
+        status: error.status,
+      })
+      throw new HttpsError(code, withConnector(message, error.connectorName), {
+        reason: `connector.${error.kind}`,
+        connector: error.connectorName,
         messages: error.messages.slice(0, 20),
       })
     }
+    if (error instanceof CredentialsError) throw appError('invalid-argument', error.reason)
     throw error
   }
 }
@@ -1616,31 +1633,15 @@ function getInvoiceRequest(data: CallableData): InvoiceRequest {
   }
 }
 
-// The owner connects an account: the token is checked with Fakturownia and stored where no web client can read it.
-export const connectFakturownia = invoicingCallable(async (request) => {
-  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
-  const subdomain = normalizeSubdomain(getRequiredText(data, 'subdomain', 200))
-  if (!subdomain) throw appError('invalid-argument', 'fakturowniaAddressRequired')
-  const apiToken = getRequiredText(data, 'apiToken', 200)
-  if (!/^[\x21-\x7e]{8,200}$/.test(apiToken)) throw appError('invalid-argument', 'invalidApiToken')
-  return invoicingErrors(() => runConnectFakturownia(db, workspaceRef, { subdomain, apiToken }, user.uid))
-})
+function getConnectorId(data: CallableData): string {
+  const connectorId = data.connectorId
+  if (typeof connectorId !== 'string' || !/^[a-z0-9-]{1,40}$/.test(connectorId)) {
+    throw appError('invalid-argument', 'invalidField', { field: 'connectorId' })
+  }
+  return connectorId
+}
 
-export const disconnectFakturownia = invoicingCallable(async (request) => {
-  const { workspaceRef } = await requireInvoicingOwner(request)
-  await runDisconnectFakturownia(db, workspaceRef)
-  return { disconnected: true }
-})
-
-export const previewFakturowniaInvoice = invoicingCallable(async (request) => {
-  const { data, workspaceRef } = await requireInvoicingOwner(request)
-  const invoiceRequest = getInvoiceRequest(data)
-  return invoicingErrors(() => previewInvoice(db, workspaceRef, invoiceRequest))
-})
-
-export const createFakturowniaInvoice = invoicingCallable(async (request) => {
-  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
-  const invoiceRequest = getInvoiceRequest(data)
+function getEntryIds(data: CallableData): string[] {
   const entryIds = data.entryIds
   if (
     !Array.isArray(entryIds) ||
@@ -1649,21 +1650,68 @@ export const createFakturowniaInvoice = invoicingCallable(async (request) => {
   ) {
     throw appError('invalid-argument', 'previewInvoiceFirst')
   }
-  return invoicingErrors(() =>
-    runCreateFakturowniaInvoice(db, workspaceRef, invoiceRequest, entryIds as string[], user.uid),
-  )
-})
+  return entryIds as string[]
+}
 
-export const correctFakturowniaInvoice = invoicingCallable(async (request) => {
+async function connectHandler(request: CallableRequest<unknown>, connectorId: string | null) {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const id = connectorId ?? getConnectorId(data)
+  // The legacy Fakturownia callable sends the credentials at the top level.
+  const credentials = connectorId === null ? getData(data.credentials) : data
+  return invoicingErrors(() => runConnectInvoicing(db, workspaceRef, id, credentials, user.uid))
+}
+
+async function disconnectHandler(request: CallableRequest<unknown>, connectorId: string | null) {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const id = connectorId ?? getConnectorId(data)
+  await invoicingErrors(() => runDisconnectInvoicing(db, workspaceRef, id))
+  return { disconnected: true }
+}
+
+async function previewHandler(request: CallableRequest<unknown>) {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceRequest = getInvoiceRequest(data)
+  return invoicingErrors(() => runPreviewInvoice(db, workspaceRef, invoiceRequest))
+}
+
+async function createHandler(request: CallableRequest<unknown>) {
+  const { user, data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceRequest = getInvoiceRequest(data)
+  const entryIds = getEntryIds(data)
+  return invoicingErrors(() => runCreateInvoice(db, workspaceRef, invoiceRequest, entryIds, user.uid))
+}
+
+async function correctHandler(request: CallableRequest<unknown>) {
   const { user, data, workspaceRef } = await requireInvoicingOwner(request)
   const invoiceId = getDocumentId(data, 'invoiceId')
   const reason = getRequiredText(data, 'reason', 500)
   const issueDay = zonedDay(Date.now(), getTimeZone(data))
   const correction = await invoicingErrors(() =>
-    runCorrectFakturowniaInvoice(db, workspaceRef, invoiceId, reason, issueDay, user.uid),
+    runCorrectInvoice(db, workspaceRef, invoiceId, reason, issueDay, user.uid),
   )
   return { correction }
+}
+
+async function refreshHandler(request: CallableRequest<unknown>) {
+  const { data, workspaceRef } = await requireInvoicingOwner(request)
+  const invoiceId = getDocumentId(data, 'invoiceId')
+  return invoicingErrors(() => runRefreshInvoice(workspaceRef, invoiceId))
+}
+
+// What Settings lists: every connector, with the credential fields the owner fills in.
+export const listInvoicingConnectors = invoicingCallable(async (request) => {
+  await requireInvoicingOwner(request)
+  return { connectors: CONNECTORS.map(describeConnector) }
 })
+
+// The owner connects an account: the credentials are checked with the tool and stored where no web client can read
+// them. Only one tool can be connected at a time.
+export const connectInvoicing = invoicingCallable((request) => connectHandler(request, null))
+export const disconnectInvoicing = invoicingCallable((request) => disconnectHandler(request, null))
+export const previewInvoice = invoicingCallable(previewHandler)
+export const createInvoice = invoicingCallable(createHandler)
+export const correctInvoice = invoicingCallable(correctHandler)
+export const refreshInvoice = invoicingCallable(refreshHandler)
 
 export const ignoreInvoiceEntryChanges = invoicingCallable(async (request) => {
   const { data, workspaceRef } = await requireInvoicingOwner(request)
@@ -1672,11 +1720,14 @@ export const ignoreInvoiceEntryChanges = invoicingCallable(async (request) => {
   return { ignoredCount }
 })
 
-export const refreshFakturowniaInvoice = invoicingCallable(async (request) => {
-  const { data, workspaceRef } = await requireInvoicingOwner(request)
-  const invoiceId = getDocumentId(data, 'invoiceId')
-  return invoicingErrors(() => runRefreshFakturowniaInvoice(workspaceRef, invoiceId))
-})
+// The callables of the Fakturownia-only web app, kept for browser tabs opened before the update. They run the generic
+// flow with Fakturownia. Remove them in a later release.
+export const connectFakturownia = invoicingCallable((request) => connectHandler(request, LEGACY_PROVIDER))
+export const disconnectFakturownia = invoicingCallable((request) => disconnectHandler(request, LEGACY_PROVIDER))
+export const previewFakturowniaInvoice = invoicingCallable(previewHandler)
+export const createFakturowniaInvoice = invoicingCallable(createHandler)
+export const correctFakturowniaInvoice = invoicingCallable(correctHandler)
+export const refreshFakturowniaInvoice = invoicingCallable(refreshHandler)
 
 function mcpCallable<T>(handler: (request: CallableRequest<unknown>) => Promise<T>) {
   return MCP_ENABLED ? onCall(FUNCTION_OPTIONS, handler) : undefined

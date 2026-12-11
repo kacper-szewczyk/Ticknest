@@ -1,5 +1,6 @@
 // Emulator test for invoices in Fakturownia: connecting, previewing, creating, change tracking, corrections. A local
 // mock stands in for Fakturownia: FAKTUROWNIA_URL_TEMPLATE in functions/.env.demo-ticknest points the Functions at it.
+// invoicing-connectors.test.mjs covers what every connector shares, such as one connected tool at a time.
 // Needs ENABLE_INVOICING=true. Run with `npm run test:emulators` from the repository root.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
@@ -214,35 +215,40 @@ after(async () => {
 
 // ---------------------------------------------------------------------------------------------------------------------
 
+const connect = (user, credentials) => call(user, 'connectInvoicing', { connectorId: 'fakturownia', credentials })
+
 test('only the owner can connect, and a wrong token is refused', async () => {
-  const asManager = await call(manager, 'connectFakturownia', { subdomain: 'acme', apiToken: VALID_TOKEN })
+  const asManager = await connect(manager, { subdomain: 'acme', apiToken: VALID_TOKEN })
   assert.equal(asManager.status, 'PERMISSION_DENIED')
 
-  const wrong = await call(owner, 'connectFakturownia', { subdomain: 'acme', apiToken: 'wrong-token-0000' })
+  const wrong = await connect(owner, { subdomain: 'acme', apiToken: 'wrong-token-0000' })
   assert.equal(wrong.ok, false)
-  assert.equal(wrong.details.reason, 'fakturownia.unauthorized')
+  assert.equal(wrong.details.reason, 'connector.unauthorized')
+  assert.equal(wrong.details.connector, 'Fakturownia')
 
-  const badHost = await call(owner, 'connectFakturownia', { subdomain: 'evil.example.com', apiToken: VALID_TOKEN })
+  const badHost = await connect(owner, { subdomain: 'evil.example.com', apiToken: VALID_TOKEN })
   assert.equal(badHost.status, 'INVALID_ARGUMENT')
 
-  const connected = await call(owner, 'connectFakturownia', {
-    subdomain: 'https://acme.fakturownia.pl',
-    apiToken: VALID_TOKEN,
-  })
+  // The callable of earlier versions, kept for tabs opened before an update, takes the fields at the top level.
+  const legacy = await call(owner, 'connectFakturownia', { subdomain: 'evil.example.com', apiToken: VALID_TOKEN })
+  assert.equal(legacy.status, 'INVALID_ARGUMENT')
+
+  const connected = await connect(owner, { subdomain: 'https://acme.fakturownia.pl', apiToken: VALID_TOKEN })
   assert.equal(connected.ok, true, JSON.stringify(connected))
   const integration = (await workspaceRef.collection('integrations').doc('fakturownia').get()).data()
-  assert.equal(integration.subdomain, 'acme')
-  assert.equal(integration.tokenLast4, '1234')
+  assert.equal(integration.provider, 'fakturownia')
+  assert.equal(integration.accountLabel, 'acme.fakturownia.pl')
+  assert.equal(integration.last4, '1234')
   assert.equal(integration.apiToken, undefined)
   const secret = (await workspaceRef.collection('integrationSecrets').doc('fakturownia').get()).data()
   assert.equal(secret.apiToken, VALID_TOKEN)
 })
 
 test('the preview flags a client without billing details', async () => {
-  const preview = await call(owner, 'previewFakturowniaInvoice', invoiceDraft({ clientId: 'incomplete' }))
+  const preview = await call(owner, 'previewInvoice', invoiceDraft({ clientId: 'incomplete' }))
   assert.equal(preview.ok, true, JSON.stringify(preview))
   assert.deepEqual(preview.missing, ['billingDetails'])
-  const created = await call(owner, 'createFakturowniaInvoice', {
+  const created = await call(owner, 'createInvoice', {
     ...invoiceDraft({ clientId: 'incomplete' }),
     entryIds: preview.entryIds,
   })
@@ -251,7 +257,7 @@ test('the preview flags a client without billing details', async () => {
 })
 
 test('an invoice matches its preview and its entries are not invoiced twice', async () => {
-  const preview = await call(owner, 'previewFakturowniaInvoice', invoiceDraft())
+  const preview = await call(owner, 'previewInvoice', invoiceDraft())
   assert.equal(preview.ok, true, JSON.stringify(preview))
   assert.equal(preview.currency, 'PLN')
   assert.deepEqual(preview.missing, [])
@@ -264,10 +270,10 @@ test('an invoice matches its preview and its entries are not invoiced twice', as
   )
   assert.deepEqual(preview.entryIds, ['e1', 'e2', 'e3'])
 
-  const stale = await call(owner, 'createFakturowniaInvoice', { ...invoiceDraft(), entryIds: ['e1'] })
+  const stale = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: ['e1'] })
   assert.equal(stale.details.reason, 'previewChanged')
 
-  const created = await call(owner, 'createFakturowniaInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
+  const created = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
   assert.equal(created.ok, true, JSON.stringify(created))
   const posted = mock.posts.at(-1)
   assert.equal(posted.kind, 'vat')
@@ -292,37 +298,41 @@ test('an invoice matches its preview and its entries are not invoiced twice', as
 
   const invoice = (await workspaceRef.collection('invoices').doc(created.invoiceId).get()).data()
   assert.equal(invoice.status, 'issued')
+  assert.equal(invoice.provider, 'fakturownia')
+  assert.equal(invoice.externalId, Number(created.externalId))
+  assert.equal(invoice.url, `https://acme.fakturownia.pl/invoice/tok${invoice.externalId}`)
   assert.equal(invoice.number, created.number)
   assert.equal(invoice.totalNetMinor, 62500)
   const invoiced = await invoicedOf('e1')()
   assert.equal(invoiced.status, 'ok')
+  assert.equal(invoiced.provider, 'fakturownia')
   assert.equal(invoiced.invoiceNumber, created.number)
 
-  const again = await call(owner, 'previewFakturowniaInvoice', invoiceDraft())
+  const again = await call(owner, 'previewInvoice', invoiceDraft())
   assert.deepEqual(again.entryIds, [])
   assert.equal(again.skipped.invoiced, 3)
 
-  const refreshed = await call(owner, 'refreshFakturowniaInvoice', { invoiceId: created.invoiceId })
+  const refreshed = await call(owner, 'refreshInvoice', { invoiceId: created.invoiceId })
   assert.equal(refreshed.govStatus, 'ok')
 })
 
 test('Fakturownia validation errors are passed on and nothing is recorded', async () => {
   await writeEntry('e5', { startHour: 96, hours: 1 })
   await waitFor(rateOf('e5'), (data) => data?.amountMinor > 0, 'e5')
-  const preview = await call(owner, 'previewFakturowniaInvoice', invoiceDraft())
+  const preview = await call(owner, 'previewInvoice', invoiceDraft())
   assert.deepEqual(preview.entryIds, ['e5'])
   mock.nextPostError = { status: 422, body: { code: 'error', message: { buyer_tax_no: ['jest nieprawidłowy'] } } }
-  const failed = await call(owner, 'createFakturowniaInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
-  assert.equal(failed.details.reason, 'fakturownia.validation')
+  const failed = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
+  assert.equal(failed.details.reason, 'connector.validation')
   assert.deepEqual(failed.details.messages, ['buyer_tax_no: jest nieprawidłowy'])
   assert.equal(await invoicedOf('e5')(), undefined)
-  const retried = await call(owner, 'previewFakturowniaInvoice', invoiceDraft())
+  const retried = await call(owner, 'previewInvoice', invoiceDraft())
   assert.deepEqual(retried.entryIds, ['e5'])
 
   // An account without company details has no seller, which gets its own reason.
   mock.nextPostError = { status: 422, body: { code: 'error', message: { seller_name: ['- pole nie może być puste'] } } }
-  const noSeller = await call(owner, 'createFakturowniaInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
-  assert.equal(noSeller.details.reason, 'fakturownia.noSeller')
+  const noSeller = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
+  assert.equal(noSeller.details.reason, 'connector.noSeller')
   assert.equal(await invoicedOf('e5')(), undefined)
 })
 
@@ -345,10 +355,10 @@ test('an edited invoiced entry is flagged, and a correction invoice bills the ch
   )
   assert.equal(invoice.changedCount, 2)
 
-  const asManager = await call(manager, 'correctFakturowniaInvoice', { invoiceId, reason: 'x', timezone: 'UTC' })
+  const asManager = await call(manager, 'correctInvoice', { invoiceId, reason: 'x', timezone: 'UTC' })
   assert.equal(asManager.status, 'PERMISSION_DENIED')
 
-  const corrected = await call(owner, 'correctFakturowniaInvoice', {
+  const corrected = await call(owner, 'correctInvoice', {
     invoiceId,
     reason: 'Fewer hours',
     timezone: 'UTC',
@@ -412,13 +422,13 @@ test('ignored changes stay ignored until the entry changes again', async () => {
 })
 
 test('disconnecting removes the token but keeps the invoices', async () => {
-  const result = await call(owner, 'disconnectFakturownia', {})
+  const result = await call(owner, 'disconnectInvoicing', { connectorId: 'fakturownia' })
   assert.equal(result.ok, true)
   assert.equal((await workspaceRef.collection('integrationSecrets').doc('fakturownia').get()).exists, false)
   assert.equal((await workspaceRef.collection('integrations').doc('fakturownia').get()).exists, false)
   assert.equal((await workspaceRef.collection('invoices').get()).empty, false)
-  const preview = await call(owner, 'previewFakturowniaInvoice', invoiceDraft())
+  const preview = await call(owner, 'previewInvoice', invoiceDraft())
   assert.equal(preview.ok, true)
-  const created = await call(owner, 'createFakturowniaInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
+  const created = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
   assert.equal(created.details.reason, 'notConnected')
 })

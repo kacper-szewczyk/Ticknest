@@ -1079,35 +1079,57 @@
   "invoices": {
     "kicker": "FAKTUROWANIE",
     "title": "Faktury",
-    "description": "Wystawiaj faktury w Fakturowni na podstawie godzin rozliczalnych klienta. Tickness nigdy nie wysyła faktur do KSeF: robi to Fakturownia, zgodnie ze swoimi ustawieniami.",
-    "notConnected": "Połącz konto Fakturowni w Ustawieniach, aby wystawiać faktury.",
+    "description": "Wystawiaj faktury na podstawie godzin rozliczalnych klienta w serwisie do fakturowania połączonym w Ustawieniach. Tickness nigdy sam nie wysyła faktur do KSeF: robi to serwis, zgodnie ze swoimi ustawieniami.",
+    "notConnected": "Połącz serwis do fakturowania w Ustawieniach, aby wystawiać faktury.",
     "openSettings": "Otwórz Ustawienia",
     "connection": {
       "kicker": "FAKTUROWANIE",
-      "title": "Fakturownia",
-      "description": "Połącz konto, w którym Tickness ma wystawiać faktury. Kod API znajdziesz w Fakturowni w Ustawienia › Ustawienia konta › Integracja. Tickness przechowuje go tam, gdzie żadna przeglądarka go nie odczyta.",
-      "required": "Wpisz adres konta i kod API.",
-      "connected": "Fakturownia jest połączona.",
-      "disconnected": "Fakturownia jest odłączona. Wystawione faktury zostają w Tickness i w Fakturowni.",
-      "confirmDisconnect": "Odłączyć Fakturownię? Tickness usunie kod API. Wystawione faktury zostaną.",
-      "status": "Połączono z {{account}} kodem kończącym się na {{last4}}.",
+      "title": "Serwis do fakturowania",
+      "description": "Połącz serwis, w którym Tickness ma wystawiać faktury. Naraz można połączyć jeden serwis. Tickness przechowuje dane logowania tam, gdzie żadna przeglądarka ich nie odczyta.",
+      "required": "Wypełnij wszystkie pola.",
+      "connected": "Serwis {{connector}} jest połączony.",
+      "disconnected": "Serwis {{connector}} jest odłączony. Wystawione faktury zostają w Tickness i w serwisie {{connector}}, a ich godziny nie zostaną zafakturowane ponownie.",
+      "confirmDisconnect": "Odłączyć serwis {{connector}}? Tickness usunie dane logowania. Wystawione faktury zostaną, a ich godziny nie zostaną zafakturowane ponownie.",
+      "status": "Połączono z {{account}} kluczem kończącym się na {{last4}}.",
       "disconnect": "Odłącz",
-      "subdomain": "Adres konta",
-      "subdomainHelp": "Na przykład mojafirma lub mojafirma.fakturownia.pl",
-      "apiToken": "Kod API",
-      "apiTokenHelp": "Sprawdzany w Fakturowni przed zapisaniem.",
-      "connect": "Połącz"
+      "connect": "Połącz",
+      "oneAtATime": "Faktury są wystawiane w serwisie {{connector}}. Aby użyć innego serwisu, najpierw odłącz {{connector}}.",
+      "unknownConnected": "Połączony jest serwis do fakturowania, którego ta wersja Tickness nie zna.",
+      "none": "Brak dostępnych serwisów do fakturowania.",
+      "disconnectFirst": "Odłącz serwis {{connector}}, aby połączyć zamiast niego ten serwis."
+    },
+    "connectors": {
+      "fakturownia": {
+        "description": "Fakturownia (fakturownia.pl). Najpierw uzupełnij tam dane firmy w Ustawienia › Dane firmy. Kod API znajdziesz w Ustawienia › Ustawienia konta › Integracja.",
+        "fields": {
+          "subdomain": "Adres konta",
+          "apiToken": "Kod API"
+        },
+        "fieldHelp": {
+          "subdomain": "Na przykład mojafirma lub mojafirma.fakturownia.pl",
+          "apiToken": "Sprawdzany w Fakturowni przed zapisaniem."
+        }
+      },
+      "fake": {
+        "description": "Zastępczy serwis do testów na emulatorach. Nigdy nie jest dostępny we wdrożonym projekcie.",
+        "fields": {
+          "apiKey": "Klucz API"
+        },
+        "fieldHelp": {
+          "apiKey": "Dowolny klucz, który przyjmuje serwis testowy."
+        }
+      }
     },
     "create": {
       "defaultLineName": "Usługi",
       "noProject": "Pozostałe prace",
       "chooseClient": "Wybierz klienta",
       "lineNameRequired": "Wpisz nazwę pozycji faktury.",
-      "created": "Faktura {{number}} została wystawiona w Fakturowni.",
+      "created": "Faktura {{number}} została wystawiona w serwisie {{connector}}.",
       "taxRate": "Stawka VAT",
       "kind": "Dokument",
-      "vatHelp": "Wystawiona faktura VAT. Jeśli Twoje konto w Fakturowni automatycznie wysyła faktury do KSeF, wyśle także tę.",
-      "proformaHelp": "Proforma, którą możesz zamienić na fakturę VAT w Fakturowni. Proformy nie trafiają do KSeF i nie można ich korygować z Tickness.",
+      "vatHelp": "Wystawiona faktura VAT. Jeśli Twoje konto automatycznie wysyła faktury do KSeF, wyśle także tę.",
+      "proformaHelp": "Proforma, którą możesz zamienić na fakturę VAT w serwisie {{connector}}. Proformy nie trafiają do KSeF i nie można ich korygować z Tickness.",
       "grouping": "Pozycje faktury",
       "lineName": "Nazwa pozycji",
       "preview": "Podgląd",
@@ -1155,7 +1177,8 @@
       "net": "netto",
       "open": "Otwórz",
       "refresh": "Odśwież status",
-      "refreshed": "Status faktury został odświeżony z Fakturowni."
+      "refreshed": "Status faktury został odświeżony z serwisu {{connector}}.",
+      "toolDisconnected": "Serwis {{connector}} nie jest połączony. Połącz go ponownie w Ustawieniach, aby odświeżyć lub skorygować tę fakturę."
     },
     "changes": {
       "count_one": "{{count}} wpis zmieniony po zafakturowaniu",
@@ -1163,7 +1186,7 @@
       "count_many": "{{count}} wpisów zmienionych po zafakturowaniu",
       "count_other": "{{count}} wpisu zmienionego po zafakturowaniu",
       "vatHelp": "Wystaw fakturę korygującą dla zmienionych pozycji albo zignoruj zmiany i zostaw fakturę bez zmian. Wpisy usunięte z pozycji można potem zafakturować ponownie.",
-      "proformaHelp": "Proform nie można korygować z Tickness. Zignoruj zmiany albo zmień proformę w Fakturowni.",
+      "proformaHelp": "Proform nie można korygować z Tickness. Zignoruj zmiany albo zmień proformę w serwisie {{connector}}.",
       "reason": "Przyczyna korekty",
       "reasonRequired": "Wpisz przyczynę korekty.",
       "createCorrection": "Wystaw korektę",
@@ -1174,11 +1197,11 @@
       "ignored_few": "Zignorowano {{count}} zmiany.",
       "ignored_many": "Zignorowano {{count}} zmian.",
       "ignored_other": "Zignorowano {{count}} zmiany.",
-      "corrected": "Faktura korygująca {{number}} została wystawiona w Fakturowni.",
+      "corrected": "Faktura korygująca {{number}} została wystawiona w serwisie {{connector}}.",
       "recordedWithoutCorrection": "Zmiany nie zmieniają zafakturowanych godzin, więc korekta nie była potrzebna. Zostały zapisane."
     },
     "errors": {
-      "notConnected": "Najpierw połącz konto Fakturowni w Ustawieniach.",
+      "notConnected": "Najpierw połącz serwis {{connector}} w Ustawieniach.",
       "busy": "Trwa wystawianie innej faktury. Spróbuj ponownie za chwilę.",
       "clientNotFound": "Ten klient już nie istnieje.",
       "missingBilling": "Najpierw uzupełnij dane klienta do faktury.",
@@ -1189,13 +1212,17 @@
       "invoiceNotFound": "Ta faktura już nie istnieje.",
       "notCorrectable": "Korygować można tylko wystawione faktury VAT.",
       "noChanges": "Żaden wpis tej faktury się nie zmienił.",
-      "fakturownia": {
-        "unauthorized": "Fakturownia odrzuciła kod API. Sprawdź go albo połącz konto ponownie.",
-        "notFound": "Fakturownia nie znalazła tego konta ani faktury. Sprawdź adres konta.",
-        "validation": "Fakturownia nie przyjęła faktury:",
-        "noSeller": "Fakturownia nie ma sprzedawcy dla tej faktury. Uzupełnij dane firmy w Fakturowni w Ustawienia › Dane firmy i spróbuj ponownie.",
-        "unavailable": "Brak połączenia z Fakturownią. Spróbuj ponownie później.",
-        "unexpected": "Fakturownia zwróciła nieoczekiwaną odpowiedź. Spróbuj ponownie później."
+      "unknownConnector": "Wybierz serwis do fakturowania.",
+      "otherConnected": "Odłącz serwis {{connector}}, zanim połączysz inny serwis do fakturowania.",
+      "notSupported": "Serwis {{connector}} nie może wystawić tego dokumentu.",
+      "anyConnector": "do fakturowania",
+      "connector": {
+        "unauthorized": "Serwis {{connector}} odrzucił dane logowania. Sprawdź je albo połącz konto ponownie.",
+        "notFound": "Serwis {{connector}} nie znalazł tego konta ani faktury. Sprawdź dane konta.",
+        "validation": "Serwis {{connector}} nie przyjął faktury:",
+        "noSeller": "Serwis {{connector}} nie ma sprzedawcy dla tej faktury. Uzupełnij dane firmy w serwisie {{connector}} i spróbuj ponownie.",
+        "unavailable": "Brak połączenia z serwisem {{connector}}. Spróbuj ponownie później.",
+        "unexpected": "Serwis {{connector}} zwrócił nieoczekiwaną odpowiedź. Spróbuj ponownie później."
       }
     },
     "reportChip": {

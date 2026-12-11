@@ -1,7 +1,7 @@
 // Entry amounts for display (the invoicing feature). No Firebase here, so reports and tests can use it freely.
 import { addToTotals } from '../../shared/billableRates'
 
-/** How an entry stands on a Fakturownia invoice: `changed` means it was edited after invoicing. */
+/** How an entry stands on an invoice in the invoicing service: `changed` means it was edited after invoicing. */
 export type EntryInvoice = { number: string | null; status: 'pending' | 'ok' | 'changed' | 'ignored' }
 
 /** The stored amount of one entry, and its invoice once it is invoiced. */

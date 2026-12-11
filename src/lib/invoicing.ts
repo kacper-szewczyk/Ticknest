@@ -1,9 +1,9 @@
-// Invoices in Fakturownia (the invoicing feature). The web app reads the connection, invoices and invoiced entries;
-// only the invoicing callables write them. See functions/src/invoicing/invoices.ts.
+// Invoices in an invoicing tool (the invoicing feature). The web app reads the connection, invoices and invoiced
+// entries; only the invoicing callables write them. The tools themselves are connectors in Cloud Functions, which
+// describe themselves through `listInvoicingConnectors`. See functions/src/invoicing/invoices.ts.
 import {
   Timestamp,
   collection,
-  doc,
   getDocs,
   limit,
   onSnapshot,
@@ -22,17 +22,43 @@ import { reportRange, type ReportFilters } from './reportFormat'
 
 export type { InvoiceKind, InvoiceTaxRate, LineGrouping } from '../../shared/invoicing'
 
-/** The owner's view of the connection: never the token itself. */
-export type FakturowniaConnection = { subdomain: string; tokenLast4: string; lastTaxRate: InvoiceTaxRate | null }
+/** A credential the owner types to connect; `secret` ones are typed as passwords. */
+export type CredentialField = { id: string; secret: boolean; maxLength: number }
+
+/** An invoicing tool a workspace can connect, as the Functions describe it. */
+export type InvoicingConnector = {
+  id: string
+  name: string
+  credentialFields: CredentialField[]
+  kinds: InvoiceKind[]
+  taxRates: InvoiceTaxRate[]
+  corrections: boolean
+}
+
+/** The owner's view of the connected tool: the account and the secret's last four characters, never the secret. */
+export type InvoicingConnection = {
+  connectorId: string
+  accountLabel: string
+  last4: string
+  lastTaxRate: InvoiceTaxRate | null
+}
+
+/** Connections and invoices stored before there were connectors are Fakturownia's. */
+const LEGACY_PROVIDER = 'fakturownia'
 
 export type StoredInvoiceLine = Omit<InvoiceLine, 'entryIds'> & { before?: Omit<InvoiceLine, 'entryIds'> }
 
 export type InvoiceRecord = {
   id: string
+  /** The connector the invoice went to. */
+  provider: string
   status: 'creating' | 'issued'
   kind: InvoiceKind | 'correction'
   number: string | null
-  externalId: number | null
+  externalId: number | string | null
+  /** A link that opens the invoice in its tool. */
+  url: string | null
+  /** Fakturownia's share token, on invoices created before `url` was stored. */
   token: string | null
   govStatus: string | null
   govId: string | null
@@ -75,10 +101,15 @@ export function readInvoice(id: string, data: Record<string, unknown>): InvoiceR
   const kind = data.kind === 'proforma' || data.kind === 'correction' ? data.kind : 'vat'
   return {
     id,
+    provider: optionalText(data.provider) ?? LEGACY_PROVIDER,
     status: data.status === 'issued' ? 'issued' : 'creating',
     kind,
     number: optionalText(data.number),
-    externalId: typeof data.externalId === 'number' ? data.externalId : null,
+    externalId:
+      typeof data.externalId === 'number' || (typeof data.externalId === 'string' && data.externalId)
+        ? data.externalId
+        : null,
+    url: safeUrl(data.url),
     token: optionalText(data.token),
     govStatus: optionalText(data.govStatus),
     govId: optionalText(data.govId),
@@ -98,19 +129,26 @@ export function readInvoice(id: string, data: Record<string, unknown>): InvoiceR
   }
 }
 
-/** Owners only. `null` while no account is connected. */
-export function subscribeToFakturowniaConnection(
+/** The `integrations` document of a connected tool, read in its current shape or in Fakturownia's older one. */
+export function readConnection(id: string, data: Record<string, unknown>): InvoicingConnection | null {
+  const legacySubdomain = optionalText(data.subdomain)
+  const accountLabel = optionalText(data.accountLabel) ?? (legacySubdomain ? `${legacySubdomain}.fakturownia.pl` : null)
+  if (!accountLabel) return null
+  const lastTaxRate = typeof data.lastTaxRate === 'string' ? (data.lastTaxRate as InvoiceTaxRate) : null
+  return { connectorId: id, accountLabel, last4: text(data.last4) || text(data.tokenLast4), lastTaxRate }
+}
+
+/** Owners only. `null` while no tool is connected; a workspace connects at most one. */
+export function subscribeToInvoicingConnection(
   workspaceId: string,
-  onChange: (connection: FakturowniaConnection | null) => void,
+  onChange: (connection: InvoicingConnection | null) => void,
   onError: (error: Error) => void,
 ): Unsubscribe {
   return onSnapshot(
-    doc(db, 'workspaces', workspaceId, 'integrations', 'fakturownia'),
+    collection(db, 'workspaces', workspaceId, 'integrations'),
     (snapshot) => {
-      const data = snapshot.data()
-      if (!data || typeof data.subdomain !== 'string') return onChange(null)
-      const lastTaxRate = typeof data.lastTaxRate === 'string' ? (data.lastTaxRate as InvoiceTaxRate) : null
-      onChange({ subdomain: data.subdomain, tokenLast4: text(data.tokenLast4), lastTaxRate })
+      const connections = snapshot.docs.flatMap((item) => readConnection(item.id, item.data()) ?? [])
+      onChange(connections[0] ?? null)
     },
     onError,
   )
@@ -155,20 +193,48 @@ export async function loadInvoicedEntries(
   return invoiced
 }
 
-/** The public link to an invoice in Fakturownia, from its share token. */
-export function invoiceUrl(subdomain: string, token: string): string {
-  return `https://${subdomain}.fakturownia.pl/invoice/${encodeURIComponent(token)}`
+function safeUrl(value: unknown): string | null {
+  return typeof value === 'string' && value.startsWith('https://') ? value : null
+}
+
+/**
+ * The link that opens an invoice in its tool. Fakturownia invoices created before links were stored have only a share
+ * token, which opens on the account's own address.
+ */
+export function invoiceUrl(invoice: InvoiceRecord, connection: InvoicingConnection | null): string | null {
+  if (invoice.url) return invoice.url
+  if (
+    invoice.token &&
+    invoice.provider === LEGACY_PROVIDER &&
+    connection?.connectorId === LEGACY_PROVIDER &&
+    /^[a-z0-9-]+\.fakturownia\.pl$/.test(connection.accountLabel)
+  ) {
+    return `https://${connection.accountLabel}/invoice/${encodeURIComponent(invoice.token)}`
+  }
+  return null
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Callables
 
-export async function connectFakturownia(workspaceId: string, subdomain: string, apiToken: string): Promise<void> {
-  await callFunction('connectFakturownia', { workspaceId, subdomain, apiToken })
+/** Every connector the Functions offer, for Settings and for what the Invoices page can create. */
+export async function listInvoicingConnectors(workspaceId: string): Promise<InvoicingConnector[]> {
+  const result = await callFunction<object, { connectors: InvoicingConnector[] }>('listInvoicingConnectors', {
+    workspaceId,
+  })
+  return result.connectors
 }
 
-export async function disconnectFakturownia(workspaceId: string): Promise<void> {
-  await callFunction('disconnectFakturownia', { workspaceId })
+export async function connectInvoicing(
+  workspaceId: string,
+  connectorId: string,
+  credentials: Record<string, string>,
+): Promise<void> {
+  await callFunction('connectInvoicing', { workspaceId, connectorId, credentials })
+}
+
+export async function disconnectInvoicing(workspaceId: string, connectorId: string): Promise<void> {
+  await callFunction('disconnectInvoicing', { workspaceId, connectorId })
 }
 
 export type InvoiceDraft = {
@@ -194,13 +260,13 @@ export type InvoicePreview = {
 }
 
 export function previewInvoice(draft: InvoiceDraft): Promise<InvoicePreview> {
-  return callFunction<InvoiceDraft, InvoicePreview>('previewFakturowniaInvoice', draft)
+  return callFunction<InvoiceDraft, InvoicePreview>('previewInvoice', draft)
 }
 
-export type CreatedInvoice = { invoiceId: string; number: string; externalId: number }
+export type CreatedInvoice = { invoiceId: string; number: string; externalId: number | string; provider: string }
 
 export function createInvoice(draft: InvoiceDraft, entryIds: string[]): Promise<CreatedInvoice> {
-  return callFunction<InvoiceDraft & { entryIds: string[] }, CreatedInvoice>('createFakturowniaInvoice', {
+  return callFunction<InvoiceDraft & { entryIds: string[] }, CreatedInvoice>('createInvoice', {
     ...draft,
     entryIds,
   })
@@ -212,7 +278,7 @@ export async function correctInvoice(
   reason: string,
   timezone: string,
 ): Promise<CreatedInvoice | null> {
-  const result = await callFunction<object, { correction: CreatedInvoice | null }>('correctFakturowniaInvoice', {
+  const result = await callFunction<object, { correction: CreatedInvoice | null }>('correctInvoice', {
     workspaceId,
     invoiceId,
     reason,
@@ -230,7 +296,7 @@ export async function ignoreInvoiceChanges(workspaceId: string, invoiceId: strin
 }
 
 export async function refreshInvoice(workspaceId: string, invoiceId: string): Promise<void> {
-  await callFunction('refreshFakturowniaInvoice', { workspaceId, invoiceId })
+  await callFunction('refreshInvoice', { workspaceId, invoiceId })
 }
 
 const INVOICING_REASONS = [
@@ -245,18 +311,21 @@ const INVOICING_REASONS = [
   'invoiceNotFound',
   'notCorrectable',
   'noChanges',
-  'fakturownia.unauthorized',
-  'fakturownia.notFound',
-  'fakturownia.validation',
-  'fakturownia.noSeller',
-  'fakturownia.unavailable',
-  'fakturownia.unexpected',
+  'unknownConnector',
+  'otherConnected',
+  'notSupported',
+  'connector.unauthorized',
+  'connector.notFound',
+  'connector.validation',
+  'connector.noSeller',
+  'connector.unavailable',
+  'connector.unexpected',
 ] as const
 type InvoicingReason = (typeof INVOICING_REASONS)[number]
 
 /**
- * A message for a failed invoicing call, in the active language, followed by Fakturownia's own validation messages
- * (which name the field to fix and are in Polish).
+ * A message for a failed invoicing call, in the active language, followed by the tool's own validation messages
+ * (which name the field to fix, often in Polish). `details.connector` is the tool's name.
  */
 export function invoicingErrorMessage(error: unknown): string {
   const details = (error as { details?: unknown } | null)?.details
@@ -264,7 +333,10 @@ export function invoicingErrorMessage(error: unknown): string {
   if (typeof reason !== 'string' || !(INVOICING_REASONS as readonly string[]).includes(reason)) {
     return readableError(error)
   }
-  const message = i18n.t(`invoices.errors.${reason as InvoicingReason}`)
+  const connector = (details as { connector?: unknown }).connector
+  const message = i18n.t(`invoices.errors.${reason as InvoicingReason}`, {
+    connector: typeof connector === 'string' && connector ? connector : i18n.t('invoices.errors.anyConnector'),
+  })
   const messages = (details as { messages?: unknown }).messages
   const extra = Array.isArray(messages) ? messages.filter((item): item is string => typeof item === 'string') : []
   return extra.length > 0 ? `${message} ${extra.join('; ')}` : message

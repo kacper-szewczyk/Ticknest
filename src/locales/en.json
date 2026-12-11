@@ -1025,35 +1025,57 @@
   "invoices": {
     "kicker": "INVOICING",
     "title": "Invoices",
-    "description": "Create invoices in Fakturownia from a client's billable hours. Tickness never sends invoices to KSeF: Fakturownia does that according to its own settings.",
-    "notConnected": "Connect a Fakturownia account in Settings to create invoices.",
+    "description": "Create invoices from a client's billable hours in the invoicing service connected in Settings. Tickness never sends invoices to KSeF itself: the service does that according to its own settings.",
+    "notConnected": "Connect an invoicing service in Settings to create invoices.",
     "openSettings": "Open Settings",
     "connection": {
       "kicker": "INVOICING",
-      "title": "Fakturownia",
-      "description": "Connect the account Tickness creates invoices in. The API token is in Fakturownia under Settings › Account settings › Integration. Tickness keeps it where no browser can read it.",
-      "required": "Enter the account address and the API token.",
-      "connected": "Fakturownia is connected.",
-      "disconnected": "Fakturownia is disconnected. Invoices already created stay in Tickness and in Fakturownia.",
-      "confirmDisconnect": "Disconnect Fakturownia? Tickness forgets the API token. Invoices already created stay.",
-      "status": "Connected to {{account}} with the token ending in {{last4}}.",
+      "title": "Invoicing service",
+      "description": "Connect the service Tickness creates invoices in. You can connect one service at a time. Tickness keeps its credentials where no browser can read them.",
+      "required": "Fill in every field.",
+      "connected": "{{connector}} is connected.",
+      "disconnected": "{{connector}} is disconnected. Invoices already created stay in Tickness and in {{connector}}, and their hours are not invoiced again.",
+      "confirmDisconnect": "Disconnect {{connector}}? Tickness forgets its credentials. Invoices already created stay, and their hours are not invoiced again.",
+      "status": "Connected to {{account}} with the key ending in {{last4}}.",
       "disconnect": "Disconnect",
-      "subdomain": "Account address",
-      "subdomainHelp": "For example mycompany or mycompany.fakturownia.pl",
-      "apiToken": "API token",
-      "apiTokenHelp": "Checked with Fakturownia before it is saved.",
-      "connect": "Connect"
+      "connect": "Connect",
+      "oneAtATime": "Invoices are created in {{connector}}. To use another service, disconnect {{connector}} first.",
+      "unknownConnected": "An invoicing service this version of Tickness does not know is connected.",
+      "none": "No invoicing services are available.",
+      "disconnectFirst": "Disconnect {{connector}} to connect this service instead."
+    },
+    "connectors": {
+      "fakturownia": {
+        "description": "Fakturownia (fakturownia.pl). Fill in your company details there under Settings › Company details first. The API token is under Settings › Account settings › Integration.",
+        "fields": {
+          "subdomain": "Account address",
+          "apiToken": "API token"
+        },
+        "fieldHelp": {
+          "subdomain": "For example mycompany or mycompany.fakturownia.pl",
+          "apiToken": "Checked with Fakturownia before it is saved."
+        }
+      },
+      "fake": {
+        "description": "A stand-in service for the emulator tests. It is never offered in a deployed project.",
+        "fields": {
+          "apiKey": "API key"
+        },
+        "fieldHelp": {
+          "apiKey": "Any key the test service accepts."
+        }
+      }
     },
     "create": {
       "defaultLineName": "Services",
       "noProject": "Other work",
       "chooseClient": "Choose a client",
       "lineNameRequired": "Enter a name for the invoice line.",
-      "created": "Invoice {{number}} was created in Fakturownia.",
+      "created": "Invoice {{number}} was created in {{connector}}.",
       "taxRate": "VAT rate",
       "kind": "Document",
-      "vatHelp": "An issued VAT invoice. If your Fakturownia account sends invoices to KSeF automatically, it sends this one too.",
-      "proformaHelp": "A proforma you can convert to a VAT invoice in Fakturownia. Proformas are not sent to KSeF and cannot be corrected from Tickness.",
+      "vatHelp": "An issued VAT invoice. If your account sends invoices to KSeF automatically, it sends this one too.",
+      "proformaHelp": "A proforma you can convert to a VAT invoice in {{connector}}. Proformas are not sent to KSeF and cannot be corrected from Tickness.",
       "grouping": "Invoice lines",
       "lineName": "Line name",
       "preview": "Preview",
@@ -1099,13 +1121,14 @@
       "net": "net",
       "open": "Open",
       "refresh": "Refresh status",
-      "refreshed": "The invoice status was refreshed from Fakturownia."
+      "refreshed": "The invoice status was refreshed from {{connector}}.",
+      "toolDisconnected": "{{connector}} is not connected. Connect it again in Settings to refresh or correct this invoice."
     },
     "changes": {
       "count_one": "{{count}} entry changed after invoicing",
       "count_other": "{{count}} entries changed after invoicing",
       "vatHelp": "Create a correction invoice for the changed lines, or ignore the changes and keep the invoice as it is. Entries removed from their line can then be invoiced again.",
-      "proformaHelp": "Proformas cannot be corrected from Tickness. Ignore the changes, or change the proforma in Fakturownia.",
+      "proformaHelp": "Proformas cannot be corrected from Tickness. Ignore the changes, or change the proforma in {{connector}}.",
       "reason": "Correction reason",
       "reasonRequired": "Enter a reason for the correction.",
       "createCorrection": "Create correction",
@@ -1114,11 +1137,11 @@
       "ignore": "Ignore changes",
       "ignored_one": "{{count}} change ignored.",
       "ignored_other": "{{count}} changes ignored.",
-      "corrected": "Correction invoice {{number}} was created in Fakturownia.",
+      "corrected": "Correction invoice {{number}} was created in {{connector}}.",
       "recordedWithoutCorrection": "The changes do not change the invoiced hours, so no correction invoice was needed. They are recorded."
     },
     "errors": {
-      "notConnected": "Connect a Fakturownia account in Settings first.",
+      "notConnected": "Connect {{connector}} in Settings first.",
       "busy": "Another invoice is being created. Try again in a moment.",
       "clientNotFound": "This client no longer exists.",
       "missingBilling": "Complete the client's billing details first.",
@@ -1129,13 +1152,17 @@
       "invoiceNotFound": "This invoice no longer exists.",
       "notCorrectable": "Only issued VAT invoices can be corrected.",
       "noChanges": "No entries of this invoice changed.",
-      "fakturownia": {
-        "unauthorized": "Fakturownia rejected the API token. Check it, or connect the account again.",
-        "notFound": "Fakturownia could not find this account or invoice. Check the account address.",
-        "validation": "Fakturownia did not accept the invoice:",
-        "noSeller": "Fakturownia has no seller for this invoice. Add your company details in Fakturownia under Settings › Company details, then try again.",
-        "unavailable": "Fakturownia cannot be reached. Try again later.",
-        "unexpected": "Fakturownia returned an unexpected answer. Try again later."
+      "unknownConnector": "Choose an invoicing service.",
+      "otherConnected": "Disconnect {{connector}} before connecting another invoicing service.",
+      "notSupported": "{{connector}} cannot create this document.",
+      "anyConnector": "an invoicing service",
+      "connector": {
+        "unauthorized": "{{connector}} rejected the credentials. Check them, or connect the account again.",
+        "notFound": "{{connector}} could not find this account or invoice. Check the account details.",
+        "validation": "{{connector}} did not accept the invoice:",
+        "noSeller": "{{connector}} has no seller for this invoice. Add your company details in {{connector}}, then try again.",
+        "unavailable": "{{connector}} cannot be reached. Try again later.",
+        "unexpected": "{{connector}} returned an unexpected answer. Try again later."
       }
     },
     "reportChip": {

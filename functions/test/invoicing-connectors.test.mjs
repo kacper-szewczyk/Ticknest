@@ -1,0 +1,329 @@
+// Emulator test for what every invoicing connector shares: the list of tools, one connected tool at a time, invoices
+// that remember their tool, and entries that are never billed twice across tools. The fake connector of
+// functions/src/invoicing/connectors/fake.ts talks to a mock served here at FAKE_INVOICING_URL, and Fakturownia to a
+// small mock at FAKTUROWNIA_URL_TEMPLATE (both in functions/.env.demo-ticknest). Needs ENABLE_INVOICING=true. Run with
+// `npm run test:emulators` from the repository root.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { createServer } from 'node:http'
+import { after, before, test } from 'node:test'
+import { deleteApp, initializeApp } from 'firebase-admin/app'
+import { FieldValue, getFirestore, Timestamp } from 'firebase-admin/firestore'
+
+const PROJECT_ID = 'demo-ticknest'
+const FAKE_PORT = 4600
+const FAKTUROWNIA_PORT = 4599
+const FAKE_KEY = 'fake-key-5678'
+const FAKTUROWNIA_TOKEN = 'valid-token-1234'
+
+if (!process.env.FIREBASE_EMULATOR_HUB || !process.env.FIRESTORE_EMULATOR_HOST) {
+  throw new Error('Run this test through the Firebase emulators: npm run test:emulators')
+}
+
+const emulators = await (await fetch(`http://${process.env.FIREBASE_EMULATOR_HUB}/emulators`)).json()
+const AUTH_URL = `http://${emulators.auth.host}:${emulators.auth.port}`
+const FUNCTIONS_URL = `http://${emulators.functions.host}:${emulators.functions.port}`
+
+const app = initializeApp({ projectId: PROJECT_ID }, 'invoicing-connectors-test')
+const db = getFirestore(app)
+const HOUR = 60 * 60 * 1000
+// 2026-05-04 09:00 UTC, a Monday.
+const BASE = Date.UTC(2026, 4, 4, 9)
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Mock tools
+
+function jsonServer(handle) {
+  return createServer((request, response) => {
+    let raw = ''
+    request.on('data', (chunk) => (raw += chunk))
+    request.on('end', () => {
+      const send = (status, body) => {
+        response.writeHead(status, { 'Content-Type': 'application/json' })
+        response.end(JSON.stringify(body))
+      }
+      handle(request, new URL(request.url, 'http://mock').pathname, raw ? JSON.parse(raw) : null, send)
+    })
+  })
+}
+
+const fake = { invoices: [], corrections: [], nextId: 1 }
+
+const fakeServer = jsonServer((request, path, body, send) => {
+  if (request.headers['x-api-key'] !== FAKE_KEY) return send(401, { messages: [] })
+  if (request.method === 'GET' && path === '/account') return send(200, { name: 'Test account' })
+  if (request.method === 'POST' && path === '/invoices') {
+    fake.invoices.push(body)
+    const id = `inv-${fake.nextId++}`
+    return send(201, { id, number: `T/${id}` })
+  }
+  if (request.method === 'POST' && path === '/corrections') {
+    fake.corrections.push(body)
+    const id = `cor-${fake.nextId++}`
+    return send(201, { id, number: `K/${id}` })
+  }
+  const single = /^\/invoices\/([\w-]+)$/.exec(path)
+  if (request.method === 'GET' && single) {
+    return send(200, { id: single[1], number: `T/${single[1]}`, ksefStatus: 'sent', ksefNumber: 'KSEF-9' })
+  }
+  return send(404, { messages: [] })
+})
+
+// Enough of Fakturownia to connect: the account check lists invoices.
+const fakturowniaServer = jsonServer((request, path, _body, send) => {
+  if (request.headers.authorization !== `Bearer ${FAKTUROWNIA_TOKEN}`) return send(401, { code: 'error' })
+  if (request.method === 'GET' && path === '/acme/invoices.json') return send(200, [])
+  return send(404, { code: 'error' })
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Helpers
+
+let workspaceRef
+let owner
+
+async function signUp() {
+  const response = await fetch(`${AUTH_URL}/identitytoolkit.googleapis.com/v1/accounts:signUp?key=demo-api-key`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ email: `${randomUUID()}@example.test`, password: 'test-password', returnSecureToken: true }),
+  })
+  const body = await response.json()
+  assert.equal(response.status, 200, JSON.stringify(body))
+  return { uid: body.localId, idToken: body.idToken }
+}
+
+async function call(user, name, data) {
+  const response = await fetch(`${FUNCTIONS_URL}/${PROJECT_ID}/europe-west1/${name}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${user.idToken}` },
+    body: JSON.stringify({ data: { workspaceId: workspaceRef.id, ...data } }),
+  })
+  const body = await response.json()
+  return body.error
+    ? { ok: false, status: body.error.status, details: body.error.details }
+    : { ok: true, ...body.result }
+}
+
+const connect = (connectorId, credentials) => call(owner, 'connectInvoicing', { connectorId, credentials })
+const disconnect = (connectorId) => call(owner, 'disconnectInvoicing', { connectorId })
+
+function invoiceDraft(overrides = {}) {
+  return {
+    clientId: 'acme',
+    startDay: '2026-05-01',
+    endDay: '2026-05-31',
+    timezone: 'UTC',
+    grouping: 'project',
+    kind: 'vat',
+    taxRate: '23',
+    singleLineName: 'Services',
+    noProjectName: 'Other work',
+    ...overrides,
+  }
+}
+
+async function writeEntry(id, { startHour = 0, hours = 1 } = {}) {
+  await workspaceRef
+    .collection('timeEntries')
+    .doc(id)
+    .set({
+      userId: owner.uid,
+      userDisplayName: 'Owner',
+      description: 'Work',
+      clientId: 'acme',
+      clientName: 'Acme',
+      projectId: 'site',
+      projectName: 'Website',
+      taskId: null,
+      taskName: null,
+      billable: true,
+      startAt: Timestamp.fromMillis(BASE + startHour * HOUR),
+      endAt: Timestamp.fromMillis(BASE + (startHour + hours) * HOUR),
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+    })
+}
+
+async function waitFor(read, check, what, timeoutMs = 20_000) {
+  const deadline = Date.now() + timeoutMs
+  let last
+  while (Date.now() < deadline) {
+    last = await read()
+    if (check(last)) return last
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  }
+  assert.fail(`${what} did not settle: ${JSON.stringify(last)}`)
+}
+
+const rateOf = (id) => async () => (await workspaceRef.collection('entryRates').doc(id).get()).data()
+const invoicedOf = (id) => async () => (await workspaceRef.collection('invoicedEntries').doc(id).get()).data()
+const invoiceOf = async (id) => (await workspaceRef.collection('invoices').doc(id).get()).data()
+
+before(async () => {
+  await new Promise((resolve) => fakeServer.listen(FAKE_PORT, '127.0.0.1', resolve))
+  await new Promise((resolve) => fakturowniaServer.listen(FAKTUROWNIA_PORT, '127.0.0.1', resolve))
+  owner = await signUp()
+  workspaceRef = db.collection('workspaces').doc()
+  const now = FieldValue.serverTimestamp()
+  await workspaceRef.set({ name: 'Connectors', ownerUid: owner.uid, weekStartsOn: 1, createdAt: now, updatedAt: now })
+  await workspaceRef.collection('members').doc(owner.uid).set({
+    uid: owner.uid,
+    email: 'owner@example.test',
+    displayName: 'Owner',
+    role: 'owner',
+    status: 'active',
+    joinedAt: now,
+  })
+  await workspaceRef
+    .collection('clients')
+    .doc('acme')
+    .set({
+      name: 'Acme',
+      archived: false,
+      billing: {
+        buyerType: 'company',
+        legalName: 'Acme Sp. z o.o.',
+        taxIdKind: 'nip',
+        taxId: '5252445767',
+        street: 'Prosta 1',
+        postcode: '00-001',
+        city: 'Warszawa',
+        country: 'PL',
+        email: 'billing@acme.test',
+        currency: '',
+      },
+      createdAt: now,
+      updatedAt: now,
+    })
+  await workspaceRef
+    .collection('rates')
+    .doc('workspace')
+    .set({ level: 'workspace', currency: 'PLN', hourlyRateMinor: 10000, updatedBy: owner.uid, updatedAt: now })
+
+  await writeEntry('e1', { startHour: 0, hours: 2 })
+  await writeEntry('e2', { startHour: 24, hours: 1 })
+  for (const id of ['e1', 'e2']) await waitFor(rateOf(id), (data) => data?.amountMinor > 0, id, 180_000)
+})
+
+after(async () => {
+  fakeServer.close()
+  fakturowniaServer.close()
+  await deleteApp(app)
+})
+
+// ---------------------------------------------------------------------------------------------------------------------
+
+test('the owner sees each tool with its fields, and never a stored value', async () => {
+  const listed = await call(owner, 'listInvoicingConnectors', {})
+  assert.equal(listed.ok, true, JSON.stringify(listed))
+  const byId = Object.fromEntries(listed.connectors.map((connector) => [connector.id, connector]))
+  assert.deepEqual(
+    byId.fakturownia.credentialFields.map((field) => field.id),
+    ['subdomain', 'apiToken'],
+  )
+  assert.equal(byId.fake.name, 'Test invoicing')
+  assert.equal(byId.fake.corrections, true)
+
+  const unknown = await connect('nope', { apiKey: FAKE_KEY })
+  assert.equal(unknown.details.reason, 'unknownConnector')
+})
+
+test('one tool at a time: another one is refused until the first is disconnected', async () => {
+  const wrong = await connect('fake', { apiKey: 'wrong-key-0000' })
+  assert.equal(wrong.details.reason, 'connector.unauthorized')
+  assert.equal(wrong.details.connector, 'Test invoicing')
+
+  const connected = await connect('fake', { apiKey: FAKE_KEY })
+  assert.equal(connected.ok, true, JSON.stringify(connected))
+  const integration = (await workspaceRef.collection('integrations').doc('fake').get()).data()
+  assert.equal(integration.provider, 'fake')
+  assert.equal(integration.accountLabel, 'Test invoicing')
+  assert.equal(integration.last4, '5678')
+  assert.equal(integration.apiKey, undefined)
+
+  const other = await connect('fakturownia', { subdomain: 'acme', apiToken: FAKTUROWNIA_TOKEN })
+  assert.equal(other.status, 'FAILED_PRECONDITION')
+  assert.equal(other.details.reason, 'otherConnected')
+  assert.equal(other.details.connector, 'Test invoicing')
+  assert.equal((await workspaceRef.collection('integrationSecrets').doc('fakturownia').get()).exists, false)
+
+  // Connecting the same tool again replaces its key.
+  const again = await connect('fake', { apiKey: FAKE_KEY })
+  assert.equal(again.ok, true, JSON.stringify(again))
+})
+
+test('an invoice goes to the connected tool and remembers it', async () => {
+  const preview = await call(owner, 'previewInvoice', invoiceDraft())
+  assert.deepEqual(preview.entryIds, ['e1', 'e2'])
+  const created = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: preview.entryIds })
+  assert.equal(created.ok, true, JSON.stringify(created))
+  assert.equal(created.provider, 'fake')
+
+  const sent = fake.invoices.at(-1)
+  assert.equal(sent.kind, 'vat')
+  assert.equal(sent.sellDay, '2026-05-31')
+  assert.equal(sent.taxRate, '23')
+  assert.equal(sent.buyer.billing.legalName, 'Acme Sp. z o.o.')
+  assert.deepEqual(sent.lines, [
+    { name: 'Website', quantityHundredths: 300, priceNetMinor: 10000, totalNetMinor: 30000 },
+  ])
+
+  const invoice = await invoiceOf(created.invoiceId)
+  assert.equal(invoice.provider, 'fake')
+  assert.equal(invoice.externalId, created.externalId)
+  assert.equal(typeof invoice.externalId, 'string')
+  assert.equal(invoice.number, created.number)
+  assert.equal((await invoicedOf('e1')()).provider, 'fake')
+
+  const refreshed = await call(owner, 'refreshInvoice', { invoiceId: created.invoiceId })
+  assert.equal(refreshed.ok, true, JSON.stringify(refreshed))
+  assert.equal((await invoiceOf(created.invoiceId)).govId, 'KSEF-9')
+})
+
+test("a correction goes to the invoice's tool with only the changed lines", async () => {
+  const [invoiceDoc] = (await workspaceRef.collection('invoices').where('provider', '==', 'fake').get()).docs
+  await workspaceRef
+    .collection('timeEntries')
+    .doc('e1')
+    .update({ endAt: Timestamp.fromMillis(BASE + HOUR) })
+  await waitFor(invoicedOf('e1'), (data) => data?.status === 'changed', 'e1 change')
+
+  const corrected = await call(owner, 'correctInvoice', {
+    invoiceId: invoiceDoc.id,
+    reason: 'Fewer hours',
+    timezone: 'UTC',
+  })
+  assert.equal(corrected.ok, true, JSON.stringify(corrected))
+  const sent = fake.corrections.at(-1)
+  assert.equal(sent.externalId, invoiceDoc.data().externalId)
+  assert.equal(sent.reason, 'Fewer hours')
+  assert.deepEqual(
+    sent.lines.map((line) => [line.before.name, line.before.quantityHundredths, line.after.quantityHundredths]),
+    [['Website', 300, 200]],
+  )
+  const correction = await invoiceOf(corrected.correction.invoiceId)
+  assert.equal(correction.provider, 'fake')
+  assert.equal(correction.kind, 'correction')
+})
+
+test('after switching tools, entries billed in the first one are not billed again', async () => {
+  assert.equal((await disconnect('fake')).ok, true)
+  assert.equal((await workspaceRef.collection('integrationSecrets').doc('fake').get()).exists, false)
+
+  const connected = await connect('fakturownia', { subdomain: 'acme', apiToken: FAKTUROWNIA_TOKEN })
+  assert.equal(connected.ok, true, JSON.stringify(connected))
+
+  const preview = await call(owner, 'previewInvoice', invoiceDraft())
+  assert.deepEqual(preview.entryIds, [])
+  assert.equal(preview.skipped.invoiced, 2)
+
+  // The invoices of the first tool stay, but only that tool can refresh or correct them.
+  const [invoiceDoc] = (await workspaceRef.collection('invoices').where('kind', '==', 'vat').get()).docs
+  assert.equal(invoiceDoc.data().provider, 'fake')
+  const refreshed = await call(owner, 'refreshInvoice', { invoiceId: invoiceDoc.id })
+  assert.equal(refreshed.details.reason, 'notConnected')
+  assert.equal(refreshed.details.connector, 'Test invoicing')
+
+  assert.equal((await disconnect('fakturownia')).ok, true)
+})
