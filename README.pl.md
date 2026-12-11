@@ -32,7 +32,7 @@ Pełna dokumentacja jest po angielsku: zobacz [README](README.md) i [przewodnik 
 - **Budżety** (opcjonalne) dla projektów i osób.
 - **Agenci AI** (opcjonalnie): połącz Claude, ChatGPT, Claude Code lub Cursora przez wbudowany serwer MCP, żeby pytać o godziny, dodawać wpisy i obsługiwać timer zwykłymi słowami. Zobacz [Połącz agenta AI](#połącz-agenta-ai).
 - **Import z Clockify**: przenieś historię z pliku CSV raportu szczegółowego, z podglądem przed zapisem.
-- **Instalacja jako aplikacja**: z Chrome lub Edge („Zainstaluj aplikację” w panelu bocznym lub na pasku adresu) albo na iPhonie i iPadzie przez Udostępnij › Do ekranu początkowego. Otwiera się we własnym oknie, uruchamia się bez sieci i pyta przed przejściem na nową wersję.
+- **Instalacja jako aplikacja**: z Chrome lub Edge („Zainstaluj aplikację” w menu konta na dole panelu bocznego lub na pasku adresu) albo na iPhonie i iPadzie przez Udostępnij › Do ekranu początkowego. Otwiera się we własnym oknie, uruchamia się bez sieci i pyta przed przejściem na nową wersję.
 
 ## Dlaczego Tickness
 

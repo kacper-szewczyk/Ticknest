@@ -3,7 +3,6 @@ import { act, cleanup, render, screen } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppThemeProvider } from '../../src/AppThemeProvider'
-import { InstallAppButton } from '../../src/InstallAppButton'
 import {
   applyUpdate,
   dismissUpdate,
@@ -107,33 +106,6 @@ describe('watchPwaEvents', () => {
     watchPwaEvents()
     window.dispatchEvent(installPromptEvent())
     expect(getPwaState().canInstall).toBe(false)
-  })
-})
-
-describe('InstallAppButton', () => {
-  it('is hidden until the browser offers installation', () => {
-    render(
-      <AppThemeProvider>
-        <InstallAppButton />
-      </AppThemeProvider>,
-    )
-    expect(screen.queryByRole('button', { name: 'Install app' })).toBeNull()
-  })
-
-  it('shows the browser install dialog once, then hides', async () => {
-    watchPwaEvents()
-    const event = installPromptEvent()
-    act(() => {
-      window.dispatchEvent(event)
-    })
-    render(
-      <AppThemeProvider>
-        <InstallAppButton />
-      </AppThemeProvider>,
-    )
-    await userEvent.click(screen.getByRole('button', { name: 'Install app' }))
-    expect(event.prompt).toHaveBeenCalledTimes(1)
-    expect(screen.queryByRole('button', { name: 'Install app' })).toBeNull()
   })
 })
 

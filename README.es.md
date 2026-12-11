@@ -33,7 +33,7 @@ La documentación completa está en inglés: consulta el [README](README.md) y l
 - **Agentes de IA** (opcional): conecta Claude, ChatGPT, Claude Code o Cursor mediante el servidor MCP integrado para consultar tus horas, registrar tiempo y usar el temporizador con palabras normales. Consulta [Conecta un agente de IA](#conecta-un-agente-de-ia).
 - **Importación desde Clockify**: trae tu historial desde el CSV de un informe detallado, con una vista previa antes de guardar.
 - **Interfaz en inglés, español y polaco**, paletas de colores claras y oscuras, y un diseño que funciona en teléfonos.
-- **Se instala como una app**: desde Chrome o Edge («Instalar la app» en la barra lateral o en la barra de direcciones) o, en iPhone y iPad, con Compartir › Añadir a pantalla de inicio. Se abre en su propia ventana, carga sin conexión y pregunta antes de pasar a una versión nueva.
+- **Se instala como una app**: desde Chrome o Edge («Instalar la app» en el menú de la cuenta, al pie de la barra lateral, o en la barra de direcciones) o, en iPhone y iPad, con Compartir › Añadir a pantalla de inicio. Se abre en su propia ventana, carga sin conexión y pregunta antes de pasar a una versión nueva.
 
 ## Por qué Tickness
 

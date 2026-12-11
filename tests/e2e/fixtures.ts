@@ -143,10 +143,11 @@ export async function navigateTo(page: Page, view: WorkspaceView): Promise<void>
   await expect(page.getByTestId('main')).toHaveAttribute('data-view', view)
 }
 
-/** Signs out from the sidebar footer, through the navigation drawer on small screens. */
+/** Signs out from the account menu in the sidebar footer, through the navigation drawer on small screens. */
 export async function signOut(page: Page): Promise<void> {
   await openNavigation(page)
-  await page.getByTestId('sign-out').filter({ visible: true }).click()
+  await page.getByTestId('account-menu').filter({ visible: true }).click()
+  await page.getByTestId('sign-out').click()
 }
 
 type Fixtures = {

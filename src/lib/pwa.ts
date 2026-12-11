@@ -51,7 +51,7 @@ export function watchPwaEvents(win: Window = window): void {
   win.addEventListener('online', () => setState({ isOnline: true }))
   win.addEventListener('offline', () => setState({ isOnline: false }))
   win.addEventListener('beforeinstallprompt', (event) => {
-    // Keep the browser's own mini-infobar from showing; the sidebar offers "Install app" instead.
+    // Keep the browser's own mini-infobar from showing; the account menu in the sidebar offers "Install app" instead.
     event.preventDefault()
     if (isRunningStandalone(win)) return
     installPrompt = event as BeforeInstallPromptEvent
