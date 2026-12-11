@@ -70,5 +70,8 @@
     "vite": "^8.4.1",
     "vite-plugin-pwa": "2.0.0",
     "vitest": "^5.1.2"
+  },
+  "allowScripts": {
+    "re2@1.27.0": true
   }
 }
