@@ -293,7 +293,7 @@ The feature is experimental: it is hidden unless `VITE_FEATURE_CALENDAR_SUGGESTI
 4. Set `VITE_GOOGLE_CALENDAR_CLIENT_ID` to the client ID (it ends in `.apps.googleusercontent.com`) and `VITE_FEATURE_CALENDAR_SUGGESTIONS_ENABLED` to `true` in `.env.local`, as Vercel environment variables, or as repository variables for the deploy workflow, and rebuild the web app. The client ID is public; there is no client secret to store.
 5. Deploy the Firestore rules (`npx firebase deploy --only firestore:rules`) so members can save their calendar settings.
 
-Members then connect from **Settings → Google Calendar suggestions**, separately in each workspace. Signing in to Tickness with Google does not grant Calendar access; it is always a separate consent.
+Members then connect from **Settings → Integrations → Google Calendar suggestions**, separately in each workspace. Signing in to Tickness with Google does not grant Calendar access; it is always a separate consent.
 
 ### Billable rates (optional)
 
@@ -308,7 +308,7 @@ With rates on, owners' and managers' CSV exports carry each entry's hourly rate,
 With invoicing on, the owner can also create invoices in an invoicing service: [Fakturownia](https://fakturownia.pl) or [inFakt](https://www.infakt.pl). Each service is a connector in `functions/src/invoicing/connectors`, and a workspace connects one at a time. The same `ENABLE_INVOICING=true` exports nine owner-only callables: `listInvoicingConnectors`, `connectInvoicing`, `disconnectInvoicing`, `previewInvoice`, `createInvoice`, `correctInvoice`, `ignoreInvoiceEntryChanges`, `refreshInvoice` and `listInvoicingExemptions`. The Fakturownia callables of earlier versions (`connectFakturownia`, `previewFakturowniaInvoice` and the others) stay exported, so browser tabs opened before an update keep working. Deploy the indexes with them: previews need the `timeEntries` `clientId` + `startAt` index.
 
 1. In Fakturownia, fill in your company details under **Settings › Company details** (_Ustawienia › Dane firmy_): every invoice takes its seller from there, and Fakturownia rejects invoices without one. Then open **Settings › Account settings › Integration** and copy the API token (_Kod autoryzacyjny API_).
-2. In Tickness, open **Settings → Invoicing service** as the workspace owner and enter the account address (`mycompany` or `mycompany.fakturownia.pl`) and the token. The callable checks them with Fakturownia before saving.
+2. In Tickness, open **Settings → Integrations → Invoicing service** as the workspace owner and enter the account address (`mycompany` or `mycompany.fakturownia.pl`) and the token. The callable checks them with Fakturownia before saving.
 3. Complete each client's billing details, then create invoices from the **Invoices** page.
 
 Invoice numbers: the service numbers each invoice in its own series unless the owner types a number. After switching services, the first VAT invoice and the first proforma in the new service have a number filled in that continues the old service's series: `FV 12/12/2026` is followed by `FV 13/12/2026`, and by `FV 1/01/2027` in a new month or year. It is a guess from the last number, so check it, or set the new service's own numbering to continue the series and clear the field. Tickness refuses a number that another invoice of the same kind already has.
@@ -339,7 +339,7 @@ Cost: with it on, every time entry write invokes the trigger once, which reads t
 
 The MCP server lets people connect an AI app, such as Claude, ChatGPT, Claude Code or Cursor, to Tickness and work with their time through it. It runs as the `mcp` HTTP function in your own Firebase project, next to the callable Functions. It is off by default: unless `ENABLE_MCP=true`, the function and its callables are not exported, so nothing is deployed.
 
-**How it works.** The function is an MCP server (stateless Streamable HTTP) and a small OAuth 2.1 authorization server. An AI app registers itself (dynamic client registration), then sends the user to your web app, which asks them to sign in and approve the connection. The app gets an access token, valid for an hour, and a refresh token. Every refresh extends the connection, and one unused for 30 days expires. The server acts as the signed-in user: it signs in to Firestore as them, so `firestore.rules` decide what each tool can read and write, exactly as in the web app. A member removed from a workspace loses it in their AI apps too. Tokens are random and stored only as SHA-256 hashes in the server-only `mcpGrants` collection; users see and disconnect their apps under **Settings → Connected apps**, which revokes them at once. Expired requests, codes and connections are deleted by Firestore TTL policies (`firestore.indexes.json`). The MCP endpoint cannot require App Check, because AI apps call it directly; each OAuth endpoint has a per-caller rate limit.
+**How it works.** The function is an MCP server (stateless Streamable HTTP) and a small OAuth 2.1 authorization server. An AI app registers itself (dynamic client registration), then sends the user to your web app, which asks them to sign in and approve the connection. The app gets an access token, valid for an hour, and a refresh token. Every refresh extends the connection, and one unused for 30 days expires. The server acts as the signed-in user: it signs in to Firestore as them, so `firestore.rules` decide what each tool can read and write, exactly as in the web app. A member removed from a workspace loses it in their AI apps too. Tokens are random and stored only as SHA-256 hashes in the server-only `mcpGrants` collection; users see and disconnect their apps under **Settings → Integrations → Connected apps**, which revokes them at once. Expired requests, codes and connections are deleted by Firestore TTL policies (`firestore.indexes.json`). The MCP endpoint cannot require App Check, because AI apps call it directly; each OAuth endpoint has a per-caller rate limit.
 
 To turn it on:
 
@@ -367,7 +367,7 @@ To turn it on:
 
 #### Connect an AI app
 
-Each person connects their own AI app; nobody shares a connection. Copy the server URL from **Settings → Connected apps** in Tickness (`https://<region>-<project-id>.cloudfunctions.net/mcp`), then add it in the app:
+Each person connects their own AI app; nobody shares a connection. Copy the server URL from **Settings → Integrations → Connected apps** in Tickness (`https://<region>-<project-id>.cloudfunctions.net/mcp`), then add it in the app:
 
 - **Claude (claude.ai and Claude Desktop):** in **Settings → Connectors**, choose **Add custom connector**, paste the URL and select **Connect**. A connector added on claude.ai is also available in Claude Desktop and the mobile apps. On Team and Enterprise plans an organization owner may have to add it first.
 - **Claude Code:** run `claude mcp add --transport http tickness <server URL>`, then type `/mcp` in Claude Code, pick `tickness` and choose to authenticate.
@@ -379,7 +379,7 @@ Each person connects their own AI app; nobody shares a connection. Copy the serv
 
 - **ChatGPT:** custom connectors need developer mode. Turn it on under **Settings → Apps & Connectors → Advanced settings**, then create a connector with the URL and OAuth authentication. In Business and Enterprise workspaces an admin decides who can use developer mode.
 
-The AI app then opens the Tickness sign-in page in a browser. Sign in, check the app's name and select **Allow**. The connection appears under **Settings → Connected apps**, where **Disconnect** revokes it at once. If an app cannot find the sign-in page at the server URL, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
+The AI app then opens the Tickness sign-in page in a browser. Sign in, check the app's name and select **Allow**. The connection appears under **Settings → Integrations → Connected apps**, where **Disconnect** revokes it at once. If an app cannot find the sign-in page at the server URL, give it the function's Cloud Run URL instead (`https://mcp-<hash>.a.run.app`, shown for the `mcp` function in the Google Cloud console), which serves the same server at its root.
 
 Then ask in plain words, such as "How many billable hours did I log for Maple last month?", "Log 9:00 to 11:30 yesterday on the Portal project" or "Stop my timer". Every tool takes a workspace ID, which the agent gets from `list_workspaces`.
 
