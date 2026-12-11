@@ -1380,6 +1380,7 @@
     "setupTitle": "Configura tu espacio de trabajo",
     "switchCompact": "Cambiar de espacio de trabajo (actual: {{name}})",
     "switchCompactNone": "Cambiar de espacio de trabajo (ninguno seleccionado)",
+    "currentCompact": "Espacio de trabajo: {{name}}",
     "role": {
       "owner": "Propietario del espacio",
       "manager": "Gestor del espacio",

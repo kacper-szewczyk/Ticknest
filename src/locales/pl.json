@@ -1422,6 +1422,7 @@
     "setupTitle": "Skonfiguruj obszar roboczy",
     "switchCompact": "Zmień obszar roboczy (obecny: {{name}})",
     "switchCompactNone": "Zmień obszar roboczy (nie wybrano)",
+    "currentCompact": "Obszar roboczy: {{name}}",
     "role": {
       "owner": "Właściciel obszaru",
       "manager": "Menedżer obszaru",

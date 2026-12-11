@@ -1338,6 +1338,7 @@
     "setupTitle": "Set up your workspace",
     "switchCompact": "Switch workspace (current: {{name}})",
     "switchCompactNone": "Switch workspace (no workspace selected)",
+    "currentCompact": "Workspace: {{name}}",
     "role": {
       "owner": "Workspace owner",
       "manager": "Workspace manager",
