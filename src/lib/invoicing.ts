@@ -39,7 +39,14 @@ export type InvoicingConnector = {
   kinds: InvoiceKind[]
   taxRates: InvoiceTaxRate[]
   corrections: boolean
+  /** Whether the owner can have the tool send an invoice to KSeF as soon as it creates it. */
+  sendToKsef: boolean
+  /** Whether an invoice at the `zw` rate needs a reason for the exemption from `listInvoicingExemptions`. */
+  exemptions: boolean
 }
+
+/** A reason for a VAT exemption the connected tool offers. */
+export type ExemptionReason = { id: string; label: string }
 
 /** The owner's view of the connected tool: the account and the secret's last four characters, never the secret. */
 export type InvoicingConnection = {
@@ -291,13 +298,31 @@ export function previewInvoice(draft: InvoiceDraft): Promise<InvoicePreview> {
 
 export type CreatedInvoice = { invoiceId: string; number: string; externalId: number | string; provider: string }
 
-/** Creates the previewed invoice. `number` is the owner's chosen number; null lets the tool number it. */
-export function createInvoice(draft: InvoiceDraft, entryIds: string[], number: string | null): Promise<CreatedInvoice> {
-  return callFunction<InvoiceDraft & { entryIds: string[]; number: string | null }, CreatedInvoice>('createInvoice', {
+/**
+ * The owner's choices for a new invoice: their chosen number (null lets the tool number it), the reason for a `zw`
+ * exemption, and whether the tool sends the invoice to KSeF at once.
+ */
+export type InvoiceOptions = { number: string | null; exemptionId: string | null; sendToKsef: boolean }
+
+/** Creates the previewed invoice. */
+export function createInvoice(
+  draft: InvoiceDraft,
+  entryIds: string[],
+  options: InvoiceOptions,
+): Promise<CreatedInvoice> {
+  return callFunction<InvoiceDraft & InvoiceOptions & { entryIds: string[] }, CreatedInvoice>('createInvoice', {
     ...draft,
+    ...options,
     entryIds,
-    number,
   })
+}
+
+/** The reasons for a VAT exemption the connected tool offers, for its `zw` rate. */
+export async function listInvoicingExemptions(workspaceId: string): Promise<ExemptionReason[]> {
+  const result = await callFunction<object, { exemptions: ExemptionReason[] }>('listInvoicingExemptions', {
+    workspaceId,
+  })
+  return result.exemptions
 }
 
 export async function correctInvoice(
@@ -340,6 +365,7 @@ const INVOICING_REASONS = [
   'notCorrectable',
   'noChanges',
   'numberTaken',
+  'exemptionRequired',
   'unknownConnector',
   'otherConnected',
   'notSupported',

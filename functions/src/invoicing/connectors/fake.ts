@@ -4,7 +4,13 @@
 
 import { INVOICE_TAX_RATES } from '../../../../shared/invoicing'
 import { missingInvoiceFields } from '../../../../shared/clientBilling'
-import { type InvoicingConnector, type RemoteInvoice, ConnectorError, CredentialsError } from './types'
+import {
+  type ExemptionReason,
+  type InvoicingConnector,
+  type RemoteInvoice,
+  ConnectorError,
+  CredentialsError,
+} from './types'
 
 const NAME = 'Test invoicing'
 
@@ -48,6 +54,8 @@ export const fake: InvoicingConnector = {
   kinds: ['vat', 'proforma'],
   taxRates: INVOICE_TAX_RATES,
   corrections: true,
+  sendToKsef: true,
+  exemptions: true,
 
   readCredentials(input) {
     const apiKey = typeof input.apiKey === 'string' ? input.apiKey.trim() : ''
@@ -75,5 +83,13 @@ export const fake: InvoicingConnector = {
 
   async createCorrection(credentials, correction) {
     return remote(await request(credentials.apiKey, 'POST', '/corrections', correction))
+  },
+
+  async listExemptions(credentials) {
+    const result = await request(credentials.apiKey, 'GET', '/exemptions')
+    if (!Array.isArray(result)) throw new ConnectorError(NAME, 'unexpected', 200)
+    return result.filter(
+      (item): item is ExemptionReason => typeof item?.id === 'string' && typeof item?.label === 'string',
+    )
   },
 }

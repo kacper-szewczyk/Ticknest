@@ -1110,6 +1110,15 @@
           "apiToken": "Sprawdzany w Fakturowni przed zapisaniem."
         }
       },
+      "infakt": {
+        "description": "inFakt (infakt.pl). Utwórz klucz API z dostępem do faktur w Ustawienia › Inne opcje › API. Faktury powstają jako szkice, chyba że od razu wyślesz je do KSeF.",
+        "fields": {
+          "apiKey": "Klucz API"
+        },
+        "fieldHelp": {
+          "apiKey": "Sprawdzany w inFakcie przed zapisaniem."
+        }
+      },
       "fake": {
         "description": "Zastępczy serwis do testów na emulatorach. Nigdy nie jest dostępny we wdrożonym projekcie.",
         "fields": {
@@ -1136,6 +1145,13 @@
       "numberHelp": "Zostaw puste, a serwis {{connector}} nada numer w swojej serii.",
       "numberContinues": "Kontynuuje numerację z serwisu {{previous}}, w którym ostatni numer to {{number}}. Sprawdź go przed wystawieniem.",
       "numberInvalid": "Wpisz numer faktury w jednej linii, do 40 znaków.",
+      "exemption": "Podstawa zwolnienia z VAT",
+      "chooseExemption": "Wybierz podstawę",
+      "exemptionHelp": "Podstawy wybrane w ustawieniach serwisu {{connector}}.",
+      "exemptionNone": "Najpierw wybierz podstawy zwolnienia z VAT w ustawieniach serwisu {{connector}}.",
+      "sendToKsef": "Wyślij od razu do KSeF",
+      "sendToKsefOff": "Serwis {{connector}} zapisze fakturę jako szkic, który sprawdzisz i sam wyślesz do KSeF.",
+      "sendToKsefOn": "Serwis {{connector}} wyśle fakturę do KSeF zaraz po jej utworzeniu. Jej status w KSeF zobaczysz na liście faktur.",
       "preview": "Podgląd",
       "create": {
         "vat": "Wystaw fakturę",
@@ -1217,6 +1233,7 @@
       "notCorrectable": "Korygować można tylko wystawione faktury VAT.",
       "noChanges": "Żaden wpis tej faktury się nie zmienił.",
       "numberTaken": "Inna faktura ma już ten numer. Wybierz inny.",
+      "exemptionRequired": "Wybierz podstawę zwolnienia z VAT.",
       "unknownConnector": "Wybierz serwis do fakturowania.",
       "otherConnected": "Odłącz serwis {{connector}}, zanim połączysz inny serwis do fakturowania.",
       "notSupported": "Serwis {{connector}} nie może wystawić tego dokumentu.",
