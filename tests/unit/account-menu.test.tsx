@@ -11,7 +11,9 @@ vi.mock('../../src/lib/auth', () => ({ signOutUser }))
 
 const { AccountMenu } = await import('../../src/AccountMenu')
 const user = { uid: 'u1', displayName: 'Ada Lovelace', email: 'ada@example.com' } as User
-const triggerName = 'Account menu for ada@example.com'
+// The full button is named by its visible name and email; the avatar-only compact one by its label.
+const triggerNames = { full: 'Ada Lovelace ada@example.com', compact: 'Account menu for ada@example.com' }
+const triggerName = triggerNames.full
 
 function renderMenu(compact = false) {
   render(
@@ -59,6 +61,7 @@ describe('the account menu in the sidebar', () => {
   it.each([false, true])('signs out from the menu (compact: %s)', async (compact) => {
     renderMenu(compact)
     const actor = userEvent.setup()
+    const triggerName = compact ? triggerNames.compact : triggerNames.full
 
     await actor.click(screen.getByRole('button', { name: triggerName }))
     const trigger = screen.getByRole('button', { name: triggerName, hidden: true })

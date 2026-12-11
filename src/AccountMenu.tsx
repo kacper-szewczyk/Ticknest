@@ -52,7 +52,6 @@ export function AccountMenu({ user, compact = false }: { user: User; compact?: b
   const close = () => setAnchor(null)
 
   const triggerProps = {
-    'aria-label': t('shell.accountMenu', { account }),
     'aria-haspopup': 'menu' as const,
     'aria-expanded': open,
     'aria-controls': open ? menuId : undefined,
@@ -62,7 +61,12 @@ export function AccountMenu({ user, compact = false }: { user: User; compact?: b
 
   const trigger = compact ? (
     <Tooltip title={account} placement="right">
-      <ButtonBase {...triggerProps} sx={{ borderRadius: '50%', p: 0.5, ...hoverSx }}>
+      {/* Only the avatar shows here, so the button needs a label; the full button is named by its visible text. */}
+      <ButtonBase
+        {...triggerProps}
+        aria-label={t('shell.accountMenu', { account })}
+        sx={{ borderRadius: '50%', p: 0.5, ...hoverSx }}
+      >
         <Avatar name={user.displayName || user.email} />
       </ButtonBase>
     </Tooltip>
