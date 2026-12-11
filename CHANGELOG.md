@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.69.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.68.0...ticknest-v1.69.0) (2026-12-11)
+
+
+### Features
+
+* move "Install app" and "Sign out" into an account menu on the sidebar profile ([#421](https://github.com/kacper-szewczyk/Ticknest/issues/421)) ([cb487bd](https://github.com/kacper-szewczyk/Ticknest/commit/cb487bd1225beea1812b9baccd070657a0f175cd)), closes [#415](https://github.com/kacper-szewczyk/Ticknest/issues/415)
+
 ## [1.68.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.67.0...ticknest-v1.68.0) (2026-12-11)
 
 
