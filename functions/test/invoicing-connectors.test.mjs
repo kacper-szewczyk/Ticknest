@@ -52,6 +52,7 @@ const fake = { invoices: [], corrections: [], nextId: 1 }
 const fakeServer = jsonServer((request, path, body, send) => {
   if (request.headers['x-api-key'] !== FAKE_KEY) return send(401, { messages: [] })
   if (request.method === 'GET' && path === '/account') return send(200, { name: 'Test account' })
+  if (request.method === 'GET' && path === '/exemptions') return send(200, [{ id: '7', label: 'art. 113 ust. 1' }])
   if (request.method === 'POST' && path === '/invoices') {
     fake.invoices.push(body)
     const id = `inv-${fake.nextId++}`
@@ -222,6 +223,14 @@ test('the owner sees each tool with its fields, and never a stored value', async
     byId.fakturownia.credentialFields.map((field) => field.id),
     ['subdomain', 'apiToken'],
   )
+  assert.equal(byId.fakturownia.sendToKsef, false)
+  assert.deepEqual(
+    byId.infakt.credentialFields.map((field) => field.id),
+    ['apiKey'],
+  )
+  assert.equal(byId.infakt.sendToKsef, true)
+  assert.equal(byId.infakt.exemptions, true)
+  assert.equal(byId.infakt.corrections, false)
   assert.equal(byId.fake.name, 'Test invoicing')
   assert.equal(byId.fake.corrections, true)
 
@@ -264,6 +273,8 @@ test('an invoice goes to the connected tool and remembers it', async () => {
   assert.equal(sent.kind, 'vat')
   assert.equal(sent.sellDay, '2026-05-31')
   assert.equal(sent.taxRate, '23')
+  assert.equal(sent.exemptionId, null)
+  assert.equal(sent.sendToKsef, false)
   assert.equal(sent.buyer.billing.legalName, 'Acme Sp. z o.o.')
   assert.deepEqual(sent.lines, [
     { name: 'Website', quantityHundredths: 300, priceNetMinor: 10000, totalNetMinor: 30000 },
@@ -333,6 +344,36 @@ test('an invoice takes the number the owner chose, unless another invoice of its
   assert.equal(fake.invoices.at(-2).number, null)
 })
 
+test('an exempt invoice needs a reason from the tool, and goes to KSeF only on request', async () => {
+  const listed = await call(owner, 'listInvoicingExemptions', {})
+  assert.equal(listed.ok, true, JSON.stringify(listed))
+  assert.deepEqual(listed.exemptions, [{ id: '7', label: 'art. 113 ust. 1' }])
+
+  await writeEntry('e4', { startHour: 72, hours: 1 })
+  await waitFor(rateOf('e4'), (data) => data?.amountMinor > 0, 'e4')
+  const draft = invoiceDraft({ taxRate: 'zw' })
+  const preview = await call(owner, 'previewInvoice', draft)
+  assert.deepEqual(preview.entryIds, ['e4'])
+  const create = (options) => call(owner, 'createInvoice', { ...draft, entryIds: preview.entryIds, ...options })
+
+  const noReason = await create({})
+  assert.equal(noReason.status, 'INVALID_ARGUMENT')
+  assert.equal(noReason.details.reason, 'exemptionRequired')
+  assert.equal((await create({ exemptionId: '7', sendToKsef: 'yes' })).status, 'INVALID_ARGUMENT')
+  assert.equal((await create({ exemptionId: '../7' })).status, 'INVALID_ARGUMENT')
+  assert.equal(await invoicedOf('e4')(), undefined)
+
+  const created = await create({ exemptionId: '7', sendToKsef: true })
+  assert.equal(created.ok, true, JSON.stringify(created))
+  const sent = fake.invoices.at(-1)
+  assert.equal(sent.taxRate, 'zw')
+  assert.equal(sent.exemptionId, '7')
+  assert.equal(sent.sendToKsef, true)
+  const invoice = await invoiceOf(created.invoiceId)
+  assert.equal(invoice.exemptionId, '7')
+  assert.equal(invoice.sendToKsef, true)
+})
+
 test('after switching tools, entries billed in the first one are not billed again', async () => {
   assert.equal((await disconnect('fake')).ok, true)
   assert.equal((await workspaceRef.collection('integrationSecrets').doc('fake').get()).exists, false)
@@ -342,7 +383,11 @@ test('after switching tools, entries billed in the first one are not billed agai
 
   const preview = await call(owner, 'previewInvoice', invoiceDraft())
   assert.deepEqual(preview.entryIds, [])
-  assert.equal(preview.skipped.invoiced, 3)
+  assert.equal(preview.skipped.invoiced, 4)
+
+  // Fakturownia sends invoices to KSeF by its own settings, so it cannot be asked to.
+  const ksef = await call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: [], sendToKsef: true })
+  assert.equal(ksef.details.reason, 'notSupported')
 
   // The invoices of the first tool stay, but only that tool can refresh or correct them.
   const [invoiceDoc] = (await workspaceRef.collection('invoices').where('kind', '==', 'vat').get()).docs

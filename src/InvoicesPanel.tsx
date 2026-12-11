@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
+import FormControlLabel from '@mui/material/FormControlLabel'
 import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
@@ -21,6 +23,7 @@ import { formatMoney } from './lib/amounts'
 import { downloadBillableSummary } from './lib/billableSummaryExport'
 import {
   continuedInvoiceNumber,
+  type ExemptionReason,
   type InvoiceDraft,
   type InvoiceKind,
   type InvoicePreview,
@@ -35,6 +38,7 @@ import {
   invoiceUrl,
   invoicingErrorMessage,
   listInvoicingConnectors,
+  listInvoicingExemptions,
   previewInvoice,
   refreshInvoice,
   subscribeToInvoicingConnection,
@@ -166,6 +170,10 @@ function CreateInvoiceForm({
   // The issue day the Functions use, in the browser's time zone like the draft's.
   const [today] = useState(() => localDayString(new Date()))
   const [typedNumbers, setTypedNumbers] = useState<Partial<Record<InvoiceKind, string>>>({})
+  // The reasons for a VAT exemption the tool offers, loaded when the owner picks the `zw` rate.
+  const [exemptions, setExemptions] = useState<ExemptionReason[] | null>(null)
+  const [exemptionId, setExemptionId] = useState('')
+  const [sendToKsef, setSendToKsef] = useState(false)
   const [preview, setPreview] = useState<{ key: string; draft: InvoiceDraft; result: InvoicePreview } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -184,6 +192,11 @@ function CreateInvoiceForm({
     singleLineName: singleLineName.trim(),
     noProjectName: t('invoices.create.noProject'),
   }
+  const needsExemption = connector.exemptions && taxRate === 'zw'
+  // With one reason to choose from, it is chosen.
+  const chosenExemption = exemptionId || (exemptions?.length === 1 ? exemptions[0].id : '')
+  // KSeF only takes VAT invoices; a proforma is not one.
+  const canSendToKsef = connector.sendToKsef && kind === 'vat'
   const continued = continuedInvoiceNumber(invoices, connector.id, kind, today)
   const number = typedNumbers[kind] ?? continued?.number ?? ''
   const previousTool = continued
@@ -192,6 +205,18 @@ function CreateInvoiceForm({
     : ''
   const key = JSON.stringify(draft)
   const current = preview?.key === key ? preview.result : null
+
+  useEffect(() => {
+    if (!needsExemption || exemptions !== null) return
+    let active = true
+    listInvoicingExemptions(workspaceId).then(
+      (list) => active && setExemptions(list),
+      (loadError: unknown) => active && setError(invoicingErrorMessage(loadError)),
+    )
+    return () => {
+      active = false
+    }
+  }, [needsExemption, exemptions, workspaceId])
   const canCreate = current !== null && current.missing.length === 0 && current.lines.length > 0 && !!current.currency
 
   function validate(): boolean {
@@ -264,9 +289,17 @@ function CreateInvoiceForm({
       setError(t('invoices.create.numberInvalid'))
       return
     }
+    if (needsExemption && !chosenExemption) {
+      setError(t('invoices.errors.exemptionRequired'))
+      return
+    }
     setPending(true)
     try {
-      const created = await createInvoice(preview.draft, current.entryIds, chosenNumber || null)
+      const created = await createInvoice(preview.draft, current.entryIds, {
+        number: chosenNumber || null,
+        exemptionId: needsExemption ? chosenExemption : null,
+        sendToKsef: canSendToKsef && sendToKsef,
+      })
       setPreview(null)
       setTypedNumbers((typed) => ({ ...typed, [preview.draft.kind]: undefined }))
       setNotice(t('invoices.create.created', { number: created.number, connector: connector.name }))
@@ -324,6 +357,28 @@ function CreateInvoiceForm({
           onChange={(event) => setRange((value) => ({ ...value, endDay: event.target.value }))}
           slotProps={{ inputLabel: { shrink: true } }}
         />
+        {needsExemption && (
+          <SelectField
+            label={t('invoices.create.exemption')}
+            value={chosenExemption}
+            onChange={(event) => setExemptionId(event.target.value)}
+            disabled={exemptions === null}
+            required
+            helperText={
+              exemptions?.length === 0
+                ? t('invoices.create.exemptionNone', { connector: connector.name })
+                : t('invoices.create.exemptionHelp', { connector: connector.name })
+            }
+            sx={{ gridColumn: '1 / -1' }}
+          >
+            <option value="">{t('invoices.create.chooseExemption')}</option>
+            {(exemptions ?? []).map((exemption) => (
+              <option key={exemption.id} value={exemption.id}>
+                {exemption.label}
+              </option>
+            ))}
+          </SelectField>
+        )}
       </Box>
       <Typography variant="body2" component="p" sx={{ mt: 2, mb: 0.5 }} id="invoice-kind-label">
         {t('invoices.create.kind')}
@@ -360,6 +415,26 @@ function CreateInvoiceForm({
         sx={{ mt: 2, display: 'flex', maxWidth: 460 }}
         slotProps={{ htmlInput: { maxLength: MAX_INVOICE_NUMBER_LENGTH, 'data-testid': 'invoice-number' } }}
       />
+      {canSendToKsef && (
+        <Box sx={{ mt: 1 }}>
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={sendToKsef}
+                onChange={(event) => setSendToKsef(event.target.checked)}
+                slotProps={{ input: { 'aria-describedby': 'invoice-ksef-help' } }}
+              />
+            }
+            label={t('invoices.create.sendToKsef')}
+          />
+          <Typography id="invoice-ksef-help" variant="body2" color="text.secondary">
+            {t(sendToKsef ? 'invoices.create.sendToKsefOn' : 'invoices.create.sendToKsefOff', {
+              connector: connector.name,
+            })}
+          </Typography>
+        </Box>
+      )}
       <Typography variant="body2" component="p" sx={{ mt: 2, mb: 0.5 }} id="invoice-grouping-label">
         {t('invoices.create.grouping')}
       </Typography>
