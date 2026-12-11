@@ -1180,6 +1180,14 @@
       "proformaHelp": "Las proformas no se pueden rectificar desde Tickness. Ignora los cambios o cambia la proforma en {{connector}}.",
       "reason": "Motivo de la rectificación",
       "reasonRequired": "Escribe un motivo para la rectificación.",
+      "reasonKind": "Tipo de rectificación",
+      "reasonKinds": {
+        "mistake": "Corrige un error de la factura, como horas mal registradas",
+        "other": "Otro motivo, como un descuento acordado después"
+      },
+      "sendToKsef": "Enviar a KSeF ahora",
+      "sendToKsefOff": "{{connector}} guarda la rectificación como borrador, para que la revises y la envíes tú a KSeF.",
+      "sendToKsefOn": "{{connector}} envía la rectificación a KSeF en cuanto la crea. Su estado en KSeF aparece en la lista de facturas.",
       "createCorrection": "Crear rectificativa",
       "correct": "Crear factura rectificativa",
       "defaultReason": "Cambio en las horas trabajadas",
@@ -1204,6 +1212,7 @@
       "noChanges": "Ninguna entrada de esta factura ha cambiado.",
       "numberTaken": "Otra factura ya tiene este número. Elige otro.",
       "exemptionRequired": "Elige el motivo de la exención de IVA.",
+      "correctionReasonKindRequired": "Elige el tipo de rectificación.",
       "unknownConnector": "Elige un servicio de facturación.",
       "otherConnected": "Desconecta {{connector}} antes de conectar otro servicio de facturación.",
       "notSupported": "{{connector}} no puede crear este documento.",

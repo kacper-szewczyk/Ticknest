@@ -230,7 +230,9 @@ test('the owner sees each tool with its fields, and never a stored value', async
   )
   assert.equal(byId.infakt.sendToKsef, true)
   assert.equal(byId.infakt.exemptions, true)
-  assert.equal(byId.infakt.corrections, false)
+  assert.equal(byId.infakt.corrections, true)
+  assert.equal(byId.infakt.correctionReasonKinds, true)
+  assert.equal(byId.fakturownia.correctionReasonKinds, false)
   assert.equal(byId.fake.name, 'Test invoicing')
   assert.equal(byId.fake.corrections, true)
 
@@ -300,15 +302,23 @@ test("a correction goes to the invoice's tool with only the changed lines", asyn
     .update({ endAt: Timestamp.fromMillis(BASE + HOUR) })
   await waitFor(invoicedOf('e1'), (data) => data?.status === 'changed', 'e1 change')
 
-  const corrected = await call(owner, 'correctInvoice', {
-    invoiceId: invoiceDoc.id,
-    reason: 'Fewer hours',
-    timezone: 'UTC',
-  })
+  const correct = (options) =>
+    call(owner, 'correctInvoice', { invoiceId: invoiceDoc.id, reason: 'Fewer hours', timezone: 'UTC', ...options })
+  // A tool with kinds of reasons needs one, and only a known one.
+  const sentBefore = fake.corrections.length
+  const noKind = await correct({})
+  assert.equal(noKind.details?.reason, 'correctionReasonKindRequired', JSON.stringify(noKind))
+  const badKind = await correct({ reasonKind: 'refund' })
+  assert.equal(badKind.status, 'INVALID_ARGUMENT')
+  assert.equal(fake.corrections.length, sentBefore)
+
+  const corrected = await correct({ reasonKind: 'mistake', sendToKsef: true })
   assert.equal(corrected.ok, true, JSON.stringify(corrected))
   const sent = fake.corrections.at(-1)
   assert.equal(sent.externalId, invoiceDoc.data().externalId)
   assert.equal(sent.reason, 'Fewer hours')
+  assert.equal(sent.reasonKind, 'mistake')
+  assert.equal(sent.sendToKsef, true)
   assert.deepEqual(
     sent.lines.map((line) => [line.before.name, line.before.quantityHundredths, line.after.quantityHundredths]),
     [['Website', 300, 200]],
@@ -316,6 +326,8 @@ test("a correction goes to the invoice's tool with only the changed lines", asyn
   const correction = await invoiceOf(corrected.correction.invoiceId)
   assert.equal(correction.provider, 'fake')
   assert.equal(correction.kind, 'correction')
+  assert.equal(correction.reasonKind, 'mistake')
+  assert.equal(correction.sendToKsef, true)
 })
 
 test('an invoice takes the number the owner chose, unless another invoice of its kind has it', async () => {

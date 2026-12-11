@@ -51,10 +51,12 @@ import { ratedEntry } from '../rates/entryRates'
 import {
   type ConnectionSummary,
   type ConnectorLine,
+  type CorrectionReasonKind,
   type Credentials,
   type ExemptionReason,
   type ExternalId,
   type InvoicingConnector,
+  type RecordKind,
   type RemoteInvoice,
   CredentialsError,
   findConnector,
@@ -86,6 +88,7 @@ export type InvoicingErrorCode =
   | 'noChanges'
   | 'numberTaken'
   | 'exemptionRequired'
+  | 'correctionReasonKindRequired'
 
 export class InvoicingError extends Error {
   constructor(
@@ -125,6 +128,11 @@ function readConnection(secret: DocumentSnapshot): Connection | null {
 }
 
 /** The tool a stored invoice went to. */
+/** What an invoice record is; records written before kinds were stored are VAT invoices. */
+export function recordKind(invoice: DocumentData): RecordKind {
+  return invoice.kind === 'proforma' || invoice.kind === 'correction' ? invoice.kind : 'vat'
+}
+
 export function invoiceProvider(invoice: DocumentData): string {
   return typeof invoice.provider === 'string' && invoice.provider ? invoice.provider : LEGACY_PROVIDER
 }
@@ -440,6 +448,16 @@ export type InvoiceOptions = {
 
 const NO_OPTIONS: InvoiceOptions = { number: null, exemptionId: null, sendToKsef: false }
 
+/** The owner's choices for a correction, beyond the reason in their own words. */
+export type CorrectionOptions = {
+  /** The kind of reason, for a tool with `correctionReasonKinds`; required there, refused elsewhere. */
+  reasonKind: CorrectionReasonKind | null
+  /** Send the correction to KSeF as soon as the tool creates it, for a tool with `sendToKsef`. */
+  sendToKsef: boolean
+}
+
+const NO_CORRECTION_OPTIONS: CorrectionOptions = { reasonKind: null, sendToKsef: false }
+
 /**
  * Creates the invoice in the connected tool and records it. `expectedEntryIds` are the entries the owner saw in the
  * preview; if the entries changed since, nothing is created, so the invoice always matches what was previewed. A
@@ -590,7 +608,7 @@ export async function refreshInvoice(
     throw new InvoicingError('invoiceNotFound')
   }
   const { connector, credentials } = await readConnectionOf(workspaceRef, invoiceProvider(invoice))
-  const remote = await connector.getInvoice(credentials, externalId)
+  const remote = await connector.getInvoice(credentials, externalId, recordKind(invoice))
   await invoiceRef.update({
     number: remote.number,
     govStatus: remote.govStatus,
@@ -716,7 +734,9 @@ export async function correctInvoice(
   reason: string,
   issueDay: string,
   uid: string,
+  options: CorrectionOptions = NO_CORRECTION_OPTIONS,
 ): Promise<CreatedInvoice | null> {
+  const { reasonKind, sendToKsef } = options
   const invoiceRef = workspaceRef.collection('invoices').doc(invoiceId)
   const stored = (await invoiceRef.get()).data()
   if (!stored) throw new InvoicingError('invoiceNotFound')
@@ -731,7 +751,17 @@ export async function correctInvoice(
     ) {
       throw new InvoicingError('notCorrectable')
     }
-    if (!connector.corrections || !connector.createCorrection) throw new InvoicingError('notSupported', [], connector)
+    if (
+      !connector.corrections ||
+      !connector.createCorrection ||
+      (sendToKsef && !connector.sendToKsef) ||
+      (reasonKind !== null && !connector.correctionReasonKinds)
+    ) {
+      throw new InvoicingError('notSupported', [], connector)
+    }
+    if (connector.correctionReasonKinds && reasonKind === null) {
+      throw new InvoicingError('correctionReasonKindRequired', [], connector)
+    }
     const changed = await workspaceRef
       .collection('invoicedEntries')
       .where('invoiceId', '==', invoiceId)
@@ -775,9 +805,11 @@ export async function correctInvoice(
       created = await connector.createCorrection(credentials, {
         externalId,
         reason,
+        reasonKind,
         issueDay,
         currency: invoice.currency as string,
         taxRate: tax,
+        sendToKsef,
         lines: changedLines.map(({ before, after }) => ({
           before: connectorLine(before),
           after: connectorLine(after),
@@ -794,6 +826,8 @@ export async function correctInvoice(
         correctsInvoiceId: invoiceId,
         correctsNumber: invoice.number ?? null,
         reason,
+        ...(connector.correctionReasonKinds ? { reasonKind } : {}),
+        ...(connector.sendToKsef ? { sendToKsef } : {}),
         clientId: invoice.clientId,
         clientName: invoice.clientName,
         startDay: invoice.startDay,

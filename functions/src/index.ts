@@ -55,8 +55,16 @@ import {
   isInvoiceNumber,
   isInvoiceTaxRate,
 } from '../../shared/invoicing'
-import { CONNECTORS, ConnectorError, CredentialsError, describeConnector } from './invoicing/connectors'
 import {
+  CONNECTORS,
+  CORRECTION_REASON_KINDS,
+  type CorrectionReasonKind,
+  ConnectorError,
+  CredentialsError,
+  describeConnector,
+} from './invoicing/connectors'
+import {
+  type CorrectionOptions,
   type InvoiceOptions,
   type InvoiceRequest,
   InvoicingError,
@@ -1557,6 +1565,7 @@ const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCod
   noChanges: ['failed-precondition', 'No entries of this invoice changed.'],
   numberTaken: ['already-exists', 'Another invoice already has this number. Choose another one.'],
   exemptionRequired: ['invalid-argument', 'Choose the reason for the VAT exemption.'],
+  correctionReasonKindRequired: ['invalid-argument', 'Choose whether the correction fixes a mistake.'],
 }
 
 const CONNECTOR_ERROR_MESSAGES: Record<ConnectorError['kind'], [CallableErrorCode, string]> = {
@@ -1655,6 +1664,16 @@ function getInvoiceOptions(data: CallableData): InvoiceOptions {
   return { number: noNumber ? null : (number as string), exemptionId, sendToKsef }
 }
 
+function getCorrectionOptions(data: CallableData): CorrectionOptions {
+  const reasonKind = data.reasonKind ?? null
+  if (reasonKind !== null && !CORRECTION_REASON_KINDS.includes(reasonKind as CorrectionReasonKind)) {
+    throw appError('invalid-argument', 'invalidField', { field: 'reasonKind' })
+  }
+  const sendToKsef = data.sendToKsef ?? false
+  if (typeof sendToKsef !== 'boolean') throw appError('invalid-argument', 'invalidField', { field: 'sendToKsef' })
+  return { reasonKind: reasonKind as CorrectionReasonKind | null, sendToKsef }
+}
+
 function getConnectorId(data: CallableData): string {
   const connectorId = data.connectorId
   if (typeof connectorId !== 'string' || !/^[a-z0-9-]{1,40}$/.test(connectorId)) {
@@ -1708,9 +1727,10 @@ async function correctHandler(request: CallableRequest<unknown>) {
   const { user, data, workspaceRef } = await requireInvoicingOwner(request)
   const invoiceId = getDocumentId(data, 'invoiceId')
   const reason = getRequiredText(data, 'reason', 500)
+  const options = getCorrectionOptions(data)
   const issueDay = zonedDay(Date.now(), getTimeZone(data))
   const correction = await invoicingErrors(() =>
-    runCorrectInvoice(db, workspaceRef, invoiceId, reason, issueDay, user.uid),
+    runCorrectInvoice(db, workspaceRef, invoiceId, reason, issueDay, user.uid, options),
   )
   return { correction }
 }

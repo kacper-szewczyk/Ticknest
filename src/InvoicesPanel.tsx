@@ -5,6 +5,8 @@ import Checkbox from '@mui/material/Checkbox'
 import Chip from '@mui/material/Chip'
 import FormControlLabel from '@mui/material/FormControlLabel'
 import Link from '@mui/material/Link'
+import Radio from '@mui/material/Radio'
+import RadioGroup from '@mui/material/RadioGroup'
 import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
@@ -22,6 +24,8 @@ import { readableError } from './lib/errors'
 import { formatMoney } from './lib/amounts'
 import { downloadBillableSummary } from './lib/billableSummaryExport'
 import {
+  CORRECTION_REASON_KINDS,
+  type CorrectionReasonKind,
   continuedInvoiceNumber,
   type ExemptionReason,
   type InvoiceDraft,
@@ -531,6 +535,102 @@ function CreateInvoiceForm({
   )
 }
 
+/** The correction the owner is filling in, for one invoice. */
+type Correcting = { id: string; reason: string; reasonKind: CorrectionReasonKind | null; sendToKsef: boolean }
+
+/**
+ * The owner's reason for a correction, in their own words and, for a tool that asks for it, as a kind of reason; and,
+ * for a tool that can do it, whether the tool sends the correction to KSeF at once.
+ */
+function CorrectionForm({
+  invoiceId,
+  connector,
+  value,
+  onChange,
+  onSubmit,
+  onCancel,
+  pending,
+}: {
+  invoiceId: string
+  connector: InvoicingConnector | undefined
+  value: Correcting
+  onChange: (value: Correcting) => void
+  onSubmit: () => void
+  onCancel: () => void
+  pending: boolean
+}) {
+  const { t } = useTranslation()
+  const kindLabelId = `correction-kind-${invoiceId}`
+  const ksefHelpId = `correction-ksef-help-${invoiceId}`
+  return (
+    <Box sx={{ mt: 1.5 }}>
+      <TextField
+        size="small"
+        label={t('invoices.changes.reason')}
+        value={value.reason}
+        onChange={(event) => onChange({ ...value, reason: event.target.value })}
+        slotProps={{ htmlInput: { maxLength: 500 } }}
+        sx={{ display: 'flex', maxWidth: 560 }}
+      />
+      {connector?.correctionReasonKinds && (
+        <Box sx={{ mt: 1.5 }}>
+          <Typography variant="body2" component="p" id={kindLabelId}>
+            {t('invoices.changes.reasonKind')}
+          </Typography>
+          <RadioGroup
+            name={kindLabelId}
+            value={value.reasonKind ?? ''}
+            onChange={(event) =>
+              onChange({
+                ...value,
+                reasonKind: CORRECTION_REASON_KINDS.find((kind) => kind === event.target.value) ?? null,
+              })
+            }
+            aria-labelledby={kindLabelId}
+          >
+            {CORRECTION_REASON_KINDS.map((kind) => (
+              <FormControlLabel
+                key={kind}
+                value={kind}
+                control={<Radio size="small" />}
+                label={t(`invoices.changes.reasonKinds.${kind}`)}
+              />
+            ))}
+          </RadioGroup>
+        </Box>
+      )}
+      {connector?.sendToKsef && (
+        <Box sx={{ mt: 1 }}>
+          <FormControlLabel
+            control={
+              <Checkbox
+                size="small"
+                checked={value.sendToKsef}
+                onChange={(event) => onChange({ ...value, sendToKsef: event.target.checked })}
+                slotProps={{ input: { 'aria-describedby': ksefHelpId } }}
+              />
+            }
+            label={t('invoices.changes.sendToKsef')}
+          />
+          <Typography id={ksefHelpId} variant="body2" color="text.secondary">
+            {t(value.sendToKsef ? 'invoices.changes.sendToKsefOn' : 'invoices.changes.sendToKsefOff', {
+              connector: connector.name,
+            })}
+          </Typography>
+        </Box>
+      )}
+      <Stack direction="row" spacing={1.5} sx={{ mt: 1.5 }}>
+        <Button variant="contained" onClick={onSubmit} disabled={pending}>
+          {t('invoices.changes.createCorrection')}
+        </Button>
+        <Button onClick={onCancel} disabled={pending}>
+          {t('common.cancel')}
+        </Button>
+      </Stack>
+    </Box>
+  )
+}
+
 function InvoiceList({
   workspaceId,
   invoices,
@@ -545,7 +645,7 @@ function InvoiceList({
   const { t } = useTranslation()
   const language = useAppLanguage()
   const [pendingId, setPendingId] = useState('')
-  const [correcting, setCorrecting] = useState<{ id: string; reason: string } | null>(null)
+  const [correcting, setCorrecting] = useState<Correcting | null>(null)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
 
@@ -564,14 +664,23 @@ function InvoiceList({
 
   const toolName = (provider: string) => connectors.find((connector) => connector.id === provider)?.name ?? provider
 
-  function submitCorrection(invoice: InvoiceRecord) {
+  function submitCorrection(invoice: InvoiceRecord, connector: InvoicingConnector | undefined) {
     const reason = correcting?.reason.trim() ?? ''
     if (!reason) {
       setError(t('invoices.changes.reasonRequired'))
       return
     }
+    const reasonKind = connector?.correctionReasonKinds ? (correcting?.reasonKind ?? null) : null
+    if (connector?.correctionReasonKinds && !reasonKind) {
+      setError(t('invoices.errors.correctionReasonKindRequired'))
+      return
+    }
+    const sendToKsef = Boolean(connector?.sendToKsef && correcting?.sendToKsef)
     void act(invoice.id, async () => {
-      const correction = await correctInvoice(workspaceId, invoice.id, reason, browserTimeZone())
+      const correction = await correctInvoice(workspaceId, invoice.id, reason, browserTimeZone(), {
+        reasonKind,
+        sendToKsef,
+      })
       setCorrecting(null)
       return correction
         ? t('invoices.changes.corrected', { number: correction.number, connector: toolName(correction.provider) })
@@ -655,33 +764,29 @@ function InvoiceList({
                     : t('invoices.changes.proformaHelp', { connector: invoiceTool })}
                 </Typography>
                 {correcting?.id === invoice.id ? (
-                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5} sx={{ mt: 1.5 }}>
-                    <TextField
-                      size="small"
-                      label={t('invoices.changes.reason')}
-                      value={correcting.reason}
-                      onChange={(event) => setCorrecting({ id: invoice.id, reason: event.target.value })}
-                      slotProps={{ htmlInput: { maxLength: 500 } }}
-                      sx={{ flex: 1 }}
-                    />
-                    <Button
-                      variant="contained"
-                      onClick={() => submitCorrection(invoice)}
-                      disabled={pendingId === invoice.id}
-                    >
-                      {t('invoices.changes.createCorrection')}
-                    </Button>
-                    <Button onClick={() => setCorrecting(null)} disabled={pendingId === invoice.id}>
-                      {t('common.cancel')}
-                    </Button>
-                  </Stack>
+                  <CorrectionForm
+                    invoiceId={invoice.id}
+                    connector={connector}
+                    value={correcting}
+                    onChange={setCorrecting}
+                    onSubmit={() => submitCorrection(invoice, connector)}
+                    onCancel={() => setCorrecting(null)}
+                    pending={pendingId === invoice.id}
+                  />
                 ) : (
                   <Stack direction="row" spacing={1} sx={{ mt: 1.5 }}>
                     {invoice.kind === 'vat' && toolConnected && connector?.corrections && (
                       <Button
                         size="small"
                         variant="outlined"
-                        onClick={() => setCorrecting({ id: invoice.id, reason: t('invoices.changes.defaultReason') })}
+                        onClick={() =>
+                          setCorrecting({
+                            id: invoice.id,
+                            reason: t('invoices.changes.defaultReason'),
+                            reasonKind: null,
+                            sendToKsef: false,
+                          })
+                        }
                         disabled={pendingId === invoice.id}
                       >
                         {t('invoices.changes.correct')}

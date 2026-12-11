@@ -1,7 +1,8 @@
 // The inFakt connector (https://docs.infakt.pl, API v3). Only Cloud Functions call it, with the account's API key in
 // the X-inFakt-ApiKey header, so the key never reaches a browser. The key needs the `api:invoices:read` and
 // `api:invoices:write` scopes. inFakt creates every invoice as a draft; the owner can ask it to send the invoice to
-// KSeF at once (`send_to_ksef`). Correction invoices are not supported yet.
+// KSeF at once (`send_to_ksef`). Corrections of VAT invoices are separate documents (`/corrective_invoices`), created
+// as drafts in the same way.
 
 import { type ClientBilling, type PersonBillingDetails, missingInvoiceFields } from '../../../../shared/clientBilling'
 import { type InvoiceTaxRate, lineGrossMinor } from '../../../../shared/invoicing'
@@ -12,7 +13,9 @@ import {
   type ExemptionReason,
   type ExternalId,
   type InvoicingConnector,
+  type NewCorrection,
   type NewInvoice,
+  type RecordKind,
   type RemoteInvoice,
   ConnectorError,
   CredentialsError,
@@ -95,6 +98,58 @@ export function infaktInvoice(invoice: NewInvoice): Record<string, unknown> {
     ...(invoice.taxRate === 'zw' && invoice.exemptionId ? { vat_exemption_reason: Number(invoice.exemptionId) } : {}),
     ...infaktClient(invoice.buyer.clientName, invoice.buyer.billing, invoice.buyer.person),
     services: invoice.lines.map((line) => infaktService(line, invoice.taxRate)),
+  }
+}
+
+/** What a correction needs of the corrected invoice, as inFakt stored it. */
+export type InfaktCorrected = {
+  uuid: string
+  number: string
+  invoiceDate: string
+  clientId: number | null
+  exemptionReason: number | null
+}
+
+/** Reads the corrected invoice from `GET /invoices/{id}.json`. */
+export function readCorrected(value: unknown): InfaktCorrected {
+  const data = (value ?? {}) as Record<string, unknown>
+  const { uuid, number, invoice_date: invoiceDate, client_id: clientId, vat_exemption_reason: reason } = data
+  if (typeof uuid !== 'string' || typeof number !== 'string' || typeof invoiceDate !== 'string') {
+    throw new ConnectorError(NAME, 'unexpected', 200)
+  }
+  return {
+    uuid,
+    number,
+    invoiceDate,
+    clientId: typeof clientId === 'number' ? clientId : null,
+    exemptionReason: typeof reason === 'number' ? reason : null,
+  }
+}
+
+/**
+ * The `corrective_invoice` object of `POST /corrective_invoices.json`. Each changed line goes in twice with a shared
+ * `group`: as on the corrected invoice (`correction: false`) and as corrected (`correction: true`). The buyer is the
+ * corrected invoice's client, by `client_id`, so inFakt copies it as it stored it even if the client's billing details
+ * changed since. The owner's reason in their own words goes in `notes`, which inFakt prints on the correction.
+ */
+export function infaktCorrection(correction: NewCorrection, corrected: InfaktCorrected): Record<string, unknown> {
+  return {
+    corrected_invoice_uuid: corrected.uuid,
+    corrected_invoice_number: corrected.number,
+    corrected_invoice_date: corrected.invoiceDate,
+    correction_reason: correction.reasonKind ?? 'mistake',
+    notes: correction.reason,
+    invoice_date: correction.issueDay,
+    currency: correction.currency,
+    sale_type: 'service',
+    ...(corrected.clientId === null ? {} : { client_id: corrected.clientId }),
+    ...(correction.taxRate === 'zw' && corrected.exemptionReason !== null
+      ? { vat_exemption_reason: corrected.exemptionReason }
+      : {}),
+    services: correction.lines.flatMap(({ before, after }, index) => [
+      { ...infaktService(before, correction.taxRate), group: index + 1, correction: false },
+      { ...infaktService(after, correction.taxRate), group: index + 1, correction: true },
+    ]),
   }
 }
 
@@ -188,13 +243,21 @@ export function readExemptions(value: unknown): ExemptionReason[] {
   })
 }
 
+/** inFakt's numeric ID of an invoice. Anything else is refused before it can reach a URL. */
+function infaktId(externalId: ExternalId): number {
+  const id = Number(externalId)
+  if (!Number.isSafeInteger(id)) throw new ConnectorError(NAME, 'notFound', 0)
+  return id
+}
+
 export const infakt: InvoicingConnector = {
   id: 'infakt',
   name: NAME,
   credentialFields: [{ id: 'apiKey', secret: true, maxLength: 200 }],
   kinds: ['vat', 'proforma'],
   taxRates: ['23', '8', '5', '0', 'zw', 'np'],
-  corrections: false,
+  corrections: true,
+  correctionReasonKinds: true,
   sendToKsef: true,
   exemptions: true,
 
@@ -225,10 +288,21 @@ export const infakt: InvoicingConnector = {
     return readInfaktInvoice(created)
   },
 
-  async getInvoice(credentials: Credentials, externalId: ExternalId) {
-    const id = Number(externalId)
-    if (!Number.isSafeInteger(id)) throw new ConnectorError(NAME, 'notFound', 0)
-    return readInfaktInvoice(await request(credentials.apiKey, 'GET', `/invoices/${id}.json`))
+  async getInvoice(credentials: Credentials, externalId: ExternalId, kind: RecordKind) {
+    // inFakt answers 404 for a correction under /invoices.
+    const collection = kind === 'correction' ? 'corrective_invoices' : 'invoices'
+    return readInfaktInvoice(await request(credentials.apiKey, 'GET', `/${collection}/${infaktId(externalId)}.json`))
+  },
+
+  async createCorrection(credentials, correction) {
+    const corrected = readCorrected(
+      await request(credentials.apiKey, 'GET', `/invoices/${infaktId(correction.externalId)}.json`),
+    )
+    const query = correction.sendToKsef ? '?send_to_ksef=true' : ''
+    const created = await request(credentials.apiKey, 'POST', `/corrective_invoices.json${query}`, {
+      corrective_invoice: infaktCorrection(correction, corrected),
+    })
+    return readInfaktInvoice(created)
   },
 
   async listExemptions(credentials) {
