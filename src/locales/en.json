@@ -1151,6 +1151,14 @@
       "proformaHelp": "Proformas cannot be corrected from Tickness. Ignore the changes, or change the proforma in {{connector}}.",
       "reason": "Correction reason",
       "reasonRequired": "Enter a reason for the correction.",
+      "reasonKind": "Kind of correction",
+      "reasonKinds": {
+        "mistake": "Fixes a mistake on the invoice, such as hours recorded wrongly",
+        "other": "Another reason, such as a discount agreed later"
+      },
+      "sendToKsef": "Send to KSeF now",
+      "sendToKsefOff": "{{connector}} keeps the correction as a draft, for you to check and send to KSeF yourself.",
+      "sendToKsefOn": "{{connector}} sends the correction to KSeF as soon as it is created. Its KSeF status shows in the invoice list.",
       "createCorrection": "Create correction",
       "correct": "Create correction invoice",
       "defaultReason": "Change in hours worked",
@@ -1174,6 +1182,7 @@
       "noChanges": "No entries of this invoice changed.",
       "numberTaken": "Another invoice already has this number. Choose another one.",
       "exemptionRequired": "Choose the reason for the VAT exemption.",
+      "correctionReasonKindRequired": "Choose the kind of correction.",
       "unknownConnector": "Choose an invoicing service.",
       "otherConnected": "Disconnect {{connector}} before connecting another invoicing service.",
       "notSupported": "{{connector}} cannot create this document.",

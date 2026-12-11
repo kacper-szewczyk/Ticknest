@@ -3,14 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
   infakt,
   infaktClient,
+  infaktCorrection,
   infaktCountry,
   infaktInvoice,
   infaktMessages,
   infaktService,
+  readCorrected,
   readExemptions,
   readInfaktInvoice,
 } from '../../functions/src/invoicing/connectors/infakt'
-import { ConnectorError, CredentialsError, type NewInvoice } from '../../functions/src/invoicing/connectors/types'
+import {
+  ConnectorError,
+  CredentialsError,
+  type NewCorrection,
+  type NewInvoice,
+} from '../../functions/src/invoicing/connectors/types'
 
 const company = {
   buyerType: 'company' as const,
@@ -38,6 +45,25 @@ const invoice: NewInvoice = {
   sendToKsef: false,
   buyer: { clientName: 'Acme', billing: company, person: undefined },
   lines: [line],
+}
+
+const correction: NewCorrection = {
+  externalId: 999,
+  reason: 'Change in hours worked',
+  reasonKind: 'mistake',
+  issueDay: '2026-12-15',
+  currency: 'PLN',
+  taxRate: '23',
+  sendToKsef: false,
+  lines: [{ before: line, after: { ...line, quantityHundredths: 950, totalNetMinor: 142500 } }],
+}
+
+const corrected = {
+  uuid: '9bdc76fd-7a02-42ec-a4a3-42bc867b9a9f',
+  number: '1/12/2026',
+  invoiceDate: '2026-12-11',
+  clientId: 1003,
+  exemptionReason: null,
 }
 
 describe('infaktClient', () => {
@@ -119,6 +145,69 @@ describe('infaktInvoice', () => {
     })
     expect(infaktInvoice({ ...invoice, taxRate: 'zw', exemptionId: '12' })).toMatchObject({ vat_exemption_reason: 12 })
     expect(infaktInvoice({ ...invoice, exemptionId: '12' })).not.toHaveProperty('vat_exemption_reason')
+  })
+})
+
+describe('infaktCorrection', () => {
+  it('sends each changed line before and after in one group, the reason kind and the reason as notes', () => {
+    const body = infaktCorrection(correction, corrected)
+    expect(body).toEqual({
+      corrected_invoice_uuid: corrected.uuid,
+      corrected_invoice_number: '1/12/2026',
+      corrected_invoice_date: '2026-12-11',
+      correction_reason: 'mistake',
+      notes: 'Change in hours worked',
+      invoice_date: '2026-12-15',
+      currency: 'PLN',
+      sale_type: 'service',
+      client_id: 1003,
+      services: [
+        { ...infaktService(line, '23'), group: 1, correction: false },
+        {
+          ...infaktService({ ...line, quantityHundredths: 950, totalNetMinor: 142500 }, '23'),
+          group: 1,
+          correction: true,
+        },
+      ],
+    })
+    const [before, after] = body.services as { gross_price: number; quantity: number }[]
+    // The correction's totals are the difference Tickness shows: one hour less at 150.00 net, 23% VAT.
+    expect([before.quantity, after.quantity]).toEqual([10.5, 9.5])
+    expect(after.gross_price - before.gross_price).toBe(-18450)
+  })
+
+  it('numbers the groups per line, keeps the exemption reason at zw and leaves out a missing client', () => {
+    const body = infaktCorrection(
+      {
+        ...correction,
+        reasonKind: 'other',
+        taxRate: 'zw',
+        lines: [correction.lines[0], { before: { ...line, name: 'Design' }, after: { ...line, name: 'Design' } }],
+      },
+      { ...corrected, clientId: null, exemptionReason: 3 },
+    )
+    expect(body).toMatchObject({ correction_reason: 'other', vat_exemption_reason: 3 })
+    expect(body).not.toHaveProperty('client_id')
+    expect((body.services as { group: number }[]).map((service) => service.group)).toEqual([1, 1, 2, 2])
+    expect(infaktCorrection(correction, { ...corrected, exemptionReason: 3 })).not.toHaveProperty(
+      'vat_exemption_reason',
+    )
+  })
+})
+
+describe('readCorrected', () => {
+  it('reads what a correction needs of the corrected invoice', () => {
+    expect(
+      readCorrected({
+        id: 999,
+        uuid: corrected.uuid,
+        number: '1/12/2026',
+        invoice_date: '2026-12-11',
+        client_id: 1003,
+        vat_exemption_reason: null,
+      }),
+    ).toEqual(corrected)
+    expect(() => readCorrected({ id: 999, number: '1/12/2026' })).toThrow(ConnectorError)
   })
 })
 
@@ -263,14 +352,70 @@ describe('infakt connector', () => {
 
   it('reads an invoice back and refuses an ID that is not a number', async () => {
     fetchMock.mockResolvedValueOnce(reply(200, { id: 999, number: '1/12/2026', ksef_data: { status: 'pending' } }))
-    await expect(infakt.getInvoice({ apiKey: 'abcdef0123456789' }, 999)).resolves.toMatchObject({
+    await expect(infakt.getInvoice({ apiKey: 'abcdef0123456789' }, 999, 'vat')).resolves.toMatchObject({
       govStatus: 'pending',
     })
     expect(fetchMock.mock.calls[0][0]).toBe('https://api.infakt.pl/v3/invoices/999.json')
-    await expect(infakt.getInvoice({ apiKey: 'abcdef0123456789' }, '../x')).rejects.toMatchObject({
+    await expect(infakt.getInvoice({ apiKey: 'abcdef0123456789' }, '../x', 'vat')).rejects.toMatchObject({
       kind: 'notFound',
     })
     expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('reads a correction back from the corrective invoices, which /invoices does not serve', async () => {
+    fetchMock.mockResolvedValueOnce(reply(200, { id: 1004, number: '1/KOR/12/2026', ksef_data: null }))
+    await expect(infakt.getInvoice({ apiKey: 'abcdef0123456789' }, 1004, 'correction')).resolves.toMatchObject({
+      externalId: 1004,
+      number: '1/KOR/12/2026',
+    })
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.infakt.pl/v3/corrective_invoices/1004.json')
+  })
+
+  it('creates a correction of the invoice as inFakt stored it, sent to KSeF only on request', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('/invoices/999.json')
+        ? reply(200, {
+            id: 999,
+            uuid: corrected.uuid,
+            number: '1/12/2026',
+            invoice_date: '2026-12-11',
+            client_id: 1003,
+          })
+        : reply(201, { id: 1004, number: '1/KOR/12/2026', ksef_number: null, ksef_data: null }),
+    )
+    await expect(infakt.createCorrection?.({ apiKey: 'abcdef0123456789' }, correction)).resolves.toEqual({
+      externalId: 1004,
+      number: '1/KOR/12/2026',
+      govStatus: null,
+      govId: null,
+      url: null,
+    })
+    expect(fetchMock.mock.calls[0][0]).toBe('https://api.infakt.pl/v3/invoices/999.json')
+    const [postUrl, postInit] = fetchMock.mock.calls[1]
+    expect(postUrl).toBe('https://api.infakt.pl/v3/corrective_invoices.json')
+    expect(postInit.method).toBe('POST')
+    expect(JSON.parse(postInit.body).corrective_invoice).toEqual(infaktCorrection(correction, corrected))
+
+    await infakt.createCorrection?.({ apiKey: 'abcdef0123456789' }, { ...correction, sendToKsef: true })
+    expect(fetchMock.mock.calls[3][0]).toBe('https://api.infakt.pl/v3/corrective_invoices.json?send_to_ksef=true')
+  })
+
+  it('passes on why inFakt refused a correction', async () => {
+    fetchMock.mockImplementation(async (url: string) =>
+      url.includes('/invoices/999.json')
+        ? reply(200, {
+            id: 999,
+            uuid: corrected.uuid,
+            number: '1/12/2026',
+            invoice_date: '2026-12-11',
+            client_id: 1003,
+          })
+        : reply(422, { error: 'Nieprawidłowe parametry', errors: { base: ['backward_correction'] } }),
+    )
+    await expect(infakt.createCorrection?.({ apiKey: 'abcdef0123456789' }, correction)).rejects.toMatchObject({
+      kind: 'validation',
+      messages: ['Nieprawidłowe parametry', 'base: backward_correction'],
+    })
   })
 
   it("lists the exemption reasons chosen in the account's settings", async () => {

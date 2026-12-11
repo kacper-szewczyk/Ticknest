@@ -39,10 +39,24 @@ export type InvoicingConnector = {
   kinds: InvoiceKind[]
   taxRates: InvoiceTaxRate[]
   corrections: boolean
-  /** Whether the owner can have the tool send an invoice to KSeF as soon as it creates it. */
+  /** Whether the owner says if a correction fixes a mistake or has another reason (`CorrectionReasonKind`). */
+  correctionReasonKinds: boolean
+  /** Whether the owner can have the tool send an invoice or a correction to KSeF as soon as it creates it. */
   sendToKsef: boolean
   /** Whether an invoice at the `zw` rate needs a reason for the exemption from `listInvoicingExemptions`. */
   exemptions: boolean
+}
+
+/** Why an invoice is corrected: a mistake on it, such as hours recorded wrongly, or another reason. */
+export type CorrectionReasonKind = 'mistake' | 'other'
+export const CORRECTION_REASON_KINDS: readonly CorrectionReasonKind[] = ['mistake', 'other']
+
+/** The owner's choices for a correction, beyond the reason in their own words. */
+export type CorrectionOptions = {
+  /** For a tool with `correctionReasonKinds`; null for any other. */
+  reasonKind: CorrectionReasonKind | null
+  /** For a tool with `sendToKsef`. */
+  sendToKsef: boolean
 }
 
 /** A reason for a VAT exemption the connected tool offers. */
@@ -330,12 +344,15 @@ export async function correctInvoice(
   invoiceId: string,
   reason: string,
   timezone: string,
+  options: CorrectionOptions = { reasonKind: null, sendToKsef: false },
 ): Promise<CreatedInvoice | null> {
   const result = await callFunction<object, { correction: CreatedInvoice | null }>('correctInvoice', {
     workspaceId,
     invoiceId,
     reason,
     timezone,
+    ...(options.reasonKind === null ? {} : { reasonKind: options.reasonKind }),
+    ...(options.sendToKsef ? { sendToKsef: true } : {}),
   })
   return result.correction
 }
@@ -366,6 +383,7 @@ const INVOICING_REASONS = [
   'noChanges',
   'numberTaken',
   'exemptionRequired',
+  'correctionReasonKindRequired',
   'unknownConnector',
   'otherConnected',
   'notSupported',

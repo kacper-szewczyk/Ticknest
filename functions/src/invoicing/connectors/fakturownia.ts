@@ -255,6 +255,7 @@ export const fakturownia: InvoicingConnector = {
   kinds: ['vat', 'proforma'],
   taxRates: INVOICE_TAX_RATES,
   corrections: true,
+  correctionReasonKinds: false,
   // Fakturownia sends invoices to KSeF by its own account settings, and takes the exemption reason from them too.
   sendToKsef: false,
   exemptions: false,

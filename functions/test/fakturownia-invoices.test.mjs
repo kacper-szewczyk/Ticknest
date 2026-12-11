@@ -358,6 +358,11 @@ test('an edited invoiced entry is flagged, and a correction invoice bills the ch
 
   const asManager = await call(manager, 'correctInvoice', { invoiceId, reason: 'x', timezone: 'UTC' })
   assert.equal(asManager.status, 'PERMISSION_DENIED')
+  // Fakturownia takes no kind of reason and cannot send a correction to KSeF.
+  for (const option of [{ reasonKind: 'mistake' }, { sendToKsef: true }]) {
+    const refused = await call(owner, 'correctInvoice', { invoiceId, reason: 'x', timezone: 'UTC', ...option })
+    assert.equal(refused.details?.reason, 'notSupported', JSON.stringify(refused))
+  }
 
   const corrected = await call(owner, 'correctInvoice', {
     invoiceId,

@@ -54,6 +54,7 @@ export const fake: InvoicingConnector = {
   kinds: ['vat', 'proforma'],
   taxRates: INVOICE_TAX_RATES,
   corrections: true,
+  correctionReasonKinds: true,
   sendToKsef: true,
   exemptions: true,
 

@@ -90,17 +90,32 @@ export type NewInvoice = {
 export type ExemptionReason = { id: string; label: string }
 
 /**
+ * Why an invoice is corrected, for a tool with `correctionReasonKinds`: a `mistake` on the invoice, such as hours
+ * recorded wrongly, or an `other` reason, such as a discount agreed afterwards.
+ */
+export type CorrectionReasonKind = 'mistake' | 'other'
+export const CORRECTION_REASON_KINDS: readonly CorrectionReasonKind[] = ['mistake', 'other']
+
+/**
  * A correction of an issued VAT invoice. `lines` holds only the lines whose quantity changed, each as it is on the
  * invoice (`before`) and as it should be (`after`), at the same unit price.
  */
 export type NewCorrection = {
   externalId: ExternalId
+  /** The owner's own reason, in their words. */
   reason: string
+  /** The kind of reason, for a tool with `correctionReasonKinds`; else null. */
+  reasonKind: CorrectionReasonKind | null
   issueDay: string
   currency: string
   taxRate: InvoiceTaxRate
+  /** Whether the tool sends the correction to KSeF as soon as it creates it; only for a tool with `sendToKsef`. */
+  sendToKsef: boolean
   lines: { before: ConnectorLine; after: ConnectorLine }[]
 }
+
+/** What a stored invoice record is: an invoice of one of the kinds, or a correction of one. */
+export type RecordKind = InvoiceKind | 'correction'
 
 /** The tool's ID of an invoice. */
 export type ExternalId = number | string
@@ -130,6 +145,11 @@ export interface InvoicingConnector {
   /** Whether Tickness can issue correction invoices through the tool (`createCorrection`). */
   readonly corrections: boolean
   /**
+   * Whether the owner says what kind of reason a correction has (`CorrectionReasonKind`), besides the reason in their
+   * own words. Only for a tool with `corrections`.
+   */
+  readonly correctionReasonKinds: boolean
+  /**
    * Whether the tool can send an invoice to KSeF as soon as it creates it. The owner chooses it per invoice; otherwise
    * the invoice stays a draft that the owner sends from the tool.
    */
@@ -155,8 +175,8 @@ export interface InvoicingConnector {
   /** Checks the credentials with the cheapest authenticated call. Throws ConnectorError when they are wrong. */
   verify(credentials: Credentials): Promise<void>
   createInvoice(credentials: Credentials, invoice: NewInvoice): Promise<RemoteInvoice>
-  /** Reads an invoice back: its number and KSeF status. */
-  getInvoice(credentials: Credentials, externalId: ExternalId): Promise<RemoteInvoice>
+  /** Reads an invoice or a correction back: its number and KSeF status. */
+  getInvoice(credentials: Credentials, externalId: ExternalId, kind: RecordKind): Promise<RemoteInvoice>
   createCorrection?(credentials: Credentials, correction: NewCorrection): Promise<RemoteInvoice>
   /** The reasons for a VAT exemption the account offers, for a tool with `exemptions`. */
   listExemptions?(credentials: Credentials): Promise<ExemptionReason[]>
@@ -165,10 +185,19 @@ export interface InvoicingConnector {
 /** What the web app needs to show a connector in Settings and on the Invoices page. */
 export type ConnectorDescription = Pick<
   InvoicingConnector,
-  'id' | 'name' | 'credentialFields' | 'kinds' | 'taxRates' | 'corrections' | 'sendToKsef' | 'exemptions'
+  | 'id'
+  | 'name'
+  | 'credentialFields'
+  | 'kinds'
+  | 'taxRates'
+  | 'corrections'
+  | 'correctionReasonKinds'
+  | 'sendToKsef'
+  | 'exemptions'
 >
 
 export function describeConnector(connector: InvoicingConnector): ConnectorDescription {
-  const { id, name, credentialFields, kinds, taxRates, corrections, sendToKsef, exemptions } = connector
-  return { id, name, credentialFields, kinds, taxRates, corrections, sendToKsef, exemptions }
+  const { id, name, credentialFields, kinds, taxRates, corrections, correctionReasonKinds, sendToKsef, exemptions } =
+    connector
+  return { id, name, credentialFields, kinds, taxRates, corrections, correctionReasonKinds, sendToKsef, exemptions }
 }
