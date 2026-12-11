@@ -1132,6 +1132,10 @@
       "proformaHelp": "Proforma, którą możesz zamienić na fakturę VAT w serwisie {{connector}}. Proformy nie trafiają do KSeF i nie można ich korygować z Tickness.",
       "grouping": "Pozycje faktury",
       "lineName": "Nazwa pozycji",
+      "number": "Numer faktury (opcjonalnie)",
+      "numberHelp": "Zostaw puste, a serwis {{connector}} nada numer w swojej serii.",
+      "numberContinues": "Kontynuuje numerację z serwisu {{previous}}, w którym ostatni numer to {{number}}. Sprawdź go przed wystawieniem.",
+      "numberInvalid": "Wpisz numer faktury w jednej linii, do 40 znaków.",
       "preview": "Podgląd",
       "create": {
         "vat": "Wystaw fakturę",
@@ -1212,6 +1216,7 @@
       "invoiceNotFound": "Ta faktura już nie istnieje.",
       "notCorrectable": "Korygować można tylko wystawione faktury VAT.",
       "noChanges": "Żaden wpis tej faktury się nie zmienił.",
+      "numberTaken": "Inna faktura ma już ten numer. Wybierz inny.",
       "unknownConnector": "Wybierz serwis do fakturowania.",
       "otherConnected": "Odłącz serwis {{connector}}, zanim połączysz inny serwis do fakturowania.",
       "notSupported": "Serwis {{connector}} nie może wystawić tego dokumentu.",

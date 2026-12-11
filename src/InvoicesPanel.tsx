@@ -20,6 +20,7 @@ import { readableError } from './lib/errors'
 import { formatMoney } from './lib/amounts'
 import { downloadBillableSummary } from './lib/billableSummaryExport'
 import {
+  continuedInvoiceNumber,
   type InvoiceDraft,
   type InvoiceKind,
   type InvoicePreview,
@@ -39,7 +40,13 @@ import {
   subscribeToInvoicingConnection,
   subscribeToInvoices,
 } from './lib/invoicing'
-import { DEFAULT_TAX_RATE, LINE_GROUPINGS, quantityText } from '../shared/invoicing'
+import {
+  DEFAULT_TAX_RATE,
+  LINE_GROUPINGS,
+  MAX_INVOICE_NUMBER_LENGTH,
+  isInvoiceNumber,
+  quantityText,
+} from '../shared/invoicing'
 import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading, SelectField } from './ui'
 
 type Props = { workspaceId: string; catalog: Catalog; onOpenSettings: () => void }
@@ -114,6 +121,8 @@ export function InvoicesPanel({ workspaceId, catalog, onOpenSettings }: Props) {
             catalog={catalog}
             connection={connection}
             connector={connected}
+            connectors={connectors}
+            invoices={invoices ?? []}
           />
         )}
       </SectionCard>
@@ -132,11 +141,15 @@ function CreateInvoiceForm({
   catalog,
   connection,
   connector,
+  connectors,
+  invoices,
 }: {
   workspaceId: string
   catalog: Catalog
   connection: InvoicingConnection
   connector: InvoicingConnector
+  connectors: InvoicingConnector[]
+  invoices: InvoiceRecord[]
 }) {
   const { t } = useTranslation()
   const language = useAppLanguage()
@@ -149,6 +162,10 @@ function CreateInvoiceForm({
     return connector.taxRates.includes(preferred) ? preferred : (connector.taxRates[0] ?? DEFAULT_TAX_RATE)
   })
   const [singleLineName, setSingleLineName] = useState(() => t('invoices.create.defaultLineName'))
+  // What the owner typed in the number field, per document kind; until then it shows the continued number, if any.
+  // The issue day the Functions use, in the browser's time zone like the draft's.
+  const [today] = useState(() => localDayString(new Date()))
+  const [typedNumbers, setTypedNumbers] = useState<Partial<Record<InvoiceKind, string>>>({})
   const [preview, setPreview] = useState<{ key: string; draft: InvoiceDraft; result: InvoicePreview } | null>(null)
   const [pending, setPending] = useState(false)
   const [error, setError] = useState('')
@@ -167,6 +184,12 @@ function CreateInvoiceForm({
     singleLineName: singleLineName.trim(),
     noProjectName: t('invoices.create.noProject'),
   }
+  const continued = continuedInvoiceNumber(invoices, connector.id, kind, today)
+  const number = typedNumbers[kind] ?? continued?.number ?? ''
+  const previousTool = continued
+    ? (connectors.find((candidate) => candidate.id === continued.previous.provider)?.name ??
+      continued.previous.provider)
+    : ''
   const key = JSON.stringify(draft)
   const current = preview?.key === key ? preview.result : null
   const canCreate = current !== null && current.missing.length === 0 && current.lines.length > 0 && !!current.currency
@@ -236,10 +259,16 @@ function CreateInvoiceForm({
     if (!preview || !current) return
     setError('')
     setNotice('')
+    const chosenNumber = number.trim()
+    if (chosenNumber && !isInvoiceNumber(chosenNumber)) {
+      setError(t('invoices.create.numberInvalid'))
+      return
+    }
     setPending(true)
     try {
-      const created = await createInvoice(preview.draft, current.entryIds)
+      const created = await createInvoice(preview.draft, current.entryIds, chosenNumber || null)
       setPreview(null)
+      setTypedNumbers((typed) => ({ ...typed, [preview.draft.kind]: undefined }))
       setNotice(t('invoices.create.created', { number: created.number, connector: connector.name }))
     } catch (createError) {
       setError(invoicingErrorMessage(createError))
@@ -316,6 +345,21 @@ function CreateInvoiceForm({
       <Typography variant="body2" color="text.secondary" sx={{ mt: 0.75 }}>
         {t(`invoices.create.${kind}Help`, { connector: connector.name })}
       </Typography>
+      <TextField
+        label={t('invoices.create.number')}
+        value={number}
+        onChange={(event) => {
+          const value = event.target.value
+          setTypedNumbers((typed) => ({ ...typed, [kind]: value }))
+        }}
+        helperText={
+          continued && number === continued.number
+            ? t('invoices.create.numberContinues', { number: continued.previous.number, previous: previousTool })
+            : t('invoices.create.numberHelp', { connector: connector.name })
+        }
+        sx={{ mt: 2, display: 'flex', maxWidth: 460 }}
+        slotProps={{ htmlInput: { maxLength: MAX_INVOICE_NUMBER_LENGTH, 'data-testid': 'invoice-number' } }}
+      />
       <Typography variant="body2" component="p" sx={{ mt: 2, mb: 0.5 }} id="invoice-grouping-label">
         {t('invoices.create.grouping')}
       </Typography>

@@ -13,7 +13,13 @@ import {
   type Unsubscribe,
 } from 'firebase/firestore'
 import type { MissingInvoiceField } from '../../shared/clientBilling'
-import type { InvoiceKind, InvoiceLine, InvoiceTaxRate, LineGrouping } from '../../shared/invoicing'
+import {
+  nextInvoiceNumber,
+  type InvoiceKind,
+  type InvoiceLine,
+  type InvoiceTaxRate,
+  type LineGrouping,
+} from '../../shared/invoicing'
 import { i18n } from '../i18n'
 import { readableError } from './errors'
 import { callFunction, db } from './firebase'
@@ -169,6 +175,26 @@ export function subscribeToInvoices(
 
 export type { EntryInvoice } from './amounts'
 
+/**
+ * The number that continues the series of the tool used before, for the first `kind` invoice in the connected tool:
+ * the next one after the newest numbered invoice of that kind from another tool. Null once the connected tool has an
+ * invoice of that kind, since it numbers its own series from then on, or when there is no number to continue.
+ * `invoices` is newest first, as subscribeToInvoices gives them.
+ */
+export function continuedInvoiceNumber(
+  invoices: readonly InvoiceRecord[],
+  connectorId: string,
+  kind: InvoiceKind,
+  issueDay: string,
+): { number: string; previous: InvoiceRecord } | null {
+  const numbered = invoices.filter((invoice) => invoice.kind === kind && invoice.number !== null)
+  if (numbered.some((invoice) => invoice.provider === connectorId)) return null
+  const previous = numbered[0]
+  if (!previous?.number) return null
+  const number = nextInvoiceNumber(previous.number, previous.issueDay, issueDay)
+  return number ? { number, previous } : null
+}
+
 /** Owners and managers: which of the report's entries are invoiced, keyed by entry ID. */
 export async function loadInvoicedEntries(
   workspaceId: string,
@@ -265,10 +291,12 @@ export function previewInvoice(draft: InvoiceDraft): Promise<InvoicePreview> {
 
 export type CreatedInvoice = { invoiceId: string; number: string; externalId: number | string; provider: string }
 
-export function createInvoice(draft: InvoiceDraft, entryIds: string[]): Promise<CreatedInvoice> {
-  return callFunction<InvoiceDraft & { entryIds: string[] }, CreatedInvoice>('createInvoice', {
+/** Creates the previewed invoice. `number` is the owner's chosen number; null lets the tool number it. */
+export function createInvoice(draft: InvoiceDraft, entryIds: string[], number: string | null): Promise<CreatedInvoice> {
+  return callFunction<InvoiceDraft & { entryIds: string[]; number: string | null }, CreatedInvoice>('createInvoice', {
     ...draft,
     entryIds,
+    number,
   })
 }
 
@@ -311,6 +339,7 @@ const INVOICING_REASONS = [
   'invoiceNotFound',
   'notCorrectable',
   'noChanges',
+  'numberTaken',
   'unknownConnector',
   'otherConnected',
   'notSupported',

@@ -1078,6 +1078,10 @@
       "proformaHelp": "A proforma you can convert to a VAT invoice in {{connector}}. Proformas are not sent to KSeF and cannot be corrected from Tickness.",
       "grouping": "Invoice lines",
       "lineName": "Line name",
+      "number": "Invoice number (optional)",
+      "numberHelp": "Leave empty and {{connector}} numbers it in its own series.",
+      "numberContinues": "Continues the numbering from {{previous}}, where the last number was {{number}}. Check it before creating.",
+      "numberInvalid": "Enter an invoice number of up to 40 characters on one line.",
       "preview": "Preview",
       "create": {
         "vat": "Create invoice",
@@ -1152,6 +1156,7 @@
       "invoiceNotFound": "This invoice no longer exists.",
       "notCorrectable": "Only issued VAT invoices can be corrected.",
       "noChanges": "No entries of this invoice changed.",
+      "numberTaken": "Another invoice already has this number. Choose another one.",
       "unknownConnector": "Choose an invoicing service.",
       "otherConnected": "Disconnect {{connector}} before connecting another invoicing service.",
       "notSupported": "{{connector}} cannot create this document.",

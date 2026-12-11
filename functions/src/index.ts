@@ -52,6 +52,7 @@ import {
   MAX_LINE_NAME_LENGTH,
   type InvoiceKind,
   type LineGrouping,
+  isInvoiceNumber,
   isInvoiceTaxRate,
 } from '../../shared/invoicing'
 import { CONNECTORS, ConnectorError, CredentialsError, describeConnector } from './invoicing/connectors'
@@ -1552,6 +1553,7 @@ const INVOICING_ERROR_MESSAGES: Record<InvoicingError['code'], [CallableErrorCod
   invoiceNotFound: ['not-found', 'This invoice no longer exists.'],
   notCorrectable: ['failed-precondition', 'Only issued VAT invoices can be corrected.'],
   noChanges: ['failed-precondition', 'No entries of this invoice changed.'],
+  numberTaken: ['already-exists', 'Another invoice already has this number. Choose another one.'],
 }
 
 const CONNECTOR_ERROR_MESSAGES: Record<ConnectorError['kind'], [CallableErrorCode, string]> = {
@@ -1633,6 +1635,14 @@ function getInvoiceRequest(data: CallableData): InvoiceRequest {
   }
 }
 
+/** The invoice number the owner chose, or null to let the invoicing tool number the invoice. */
+function getInvoiceNumber(data: CallableData): string | null {
+  const number = typeof data.number === 'string' ? data.number.trim() : data.number
+  if (number === undefined || number === null || number === '') return null
+  if (!isInvoiceNumber(number)) throw appError('invalid-argument', 'invalidField', { field: 'number' })
+  return number
+}
+
 function getConnectorId(data: CallableData): string {
   const connectorId = data.connectorId
   if (typeof connectorId !== 'string' || !/^[a-z0-9-]{1,40}$/.test(connectorId)) {
@@ -1678,7 +1688,8 @@ async function createHandler(request: CallableRequest<unknown>) {
   const { user, data, workspaceRef } = await requireInvoicingOwner(request)
   const invoiceRequest = getInvoiceRequest(data)
   const entryIds = getEntryIds(data)
-  return invoicingErrors(() => runCreateInvoice(db, workspaceRef, invoiceRequest, entryIds, user.uid))
+  const number = getInvoiceNumber(data)
+  return invoicingErrors(() => runCreateInvoice(db, workspaceRef, invoiceRequest, entryIds, user.uid, number))
 }
 
 async function correctHandler(request: CallableRequest<unknown>) {

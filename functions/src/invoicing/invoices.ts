@@ -83,6 +83,7 @@ export type InvoicingErrorCode =
   | 'invoiceNotFound'
   | 'notCorrectable'
   | 'noChanges'
+  | 'numberTaken'
 
 export class InvoicingError extends Error {
   constructor(
@@ -426,16 +427,31 @@ function remoteFields(remote: RemoteInvoice) {
  * Creates the invoice in the connected tool and records it. `expectedEntryIds` are the entries the owner saw in the
  * preview; if the entries changed since, nothing is created, so the invoice always matches what was previewed.
  */
+/**
+ * Creates the invoice in the connected tool. `number` is the number the owner chose, such as one that continues the
+ * series of the tool used before; without it the tool numbers the invoice. A number already given to an invoice of the
+ * same kind in Tickness is refused (`numberTaken`), whichever tool issued it.
+ */
 export async function createInvoice(
   db: Firestore,
   workspaceRef: DocumentReference,
   request: InvoiceRequest,
   expectedEntryIds: readonly string[],
   uid: string,
+  number: string | null = null,
 ): Promise<CreatedInvoice> {
   return withInvoicingLock(db, workspaceRef, null, async ({ connector, credentials }) => {
     if (!connector.kinds.includes(request.kind) || !connector.taxRates.includes(request.taxRate)) {
       throw new InvoicingError('notSupported', [], connector)
+    }
+    if (number !== null) {
+      const taken = await workspaceRef
+        .collection('invoices')
+        .where('kind', '==', request.kind)
+        .where('number', '==', number)
+        .limit(1)
+        .get()
+      if (!taken.empty) throw new InvoicingError('numberTaken')
     }
     const { preview, client, lines, entries } = await buildPreview(db, workspaceRef, request, connector)
     if (preview.missing.length > 0 || !client.billing) throw new InvoicingError('missingBilling', preview.missing)
@@ -497,6 +513,7 @@ export async function createInvoice(
         sellDay: request.endDay,
         currency: preview.currency,
         taxRate: request.taxRate,
+        number,
         buyer: { clientName: client.name, billing: client.billing, person: client.person },
         lines: lines.map(connectorLine),
       })

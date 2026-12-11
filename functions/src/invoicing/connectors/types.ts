@@ -70,6 +70,8 @@ export type ConnectorLine = Pick<InvoiceLine, 'name' | 'quantityHundredths' | 'p
 
 export type NewInvoice = {
   kind: InvoiceKind
+  /** The number the owner chose, which the tool must use; null lets the tool number the invoice in its own series. */
+  number: string | null
   /** The issue date, `YYYY-MM-DD`. */
   issueDay: string
   /** The sell date: the last day of the period. */
