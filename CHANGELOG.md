@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.65.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.64.2...ticknest-v1.65.0) (2026-12-11)
+
+
+### Features
+
+* invoicing connector interface with Fakturownia behind it ([#407](https://github.com/kacper-szewczyk/Ticknest/issues/407)) ([9c44f7b](https://github.com/kacper-szewczyk/Ticknest/commit/9c44f7be11b742ddd3e4869921bac70682d93e00)), closes [#394](https://github.com/kacper-szewczyk/Ticknest/issues/394)
+
 ## [1.64.2](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.64.1...ticknest-v1.64.2) (2026-12-10)
 
 
