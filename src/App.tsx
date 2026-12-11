@@ -1,10 +1,10 @@
 import Box from '@mui/material/Box'
-import Typography from '@mui/material/Typography'
 import { type User, onAuthStateChanged } from 'firebase/auth'
 import { Suspense, lazy, useEffect, useState } from 'react'
 import { auth } from './lib/firebase'
 import { changeAppLanguage, currentLanguage, useAppLanguage, useTranslation } from './i18n'
 import { subscribeToUserPreferences } from './lib/userPreferences'
+import { AppVersionFooter } from './AppVersionFooter'
 import { AuthScreen } from './AuthScreen'
 import { WorkspaceScreen } from './WorkspaceScreen'
 import { usePalette } from './paletteContext'
@@ -64,26 +64,7 @@ function App() {
   return (
     <>
       {user ? <WorkspaceScreen user={user} /> : <AuthScreen onAuthenticated={setUser} />}
-      {!user && (
-        <Typography
-          component="footer"
-          variant="caption"
-          sx={{
-            display: 'block',
-            px: 2,
-            py: 0.75,
-            fontSize: 11,
-            lineHeight: 1.4,
-            borderTop: 1,
-            borderColor: 'divider',
-            bgcolor: 'background.default',
-            color: 'text.secondary',
-            textAlign: 'center',
-          }}
-        >
-          {t('app.version', { version: __APP_VERSION__ })}
-        </Typography>
-      )}
+      {!user && <AppVersionFooter />}
     </>
   )
 }

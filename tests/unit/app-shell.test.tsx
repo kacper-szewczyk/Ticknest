@@ -195,3 +195,14 @@ describe('AppShell skip link and outline', () => {
     expect(within(sidebar).getByRole('list', { name: 'ANALYZE' })).toBeTruthy()
   })
 })
+
+describe('AppShell version footer', () => {
+  it('shows the version in a footer after the page content, not in the sidebar', () => {
+    const { sidebar } = renderShell()
+    const footer = screen.getByRole('contentinfo')
+    expect(footer.textContent).toBe('Tickness v9.8.7')
+    expect(sidebar.contains(footer)).toBe(false)
+    const main = screen.getByRole('main')
+    expect(main.compareDocumentPosition(footer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+})

@@ -557,9 +557,6 @@ export function WorkspaceScreen({ user }: { user: User }) {
           '&:hover': { bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.09) },
         }}
       />
-      <Typography variant="caption" sx={{ px: 1, color: 'app.sidebar.faint' }}>
-        Tickness v{__APP_VERSION__}
-      </Typography>
     </Stack>
   )
 

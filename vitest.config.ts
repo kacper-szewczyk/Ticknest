@@ -13,6 +13,8 @@ export default defineConfig({
           include: ['tests/unit/**/*.test.{ts,tsx}'],
           environment: 'node',
         },
+        // vite.config.ts defines the app version at build time; give the unit tests a fixed one.
+        define: { __APP_VERSION__: JSON.stringify('9.8.7') },
         // vite-plugin-pwa only runs in vite.config.ts, so its virtual module needs a stand-in here.
         resolve: {
           alias: {

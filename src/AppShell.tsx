@@ -6,6 +6,7 @@ import IconButton from '@mui/material/IconButton'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { alpha, type Theme } from '@mui/material/styles'
+import { AppVersionFooter } from './AppVersionFooter'
 import { DemoResetBanner } from './DemoMode'
 import { useTranslation } from './i18n'
 import { loadSidebarCollapsed, saveSidebarCollapsed } from './lib/sidebarPreference'
@@ -297,6 +298,7 @@ export function AppShell<V extends string>({
           </Box>
         )}
         {children}
+        <AppVersionFooter />
       </Box>
     </Box>
   )
