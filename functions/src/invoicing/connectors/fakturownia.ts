@@ -280,7 +280,7 @@ export const fakturownia: InvoicingConnector = {
   async createInvoice(credentials, invoice) {
     const created = await postInvoice(credentials, {
       kind: invoice.kind,
-      number: null,
+      number: invoice.number,
       issue_date: invoice.issueDay,
       sell_date: invoice.sellDay,
       currency: invoice.currency,

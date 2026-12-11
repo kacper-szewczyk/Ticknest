@@ -1105,6 +1105,10 @@
       "proformaHelp": "Una proforma que puedes convertir en factura con IVA en {{connector}}. Las proformas no se envían a KSeF y no se pueden rectificar desde Tickness.",
       "grouping": "Líneas de la factura",
       "lineName": "Nombre de la línea",
+      "number": "Número de factura (opcional)",
+      "numberHelp": "Déjalo vacío y {{connector}} la numera en su propia serie.",
+      "numberContinues": "Continúa la numeración de {{previous}}, donde el último número fue {{number}}. Revísalo antes de crearla.",
+      "numberInvalid": "Escribe un número de factura de hasta 40 caracteres en una sola línea.",
       "preview": "Vista previa",
       "create": {
         "vat": "Crear factura",
@@ -1182,6 +1186,7 @@
       "invoiceNotFound": "Esta factura ya no existe.",
       "notCorrectable": "Solo se pueden rectificar facturas con IVA emitidas.",
       "noChanges": "Ninguna entrada de esta factura ha cambiado.",
+      "numberTaken": "Otra factura ya tiene este número. Elige otro.",
       "unknownConnector": "Elige un servicio de facturación.",
       "otherConnected": "Desconecta {{connector}} antes de conectar otro servicio de facturación.",
       "notSupported": "{{connector}} no puede crear este documento.",

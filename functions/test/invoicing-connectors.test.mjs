@@ -55,7 +55,7 @@ const fakeServer = jsonServer((request, path, body, send) => {
   if (request.method === 'POST' && path === '/invoices') {
     fake.invoices.push(body)
     const id = `inv-${fake.nextId++}`
-    return send(201, { id, number: `T/${id}` })
+    return send(201, { id, number: body.number ?? `T/${id}` })
   }
   if (request.method === 'POST' && path === '/corrections') {
     fake.corrections.push(body)
@@ -307,6 +307,32 @@ test("a correction goes to the invoice's tool with only the changed lines", asyn
   assert.equal(correction.kind, 'correction')
 })
 
+test('an invoice takes the number the owner chose, unless another invoice of its kind has it', async () => {
+  await writeEntry('e3', { startHour: 48, hours: 1 })
+  await waitFor(rateOf('e3'), (data) => data?.amountMinor > 0, 'e3')
+  const preview = await call(owner, 'previewInvoice', invoiceDraft())
+  assert.deepEqual(preview.entryIds, ['e3'])
+  const create = (number) => call(owner, 'createInvoice', { ...invoiceDraft(), entryIds: preview.entryIds, number })
+
+  const invalid = await create('FV\n1')
+  assert.equal(invalid.status, 'INVALID_ARGUMENT')
+  const [issued] = (await workspaceRef.collection('invoices').where('kind', '==', 'vat').get()).docs
+  const taken = await create(issued.data().number)
+  assert.equal(taken.status, 'ALREADY_EXISTS')
+  assert.equal(taken.details.reason, 'numberTaken')
+  assert.equal(await invoicedOf('e3')(), undefined)
+
+  const sentBefore = fake.invoices.length
+  const created = await create(' FV 5/05/2026 ')
+  assert.equal(created.ok, true, JSON.stringify(created))
+  assert.equal(fake.invoices.length, sentBefore + 1)
+  assert.equal(fake.invoices.at(-1).number, 'FV 5/05/2026')
+  assert.equal((await invoiceOf(created.invoiceId)).number, 'FV 5/05/2026')
+
+  // Without a number, the tool numbered the earlier invoice in its own series.
+  assert.equal(fake.invoices.at(-2).number, null)
+})
+
 test('after switching tools, entries billed in the first one are not billed again', async () => {
   assert.equal((await disconnect('fake')).ok, true)
   assert.equal((await workspaceRef.collection('integrationSecrets').doc('fake').get()).exists, false)
@@ -316,7 +342,7 @@ test('after switching tools, entries billed in the first one are not billed agai
 
   const preview = await call(owner, 'previewInvoice', invoiceDraft())
   assert.deepEqual(preview.entryIds, [])
-  assert.equal(preview.skipped.invoiced, 2)
+  assert.equal(preview.skipped.invoiced, 3)
 
   // The invoices of the first tool stay, but only that tool can refresh or correct them.
   const [invoiceDoc] = (await workspaceRef.collection('invoices').where('kind', '==', 'vat').get()).docs

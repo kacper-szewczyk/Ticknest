@@ -176,3 +176,61 @@ export function invoicedEntryStatus(
   }
   return 'changed'
 }
+
+/** Invoice numbers the owner types are capped to what invoicing tools accept. */
+export const MAX_INVOICE_NUMBER_LENGTH = 40
+
+/** A number the owner typed for an invoice: one line of printable text, trimmed. */
+export function isInvoiceNumber(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value === value.trim() &&
+    value.length > 0 &&
+    value.length <= MAX_INVOICE_NUMBER_LENGTH &&
+    // oxlint-disable-next-line no-control-regex -- rejecting control characters is the point
+    !/[\u0000-\u001f\u007f]/.test(value)
+  )
+}
+
+/**
+ * A best guess at the number after `last`, the last invoice number of a series, so a new invoicing tool continues it.
+ * The counter is the first group of digits that is not the year or month of `lastIssueDay`. When the number holds its
+ * year (and month), a new year (or month) on `issueDay` restarts the counter at 1: `FV 12/11/2026` issued in November
+ * is followed by `FV 1/12/2026` in December, and `FV 12/12/2026` by `FV 13/12/2026`. Leading zeros are kept. Returns
+ * null when there is no counter to find; the owner types the number then.
+ */
+export function nextInvoiceNumber(last: string, lastIssueDay: string, issueDay: string): string | null {
+  const groups = [...last.matchAll(/\d+/g)].map((match) => ({ start: match.index, text: match[0] }))
+  if (groups.length === 0) return null
+  const [lastYear, lastMonth] = lastIssueDay.split('-').map(Number)
+  const [year, month] = issueDay.split('-').map(Number)
+  const yearIndex = groups.findIndex((group) => group.text.length === 4 && Number(group.text) === lastYear)
+  let monthIndex = -1
+  if (yearIndex !== -1) {
+    const months = groups
+      .map((group, index) => ({ group, index }))
+      .filter(({ group, index }) => index !== yearIndex && group.text.length <= 2 && Number(group.text) === lastMonth)
+    monthIndex = (months.find(({ index }) => Math.abs(index - yearIndex) === 1) ?? months[0])?.index ?? -1
+  }
+  const counterIndex = groups.findIndex((_, index) => index !== yearIndex && index !== monthIndex)
+  if (counterIndex === -1) return null
+
+  const restart = yearIndex !== -1 && (year !== lastYear || (monthIndex !== -1 && month !== lastMonth))
+  const padded = (value: number, width: number) => String(value).padStart(width, '0')
+  const replacements = new Map<number, string>()
+  const counter = groups[counterIndex].text
+  // A counter is padded only if it was written with leading zeros, like 0042; a month always keeps its width.
+  const counterWidth = counter.startsWith('0') ? counter.length : 1
+  replacements.set(counterIndex, padded(restart ? 1 : Number(counter) + 1, counterWidth))
+  if (restart) {
+    replacements.set(yearIndex, String(year))
+    if (monthIndex !== -1) replacements.set(monthIndex, padded(month, groups[monthIndex].text.length))
+  }
+  let result = ''
+  let position = 0
+  groups.forEach((group, index) => {
+    result += last.slice(position, group.start) + (replacements.get(index) ?? group.text)
+    position = group.start + group.text.length
+  })
+  return result + last.slice(position)
+}

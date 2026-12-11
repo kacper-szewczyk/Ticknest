@@ -277,6 +277,7 @@ test('an invoice matches its preview and its entries are not invoiced twice', as
   assert.equal(created.ok, true, JSON.stringify(created))
   const posted = mock.posts.at(-1)
   assert.equal(posted.kind, 'vat')
+  assert.equal(posted.number, null)
   assert.equal(posted.currency, 'PLN')
   assert.equal(posted.sell_date, '2026-04-30')
   assert.equal(posted.buyer_name, 'Acme Sp. z o.o.')

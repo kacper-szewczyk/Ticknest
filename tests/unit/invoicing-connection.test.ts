@@ -3,7 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { changeAppLanguage } from '../../src/i18n'
 vi.mock('../../src/lib/firebase', () => ({ db: {}, functions: {} }))
 
-import { invoiceUrl, invoicingErrorMessage, readConnection, readInvoice } from '../../src/lib/invoicing'
+import {
+  continuedInvoiceNumber,
+  invoiceUrl,
+  invoicingErrorMessage,
+  readConnection,
+  readInvoice,
+} from '../../src/lib/invoicing'
 
 describe('readConnection', () => {
   it('reads a connection stored by a connector', () => {
@@ -77,5 +83,34 @@ describe('invoicingErrorMessage', () => {
     expect(invoicingErrorMessage(failure({ reason: 'notConnected', connector: '' }))).toBe(
       'Najpierw połącz serwis do fakturowania w Ustawieniach.',
     )
+  })
+})
+
+describe('continuedInvoiceNumber', () => {
+  const invoice = (provider: string, kind: string, number: string | null, issueDay = '2026-12-02') =>
+    readInvoice(`${provider}-${number}`, { provider, kind, number, issueDay, status: 'issued' })
+  // Newest first, as the Invoices page lists them.
+  const fromFakturownia = [
+    invoice('fakturownia', 'vat', 'FV 4/12/2026'),
+    invoice('fakturownia', 'proforma', 'PRO 7/12/2026'),
+    invoice('fakturownia', 'vat', 'FV 3/12/2026'),
+  ]
+
+  it('continues the newest number of the same kind from the tool used before', () => {
+    const vat = continuedInvoiceNumber(fromFakturownia, 'infakt', 'vat', '2026-12-11')
+    expect(vat?.number).toBe('FV 5/12/2026')
+    expect(vat?.previous.provider).toBe('fakturownia')
+    expect(continuedInvoiceNumber(fromFakturownia, 'infakt', 'proforma', '2026-12-11')?.number).toBe('PRO 8/12/2026')
+  })
+
+  it('stops once the connected tool has its own invoice of that kind', () => {
+    const switched = [invoice('infakt', 'vat', '5/12/2026'), ...fromFakturownia]
+    expect(continuedInvoiceNumber(switched, 'infakt', 'vat', '2026-12-11')).toBeNull()
+    expect(continuedInvoiceNumber(switched, 'infakt', 'proforma', '2026-12-11')?.number).toBe('PRO 8/12/2026')
+  })
+
+  it('suggests nothing without an earlier number', () => {
+    expect(continuedInvoiceNumber([], 'infakt', 'vat', '2026-12-11')).toBeNull()
+    expect(continuedInvoiceNumber([invoice('fakturownia', 'vat', null)], 'infakt', 'vat', '2026-12-11')).toBeNull()
   })
 })
