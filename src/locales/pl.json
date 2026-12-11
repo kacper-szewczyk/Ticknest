@@ -165,7 +165,7 @@
     "mainNavigation": "Nawigacja główna",
     "workspace": "Przestrzeń robocza",
     "yourAccount": "Twoje konto",
-    "signedInAs": "Zalogowano jako {{account}}",
+    "accountMenu": "Menu konta {{account}}",
     "signOut": "Wyloguj się",
     "skipToContent": "Przejdź do treści głównej",
     "documentTitle": "{{view}} · {{workspace}} · Tickness",

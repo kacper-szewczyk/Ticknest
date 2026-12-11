@@ -1,26 +1,22 @@
 import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
-import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
 import TextField from '@mui/material/TextField'
 import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
-import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import { type Theme, alpha } from '@mui/material/styles'
 import type { User } from 'firebase/auth'
 import { type FormEvent, lazy, Suspense, useEffect, useRef, useState } from 'react'
-import { deleteCurrentAccount, getReauthMethod, sendVerificationEmail, signOutUser } from './lib/auth'
+import { deleteCurrentAccount, getReauthMethod, sendVerificationEmail } from './lib/auth'
 import { type Catalog, subscribeToCatalog } from './lib/catalog'
 import { localeWeekStart, type WeekStart, weekdayName } from './lib/dates'
 import { setPageTitle } from './lib/documentTitle'
 import { readableError } from './lib/errors'
-import { initialOf } from './lib/initials'
 import { isFeatureEnabled } from './lib/featureFlags'
 import { usePendingLeaveCount } from './usePendingLeaveCount'
-import { InstallAppButton } from './InstallAppButton'
 import { clearInviteParamsFromAddressBar, hasInviteParams } from './lib/inviteLink'
 import {
   type SetupItem,
@@ -42,6 +38,7 @@ import {
   subscribeToTeamSize,
 } from './lib/workspaces'
 import { type WorkspaceView, DEFAULT_VIEW, canOpenView, isWorkspaceView, resolveView } from './lib/workspaceViews'
+import { AccountMenu } from './AccountMenu'
 import { type SettingsSection, settingsSectionFromHash } from './lib/settingsSections'
 import { AppShell, NavIcon, type NavItem } from './AppShell'
 import { ProfileLanguageMenu } from './ProfileLanguageMenu'
@@ -533,37 +530,9 @@ export function WorkspaceScreen({ user }: { user: User }) {
       <CompactWorkspaceSwitcher name={activeWorkspace?.name} canSwitch={workspaces.length > 1} />
     ) : null
 
-  const userAvatar = (
-    <Box
-      aria-hidden="true"
-      sx={{
-        display: 'grid',
-        placeItems: 'center',
-        width: 36,
-        height: 36,
-        flexShrink: 0,
-        borderRadius: '50%',
-        bgcolor: 'app.sidebar.avatarBg',
-        color: 'app.sidebar.avatarText',
-        fontSize: 13,
-        fontWeight: 700,
-      }}
-    >
-      {initialOf(user.displayName || user.email)}
-    </Box>
-  )
-
   const compactSidebarFooter = (
     <>
-      <Tooltip title={user.email ?? user.displayName ?? t('shell.yourAccount')} placement="right">
-        <Box
-          role="img"
-          aria-label={t('shell.signedInAs', { account: user.email ?? user.displayName ?? t('shell.yourAccount') })}
-        >
-          {userAvatar}
-        </Box>
-      </Tooltip>
-      <InstallAppButton compact />
+      <AccountMenu user={user} compact />
       <ProfileLanguageMenu
         user={user}
         iconOnly
@@ -572,38 +541,12 @@ export function WorkspaceScreen({ user }: { user: User }) {
           '&:hover': { bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.09) },
         }}
       />
-      <Tooltip title={t('shell.signOut')} placement="right">
-        <IconButton
-          aria-label={t('shell.signOut')}
-          data-testid="sign-out"
-          onClick={() => void signOutUser()}
-          sx={{
-            color: 'app.sidebar.text',
-            '&:hover': { bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.09) },
-          }}
-        >
-          <NavIcon>
-            <path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 17l5-5-5-5M15 12H4" />
-          </NavIcon>
-        </IconButton>
-      </Tooltip>
     </>
   )
 
   const sidebarFooter = (
     <Stack spacing={1.25}>
-      <Stack direction="row" spacing={1.25} sx={{ alignItems: 'center', px: 1, py: 0.5, minWidth: 0 }}>
-        {userAvatar}
-        <Box sx={{ minWidth: 0, flex: 1 }}>
-          <Typography variant="body2" noWrap sx={{ color: 'app.sidebar.strong', fontWeight: 600 }}>
-            {user.displayName || t('shell.yourAccount')}
-          </Typography>
-          <Typography variant="caption" noWrap sx={{ display: 'block', color: 'app.sidebar.muted' }}>
-            {user.email}
-          </Typography>
-        </Box>
-      </Stack>
-      <InstallAppButton />
+      <AccountMenu user={user} />
       <ProfileLanguageMenu
         user={user}
         sx={{
@@ -614,20 +557,6 @@ export function WorkspaceScreen({ user }: { user: User }) {
           '&:hover': { bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.09) },
         }}
       />
-      <Button
-        size="small"
-        data-testid="sign-out"
-        onClick={() => void signOutUser()}
-        sx={{
-          minHeight: 36,
-          color: 'app.sidebar.text',
-          justifyContent: 'flex-start',
-          px: 1,
-          '&:hover': { bgcolor: (theme) => alpha(theme.palette.app.sidebar.strong, 0.09) },
-        }}
-      >
-        {t('shell.signOut')}
-      </Button>
       <Typography variant="caption" sx={{ px: 1, color: 'app.sidebar.faint' }}>
         Tickness v{__APP_VERSION__}
       </Typography>

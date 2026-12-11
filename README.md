@@ -37,7 +37,7 @@ New here? The **[landing page](https://ticknest-landing.vercel.app/?utm_source=g
 - **AI agents** (optional): connect Claude, ChatGPT, Claude Code or Cursor through the built-in MCP server to ask about your hours, log time and run the timer in plain words. See [Connect an AI agent](#connect-an-ai-agent).
 - **Import from Clockify**: bring your history over from a Clockify Detailed report CSV, with a preview of who gets which entries and what will be created.
 - **Interface in English, Spanish and Polish**, light and dark colour palettes, and a layout that works on phones.
-- **Installable app**: install Tickness from Chrome or Edge ("Install app" in the sidebar or the address bar) or, on iPhone and iPad, with Share › Add to Home Screen. It opens in its own window, loads its shell offline, and asks before switching to a new version.
+- **Installable app**: install Tickness from Chrome or Edge ("Install app" in the account menu at the bottom of the sidebar, or the address bar) or, on iPhone and iPad, with Share › Add to Home Screen. It opens in its own window, loads its shell offline, and asks before switching to a new version.
 
 ## Why not Clockify?
 

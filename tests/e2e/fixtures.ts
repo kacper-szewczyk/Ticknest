@@ -151,10 +151,11 @@ export async function openSettingsSection(page: Page, section: SettingsSection):
   await expect(page.getByTestId(`settings-panel-${section}`)).toBeVisible()
 }
 
-/** Signs out from the sidebar footer, through the navigation drawer on small screens. */
+/** Signs out from the account menu in the sidebar footer, through the navigation drawer on small screens. */
 export async function signOut(page: Page): Promise<void> {
   await openNavigation(page)
-  await page.getByTestId('sign-out').filter({ visible: true }).click()
+  await page.getByTestId('account-menu').filter({ visible: true }).click()
+  await page.getByTestId('sign-out').click()
 }
 
 type Fixtures = {

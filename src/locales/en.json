@@ -163,7 +163,7 @@
     "mainNavigation": "Main navigation",
     "workspace": "Workspace",
     "yourAccount": "Your account",
-    "signedInAs": "Signed in as {{account}}",
+    "accountMenu": "Account menu for {{account}}",
     "signOut": "Sign out",
     "skipToContent": "Skip to main content",
     "documentTitle": "{{view}} · {{workspace}} · Tickness",
