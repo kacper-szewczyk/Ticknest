@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.68.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.67.0...ticknest-v1.68.0) (2026-12-11)
+
+
+### Features
+
+* show the workspace name as a title when there is only one workspace ([#418](https://github.com/kacper-szewczyk/Ticknest/issues/418)) ([38ca9ac](https://github.com/kacper-szewczyk/Ticknest/commit/38ca9ac1dde6a39b5bc6f834eabbc1a0a339c4a1)), closes [#417](https://github.com/kacper-szewczyk/Ticknest/issues/417)
+
 ## [1.67.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.66.0...ticknest-v1.67.0) (2026-12-11)
 
 
