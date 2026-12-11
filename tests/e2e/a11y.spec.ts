@@ -91,6 +91,20 @@ for (const palette of PALETTES) {
       }
     })
 
+    test('every Settings tab', async ({ page }) => {
+      await navigateTo(page, 'settings')
+      const tabs = page.getByRole('tablist').getByRole('tab')
+      for (const testId of await tabs.evaluateAll((all) => all.map((tab) => tab.dataset.testid ?? ''))) {
+        await test.step(testId, async () => {
+          await page.getByTestId(testId).click()
+          await waitForView(page)
+          // Disabled while leave types load; scanning mid-transition would catch its faded colour.
+          if (testId === 'settings-tab-workspace') await expect(page.getByTestId('leave-types-add')).toBeEnabled()
+          await expectNoAxeViolations(page, `${testId} (${palette})`)
+        })
+      }
+    })
+
     test('the Timesheet with a running timer', async ({ page }) => {
       const timer = page.getByTestId('timer')
       await timer.getByTestId('timer-description').fill('Axe scan')

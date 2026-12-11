@@ -52,7 +52,12 @@ export function LeaveTypesPanel({ workspaceId }: { workspaceId: string }) {
         kicker={t('timeOff.types.kicker')}
         title={t('timeOff.types.title')}
         action={
-          <Button variant="outlined" onClick={() => setEditing(NEW_TYPE)} disabled={stored === undefined}>
+          <Button
+            variant="outlined"
+            onClick={() => setEditing(NEW_TYPE)}
+            disabled={stored === undefined}
+            data-testid="leave-types-add"
+          >
             {t('timeOff.types.add')}
           </Button>
         }

@@ -1399,6 +1399,16 @@
       }
     }
   },
+  "settings": {
+    "title": "Ustawienia",
+    "tabsLabel": "Sekcje ustawień",
+    "tabs": {
+      "profile": "Profil",
+      "workspace": "Przestrzeń robocza",
+      "integrations": "Integracje",
+      "import": "Import"
+    }
+  },
   "workspace": {
     "kicker": "TWÓJ OBSZAR ROBOCZY",
     "createTitle": "Utwórz obszar roboczy",
@@ -1454,7 +1464,9 @@
       "confirmPassword": "Za chwilę poprosimy o hasło.",
       "enterPassword": "Wpisz hasło, aby potwierdzić usunięcie konta.",
       "failed": "Konto nie zostało usunięte. {{reason}}"
-    }
+    },
+    "signedInAs": "Zalogowano jako {{email}}.",
+    "switchHint": "Przestrzenie robocze przełączysz w menu u góry paska bocznego."
   },
   "workspaceSettings": {
     "kicker": "USTAWIENIA OBSZARU ROBOCZEGO",

@@ -1315,6 +1315,16 @@
       }
     }
   },
+  "settings": {
+    "title": "Settings",
+    "tabsLabel": "Settings sections",
+    "tabs": {
+      "profile": "Profile",
+      "workspace": "Workspace",
+      "integrations": "Integrations",
+      "import": "Import"
+    }
+  },
   "workspace": {
     "kicker": "YOUR WORKSPACE",
     "createTitle": "Create a workspace",
@@ -1368,7 +1378,9 @@
       "confirmPassword": "You’ll be asked for your password next.",
       "enterPassword": "Enter your password to confirm account deletion.",
       "failed": "Your account was not deleted. {{reason}}"
-    }
+    },
+    "signedInAs": "Signed in as {{email}}.",
+    "switchHint": "Switch workspaces from the menu at the top of the sidebar."
   },
   "workspaceSettings": {
     "kicker": "WORKSPACE SETTINGS",

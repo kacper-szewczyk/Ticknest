@@ -1,5 +1,5 @@
 import type { Locator } from '@playwright/test'
-import { demoAccount, expect, navigateTo, reseedEmulators, signInAs, test } from './fixtures'
+import { demoAccount, expect, openSettingsSection, reseedEmulators, signInAs, test } from './fixtures'
 
 test.beforeAll(reseedEmulators)
 
@@ -38,7 +38,7 @@ test('an owner previews and imports a Clockify export, and re-importing it adds 
   const member = demoAccount('member')
 
   await signInAs(page, 'owner')
-  await navigateTo(page, 'settings')
+  await openSettingsSection(page, 'import')
   const panel = page.getByTestId('clockify-import')
 
   await test.step('preview', async () => {
@@ -89,8 +89,9 @@ test('an owner previews and imports a Clockify export, and re-importing it adds 
 
 test('members do not see the import', async ({ page, consoleErrors }) => {
   await signInAs(page, 'member')
-  await navigateTo(page, 'settings')
+  await openSettingsSection(page, 'workspace')
   await expect(page.getByTestId('workspace-settings')).toBeVisible()
+  await expect(page.getByTestId('settings-tab-import')).toHaveCount(0)
   await expect(page.getByTestId('clockify-import')).toHaveCount(0)
   expect(consoleErrors).toEqual([])
 })

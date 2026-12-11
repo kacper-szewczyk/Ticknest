@@ -2,7 +2,6 @@ import Alert from '@mui/material/Alert'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import ButtonBase from '@mui/material/ButtonBase'
-import Chip from '@mui/material/Chip'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Stack from '@mui/material/Stack'
@@ -20,7 +19,6 @@ import { localeWeekStart, type WeekStart, weekdayName } from './lib/dates'
 import { setPageTitle } from './lib/documentTitle'
 import { readableError } from './lib/errors'
 import { isFeatureEnabled } from './lib/featureFlags'
-import { isGoogleCalendarAvailable } from './lib/googleCalendarConfig'
 import { usePendingLeaveCount } from './usePendingLeaveCount'
 import { InstallAppButton } from './InstallAppButton'
 import { clearInviteParamsFromAddressBar, hasInviteParams } from './lib/inviteLink'
@@ -44,10 +42,9 @@ import {
   subscribeToTeamSize,
 } from './lib/workspaces'
 import { type WorkspaceView, DEFAULT_VIEW, canOpenView, isWorkspaceView, resolveView } from './lib/workspaceViews'
+import { type SettingsSection, settingsSectionFromHash } from './lib/settingsSections'
 import { AppShell, NavIcon, type NavItem } from './AppShell'
 import { useSidebarControls } from './sidebarControls'
-import { AppearancePanel } from './AppearancePanel'
-import { LanguagePanel } from './LanguagePanel'
 import { ProfileLanguageMenu } from './ProfileLanguageMenu'
 import { i18n, useAppLanguage, useTranslation } from './i18n'
 import { Brand } from './Brand'
@@ -56,15 +53,12 @@ import type { SetupSummary } from './SetupWizard'
 import { TimeEntriesPanel } from './TimeEntriesPanel'
 import { TimerBar } from './TimerBar'
 import { TimesheetDashboard } from './TimesheetDashboard'
-import { WorkspaceSettingsPanel } from './WorkspaceSettingsPanel'
+import { SettingsView } from './SettingsView'
 import { FormMessage, LoadingState } from './ui'
 import { useEmailVerified } from './useEmailVerified'
 import { useFocusViewHeading } from './useFocusViewHeading'
 
 // Reports, budgets, and member management are visited less often, so they load on demand to keep the initial bundle small.
-const GoogleCalendarPanel = lazy(() =>
-  import('./GoogleCalendarPanel').then((module) => ({ default: module.GoogleCalendarPanel })),
-)
 const ReportsPanel = lazy(() => import('./ReportsPanel').then((module) => ({ default: module.ReportsPanel })))
 const MemberManagementPanel = lazy(() =>
   import('./MemberManagementPanel').then((module) => ({ default: module.MemberManagementPanel })),
@@ -81,18 +75,8 @@ const TeamTimeOffPanel = lazy(() =>
 const TimeOffApprovalsPanel = lazy(() =>
   import('./TimeOffApprovalsPanel').then((module) => ({ default: module.TimeOffApprovalsPanel })),
 )
-const ClockifyImportPanel = lazy(() =>
-  import('./ClockifyImportPanel').then((module) => ({ default: module.ClockifyImportPanel })),
-)
-const ConnectedAppsPanel = lazy(() =>
-  import('./ConnectedAppsPanel').then((module) => ({ default: module.ConnectedAppsPanel })),
-)
 const RatesPanel = lazy(() => import('./RatesPanel').then((module) => ({ default: module.RatesPanel })))
 const InvoicesPanel = lazy(() => import('./InvoicesPanel').then((module) => ({ default: module.InvoicesPanel })))
-const InvoicingConnectionsCard = lazy(() =>
-  import('./InvoicingConnectionsCard').then((module) => ({ default: module.InvoicingConnectionsCard })),
-)
-const LeaveTypesPanel = lazy(() => import('./LeaveTypesPanel').then((module) => ({ default: module.LeaveTypesPanel })))
 // Setup runs once per workspace, right after it is created.
 const SetupWizard = lazy(() => import('./SetupWizard').then((module) => ({ default: module.SetupWizard })))
 
@@ -108,9 +92,10 @@ function mainMaxWidth(view: WorkspaceView | null): number {
 const MAIN_ID = 'main-content'
 
 // The current page lives in the URL hash so refreshes and the back button keep it.
-// A view may carry its own state after a '?', e.g. #reports?group=client.
+// A view may carry a sub-page after a '/', e.g. #settings/integrations, and its own state after a '?',
+// e.g. #reports?group=client.
 function viewFromHash(): WorkspaceView | null {
-  const hash = window.location.hash.slice(1).split('?')[0]
+  const hash = window.location.hash.slice(1).split('?')[0].split('/')[0]
   return isWorkspaceView(hash) ? hash : null
 }
 
@@ -142,6 +127,10 @@ export function WorkspaceScreen({ user }: { user: User }) {
   const [loadedTeam, setLoadedTeam] = useState<{ workspaceId: string; team: TeamSize } | null>(null)
   const [dismissedReminders, setDismissedReminders] = useState<string[]>([])
   const [view, setView] = useState<WorkspaceView>(() => viewFromHash() ?? (inviteLink ? 'settings' : DEFAULT_VIEW))
+  // An invitation link lands on Settings › Workspace, where the join form is.
+  const [settingsSection, setSettingsSection] = useState<SettingsSection | null>(
+    () => settingsSectionFromHash(window.location.hash) ?? (inviteLink && !viewFromHash() ? 'workspace' : null),
+  )
   // Bumped on every navigation (not on first load), which moves focus to the new view's heading.
   const [navigationCount, setNavigationCount] = useState(0)
   const mainRef = useRef<HTMLElement>(null)
@@ -149,9 +138,14 @@ export function WorkspaceScreen({ user }: { user: User }) {
 
   useEffect(() => {
     // Back and forward buttons; navigate() below also changes the hash, which lands here as well.
+    let previousView = viewFromHash()
     const syncView = () => {
-      setView(viewFromHash() ?? DEFAULT_VIEW)
-      setNavigationCount((count) => count + 1)
+      const next = viewFromHash()
+      setView(next ?? DEFAULT_VIEW)
+      setSettingsSection(settingsSectionFromHash(window.location.hash))
+      // Switching between Settings tabs keeps focus on the tab bar instead of jumping to the page heading.
+      if (next !== previousView) setNavigationCount((count) => count + 1)
+      previousView = next
     }
     window.addEventListener('hashchange', syncView)
     return () => window.removeEventListener('hashchange', syncView)
@@ -286,7 +280,6 @@ export function WorkspaceScreen({ user }: { user: User }) {
   const seesAllEntries = canSeeAllEntries(activeWorkspace?.role)
   const budgetsEnabled = isFeatureEnabled('budgets')
   const timeOffEnabled = isFeatureEnabled('timeOff')
-  const mcpEnabled = isFeatureEnabled('mcp')
   const invoicingEnabled = isFeatureEnabled('invoicing')
   const viewAccess = { isOwner, seesAllEntries, budgetsEnabled, timeOffEnabled, invoicingEnabled }
   // Requests the signed-in owner or manager can decide, for the badge on Time-off approvals.
@@ -354,14 +347,22 @@ export function WorkspaceScreen({ user }: { user: User }) {
   ]
   const navItems = activeWorkspace ? allNavItems.filter((item) => canOpenView(item.value, viewAccess)) : []
 
-  function navigate(next: WorkspaceView) {
+  function navigate(next: WorkspaceView, section?: SettingsSection) {
     setError('')
     setNotice('')
     // Leaving setup through the sidebar counts as skipping it; the reminder card offers it again.
     setSetupWorkspaceId(null)
-    window.location.hash = next
+    window.location.hash = section ? `${next}/${section}` : next
     setView(next)
+    setSettingsSection(section ?? null)
     setNavigationCount((count) => count + 1)
+  }
+
+  function openSettingsSection(section: SettingsSection) {
+    setError('')
+    setNotice('')
+    window.location.hash = `settings/${section}`
+    setSettingsSection(section)
   }
 
   const isShowingView = activeWorkspace !== undefined && setupWorkspaceId !== activeWorkspace.id
@@ -847,7 +848,7 @@ export function WorkspaceScreen({ user }: { user: User }) {
                   key={activeWorkspace.id}
                   workspaceId={activeWorkspace.id}
                   catalog={catalog}
-                  onOpenSettings={() => navigate('settings')}
+                  onOpenSettings={() => navigate('settings', 'integrations')}
                 />
               </Suspense>
             )}
@@ -861,109 +862,39 @@ export function WorkspaceScreen({ user }: { user: User }) {
               </Suspense>
             )}
             {currentView === 'settings' && (
-              <>
-                <Paper
-                  component="section"
-                  variant="outlined"
-                  sx={{ maxWidth: 750, mx: 'auto', mt: 2.25, p: { xs: 2.25, sm: 4 }, borderRadius: '18px' }}
-                >
-                  <Typography variant="overline" component="p">
-                    {t('workspace.kicker')}
-                  </Typography>
-                  <Typography variant="h2" component="h1" sx={{ my: 1, overflowWrap: 'anywhere' }}>
-                    {activeWorkspace.name}
-                  </Typography>
-                  <Typography variant="body2" color="text.secondary" sx={{ lineHeight: 1.6 }}>
-                    Signed in as {user.email}.
-                    {(workspaces?.length ?? 0) > 1 && ' Switch workspaces from the menu at the top of the sidebar.'}
-                  </Typography>
-                  <Chip
-                    variant="outlined"
-                    color="success"
-                    icon={
-                      <Box
-                        component="span"
-                        sx={{
-                          width: 7,
-                          height: 7,
-                          borderRadius: '50%',
-                          bgcolor: 'success.main',
-                          boxShadow: (theme) => `0 0 0 3px ${alpha(theme.palette.success.main, 0.13)}`,
-                        }}
-                      />
-                    }
-                    label={t(`workspace.role.${activeWorkspace.role}`)}
-                    sx={{ mt: 2, pl: 0.75 }}
-                  />
-                </Paper>
-                <WorkspaceSettingsPanel
-                  key={activeWorkspace.id}
-                  workspace={activeWorkspace}
-                  onSaved={refreshWorkspaces}
-                />
-                {isOwner && invoicingEnabled && (
-                  <Suspense fallback={null}>
-                    <InvoicingConnectionsCard key={activeWorkspace.id} workspaceId={activeWorkspace.id} />
-                  </Suspense>
-                )}
-                {isOwner && timeOffEnabled && (
-                  <Suspense fallback={null}>
-                    <LeaveTypesPanel key={activeWorkspace.id} workspaceId={activeWorkspace.id} />
-                  </Suspense>
-                )}
-                {seesAllEntries && (
-                  <Suspense fallback={null}>
-                    <ClockifyImportPanel
-                      key={activeWorkspace.id}
-                      workspaceId={activeWorkspace.id}
-                      currentUserId={user.uid}
-                      catalog={catalog}
-                      defaultTimeZone={
-                        activeWorkspace.timezone ?? Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC'
-                      }
-                    />
-                  </Suspense>
-                )}
-                <AppearancePanel user={user} />
-                <LanguagePanel user={user} />
-                {isGoogleCalendarAvailable() && (
-                  <Suspense fallback={null}>
-                    <GoogleCalendarPanel
-                      key={activeWorkspace.id}
-                      user={user}
-                      workspaceId={activeWorkspace.id}
-                      catalog={catalog}
-                    />
-                  </Suspense>
-                )}
-                {mcpEnabled && (
-                  <Suspense fallback={null}>
-                    <ConnectedAppsPanel />
-                  </Suspense>
-                )}
-                {joinWorkspaceForm}
-                <Stack
-                  direction={{ xs: 'column', sm: 'row' }}
-                  sx={{
-                    maxWidth: 750,
-                    mx: 'auto',
-                    alignItems: { xs: 'flex-start', sm: 'center' },
-                    justifyContent: 'space-between',
-                    gap: { xs: 0.75, sm: 2 },
-                    mt: 4,
-                    pt: 2,
-                    borderTop: 1,
-                    borderColor: 'divider',
-                  }}
-                >
-                  <Button size="small" color="error" onClick={() => void handleDeleteAccount()} disabled={pending}>
-                    {t('workspace.deleteAccount.action')}
-                  </Button>
-                  <Typography variant="caption" color="text.secondary">
-                    {t('workspace.deleteAccount.dataStays')}
-                  </Typography>
-                </Stack>
-              </>
+              <SettingsView
+                user={user}
+                workspace={activeWorkspace}
+                workspaceCount={workspaces?.length ?? 0}
+                catalog={catalog}
+                requestedSection={settingsSection}
+                onSectionChange={openSettingsSection}
+                onWorkspaceSaved={refreshWorkspaces}
+                joinWorkspaceForm={joinWorkspaceForm}
+                deleteAccount={
+                  <Stack
+                    direction={{ xs: 'column', sm: 'row' }}
+                    sx={{
+                      maxWidth: 750,
+                      mx: 'auto',
+                      alignItems: { xs: 'flex-start', sm: 'center' },
+                      justifyContent: 'space-between',
+                      gap: { xs: 0.75, sm: 2 },
+                      mt: 4,
+                      pt: 2,
+                      borderTop: 1,
+                      borderColor: 'divider',
+                    }}
+                  >
+                    <Button size="small" color="error" onClick={() => void handleDeleteAccount()} disabled={pending}>
+                      {t('workspace.deleteAccount.action')}
+                    </Button>
+                    <Typography variant="caption" color="text.secondary">
+                      {t('workspace.deleteAccount.dataStays')}
+                    </Typography>
+                  </Stack>
+                }
+              />
             )}
           </>
         ) : workspaces === undefined ? (
