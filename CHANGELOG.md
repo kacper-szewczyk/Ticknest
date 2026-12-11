@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.66.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.65.0...ticknest-v1.66.0) (2026-12-11)
+
+
+### Features
+
+* continue invoice numbering after switching invoicing services ([#409](https://github.com/kacper-szewczyk/Ticknest/issues/409)) ([4817c98](https://github.com/kacper-szewczyk/Ticknest/commit/4817c98c26c2d578e0e046696f0444c6612fc0f2))
+
 ## [1.65.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.64.2...ticknest-v1.65.0) (2026-12-11)
 
 
