@@ -1042,11 +1042,14 @@
       "oneAtATime": "Invoices are created in {{connector}}. To use another service, disconnect {{connector}} first.",
       "unknownConnected": "An invoicing service this version of Tickness does not know is connected.",
       "none": "No invoicing services are available.",
-      "disconnectFirst": "Disconnect {{connector}} to connect this service instead."
+      "chooseTitle": "Choose the service to create invoices in",
+      "connectTitle": "Connect {{connector}}",
+      "back": "Back"
     },
     "connectors": {
       "fakturownia": {
         "description": "Fakturownia (fakturownia.pl). Fill in your company details there under Settings › Company details first. The API token is under Settings › Account settings › Integration.",
+        "summary": "Online invoicing at fakturownia.pl.",
         "fields": {
           "subdomain": "Account address",
           "apiToken": "API token"
@@ -1058,6 +1061,7 @@
       },
       "infakt": {
         "description": "inFakt (infakt.pl). Create an API key with access to invoices under Settings › Other options › API. Invoices are created as drafts, unless you send them to KSeF at once.",
+        "summary": "Online accounting and invoicing at infakt.pl.",
         "fields": {
           "apiKey": "API key"
         },
@@ -1067,6 +1071,7 @@
       },
       "fake": {
         "description": "A stand-in service for the emulator tests. It is never offered in a deployed project.",
+        "summary": "A stand-in service for the emulator tests.",
         "fields": {
           "apiKey": "API key"
         },
