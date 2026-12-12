@@ -39,7 +39,7 @@ npx firebase login:list
 
 If it lists no account, ask the human to run `npx firebase login` in their own terminal. It opens a browser. Continue when `login:list` shows their account.
 
-The [gcloud CLI](https://cloud.google.com/sdk/docs/install) is optional. With it, the agent can link billing in step 3.
+The [gcloud CLI](https://cloud.google.com/sdk/docs/install) is optional. With it, the agent can link billing in step 3 and turn on the Firestore API in step 4.
 
 ## 2. Firebase project
 
@@ -80,6 +80,8 @@ gcloud billing projects describe <project-id> --format="value(billingEnabled)"
 - the human upgrades the project to Blaze at `https://console.firebase.google.com/project/<project-id>/usage/details`, or
 - ⚠️ with gcloud, list the accounts with `gcloud billing accounts list --filter=open=true`. The human picks one, and after their yes run `gcloud billing projects link <project-id> --billing-account=<account-id>`.
 
+If linking fails because the billing account has reached its limit of linked projects, nothing has changed. 🧑 Tell the human. They can unlink a project they no longer use at [Billing → Account management](https://console.cloud.google.com/billing/projects), link another billing account, or ask Google for a [higher quota](https://support.google.com/code/contact/billing_quota_increase). ⚠️ Unlink another project only after the human names it and says yes, because its paid services stop.
+
 🧑 **Ask the human to set a budget alert** now at [Billing → Budgets & alerts](https://console.cloud.google.com/billing/budgets), for example $5 a month. An alert sends email but does not cap spending. [Set a budget alert](docs/operations.md#set-a-budget-alert) has the steps.
 
 ## 4. Region and Firestore database
@@ -93,6 +95,14 @@ npx firebase firestore:databases:list --project <project-id> --json --non-intera
 If the `(default)` database exists, use its `locationId` as `<region>` and skip the create command. A new project may answer with an error here because the Firestore API is not on yet. Treat that as "no database".
 
 🧑 **Otherwise, ask the human for a region.** The database location can't be changed later. Suggest `europe-central2` (Warsaw) for Polish and EU users, `europe-west1` for the rest of Europe, and `us-central1` for the US. Use one region such as `europe-central2`, not a multi-region such as `eur3`, because the same value is the Functions region.
+
+A new project doesn't have the Cloud Firestore API on, and the create command then fails with `HTTP Error: 403, Cloud Firestore API has not been used in project <project-id>`. Turn the API on first. It costs nothing, and it does nothing if the API is already on:
+
+```sh
+gcloud services enable firestore.googleapis.com --project <project-id>
+```
+
+Without gcloud, ask the human to click **Enable** at `https://console.cloud.google.com/apis/library/firestore.googleapis.com?project=<project-id>`.
 
 ⚠️ Create the database:
 
@@ -161,6 +171,12 @@ npx firebase deploy --only hosting,firestore:rules,firestore:indexes,functions -
 ```
 
 The first deploy turns on the Google Cloud APIs that Functions need and can take several minutes. If it fails with a permission or "API not enabled" error right after the APIs were turned on, wait a minute and run it once more. If it fails again, stop and report the error.
+
+The first deploy can also end with `Functions successfully deployed but could not set up cleanup policy in location <region>`. In a terminal the Firebase CLI asks about this policy, but a non-interactive run stops before it releases Hosting. The policy deletes old Functions container images, so they don't build up as a storage bill. ⚠️ After the human's yes, set it and run the same deploy again. Functions that haven't changed are skipped:
+
+```sh
+npx firebase functions:artifacts:setpolicy --location <region> --project <project-id>
+```
 
 ## 8. Check the deploy
 
