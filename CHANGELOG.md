@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.73.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.72.0...ticknest-v1.73.0) (2026-12-12)
+
+
+### Features
+
+* connect an invoicing service in steps ([#433](https://github.com/kacper-szewczyk/Ticknest/issues/433)) ([9784d21](https://github.com/kacper-szewczyk/Ticknest/commit/9784d2106e14017cc032e9529606aa180af46d11)), closes [#429](https://github.com/kacper-szewczyk/Ticknest/issues/429)
+
 ## [1.72.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.71.0...ticknest-v1.72.0) (2026-12-12)
 
 
