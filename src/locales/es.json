@@ -1080,11 +1080,14 @@
       "oneAtATime": "Las facturas se crean en {{connector}}. Para usar otro servicio, desconecta primero {{connector}}.",
       "unknownConnected": "Hay conectado un servicio de facturación que esta versión de Tickness no conoce.",
       "none": "No hay servicios de facturación disponibles",
-      "disconnectFirst": "Desconecta {{connector}} para conectar este servicio en su lugar."
+      "chooseTitle": "Elige el servicio en el que crear las facturas",
+      "connectTitle": "Conectar {{connector}}",
+      "back": "Atrás"
     },
     "connectors": {
       "fakturownia": {
         "description": "Fakturownia (fakturownia.pl). Primero añade allí los datos de tu empresa, en Ustawienia › Dane firmy. El token de API está en Ajustes › Ajustes de la cuenta › Integración.",
+        "summary": "Facturación online en fakturownia.pl.",
         "fields": {
           "subdomain": "Dirección de la cuenta",
           "apiToken": "Token de API"
@@ -1096,6 +1099,7 @@
       },
       "infakt": {
         "description": "inFakt (infakt.pl). Crea una clave de API con acceso a las facturas en Ustawienia › Inne opcje › API. Las facturas se crean como borradores, salvo que las envíes a KSeF en el momento.",
+        "summary": "Contabilidad y facturación online en infakt.pl.",
         "fields": {
           "apiKey": "Clave de API"
         },
@@ -1105,6 +1109,7 @@
       },
       "fake": {
         "description": "Un servicio de prueba para los tests con emuladores. Nunca se ofrece en un proyecto desplegado.",
+        "summary": "Un servicio de prueba para los tests con emuladores.",
         "fields": {
           "apiKey": "Clave de API"
         },
