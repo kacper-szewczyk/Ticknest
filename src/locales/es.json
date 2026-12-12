@@ -1053,8 +1053,9 @@
     "kicker": "FACTURACIÓN",
     "title": "Facturas",
     "description": "Crea facturas a partir de las horas facturables de un cliente en el servicio de facturación conectado en Ajustes. Tickness nunca envía facturas a KSeF por sí mismo: lo hace el servicio según su propia configuración.",
-    "notConnected": "Conecta un servicio de facturación en Ajustes para crear facturas.",
-    "openSettings": "Abrir Ajustes",
+    "notConnectedTitle": "No hay ningún servicio de facturación conectado",
+    "notConnected": "Conecta el servicio en el que facturas y podrás crear aquí facturas a partir de las horas facturables de tus clientes.",
+    "openSettings": "Conectar un servicio",
     "connection": {
       "kicker": "FACTURACIÓN",
       "title": "Servicio de facturación",
