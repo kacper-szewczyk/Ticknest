@@ -1080,8 +1080,9 @@
     "kicker": "FAKTUROWANIE",
     "title": "Faktury",
     "description": "Wystawiaj faktury na podstawie godzin rozliczalnych klienta w serwisie do fakturowania połączonym w Ustawieniach. Tickness nigdy sam nie wysyła faktur do KSeF: robi to serwis, zgodnie ze swoimi ustawieniami.",
-    "notConnected": "Połącz serwis do fakturowania w Ustawieniach, aby wystawiać faktury.",
-    "openSettings": "Otwórz Ustawienia",
+    "notConnectedTitle": "Brak połączonego serwisu do fakturowania",
+    "notConnected": "Połącz serwis, w którym wystawiasz faktury, a wystawisz je tutaj na podstawie godzin rozliczalnych klientów.",
+    "openSettings": "Połącz serwis",
     "connection": {
       "kicker": "FAKTUROWANIE",
       "title": "Serwis do fakturowania",

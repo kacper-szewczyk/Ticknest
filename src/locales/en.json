@@ -1026,8 +1026,9 @@
     "kicker": "INVOICING",
     "title": "Invoices",
     "description": "Create invoices from a client's billable hours in the invoicing service connected in Settings. Tickness never sends invoices to KSeF itself: the service does that according to its own settings.",
-    "notConnected": "Connect an invoicing service in Settings to create invoices.",
-    "openSettings": "Open Settings",
+    "notConnectedTitle": "No invoicing service connected",
+    "notConnected": "Connect the service you invoice in, and you can create invoices from your clients' billable hours here.",
+    "openSettings": "Connect a service",
     "connection": {
       "kicker": "INVOICING",
       "title": "Invoicing service",
