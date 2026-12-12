@@ -1097,11 +1097,14 @@
       "oneAtATime": "Faktury są wystawiane w serwisie {{connector}}. Aby użyć innego serwisu, najpierw odłącz {{connector}}.",
       "unknownConnected": "Połączony jest serwis do fakturowania, którego ta wersja Tickness nie zna.",
       "none": "Brak dostępnych serwisów do fakturowania.",
-      "disconnectFirst": "Odłącz serwis {{connector}}, aby połączyć zamiast niego ten serwis."
+      "chooseTitle": "Wybierz serwis, w którym mają powstawać faktury",
+      "connectTitle": "Połącz z serwisem {{connector}}",
+      "back": "Wstecz"
     },
     "connectors": {
       "fakturownia": {
         "description": "Fakturownia (fakturownia.pl). Najpierw uzupełnij tam dane firmy w Ustawienia › Dane firmy. Kod API znajdziesz w Ustawienia › Ustawienia konta › Integracja.",
+        "summary": "Fakturowanie online w fakturownia.pl.",
         "fields": {
           "subdomain": "Adres konta",
           "apiToken": "Kod API"
@@ -1113,6 +1116,7 @@
       },
       "infakt": {
         "description": "inFakt (infakt.pl). Utwórz klucz API z dostępem do faktur w Ustawienia › Inne opcje › API. Faktury powstają jako szkice, chyba że od razu wyślesz je do KSeF.",
+        "summary": "Księgowość i fakturowanie online w infakt.pl.",
         "fields": {
           "apiKey": "Klucz API"
         },
@@ -1122,6 +1126,7 @@
       },
       "fake": {
         "description": "Zastępczy serwis do testów na emulatorach. Nigdy nie jest dostępny we wdrożonym projekcie.",
+        "summary": "Zastępczy serwis do testów na emulatorach.",
         "fields": {
           "apiKey": "Klucz API"
         },
