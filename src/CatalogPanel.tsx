@@ -32,7 +32,7 @@ import { missingInvoiceFields, type PersonBillingDetails } from './lib/clientBil
 import { readableError } from './lib/errors'
 import { isFeatureEnabled } from './lib/featureFlags'
 import { formatHoursInput } from './lib/hours'
-import { BillableChip, EmptyText, FormMessage, SectionCard, SectionHeading } from './ui'
+import { BillableChip, EmptyState, FormMessage, LoadingState, SectionCard, SectionHeading } from './ui'
 
 type EditorState = { key: number; open: boolean; record?: CatalogRecord; defaultProjectId?: string }
 type Project = Catalog['projects'][number]
@@ -216,18 +216,27 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
         </Stack>
 
         {!catalog ? (
-          <EmptyText>{t(`catalog.kinds.${kind}.loading`)}</EmptyText>
+          <LoadingState label={t(`catalog.kinds.${kind}.loading`)} sx={{ py: 6 }} />
         ) : records.length === 0 ? (
-          <Box sx={{ py: 2 }}>
-            <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5 }}>
-              {t(`catalog.kinds.${kind}.empty`)} {t(`catalog.kinds.${kind}.emptyHint`)}
-            </Typography>
-            <Button variant="outlined" onClick={() => openEditor()}>
-              {t(`catalog.kinds.${kind}.addFirst`)}
-            </Button>
-          </Box>
+          <EmptyState
+            size="large"
+            icon="catalog"
+            testId="catalog-empty"
+            title={t(`catalog.kinds.${kind}.empty`)}
+            description={t(`catalog.kinds.${kind}.emptyHint`)}
+            action={
+              <Button variant="contained" onClick={() => openEditor()} data-testid="catalog-add-first">
+                {t(`catalog.kinds.${kind}.addFirst`)}
+              </Button>
+            }
+          />
         ) : total === 0 ? (
-          <EmptyText>{t(`catalog.kinds.${kind}.allArchived`, { count: archivedCount })}</EmptyText>
+          <EmptyState
+            icon="archive"
+            testId="catalog-all-archived"
+            title={t(`catalog.kinds.${kind}.allArchived`)}
+            action={<Button onClick={() => setShowArchived(true)}>{t('catalog.showArchived')}</Button>}
+          />
         ) : (
           <>
             <Typography variant="caption" color="text.secondary" component="p" role="status" sx={{ mb: 0.5 }}>
@@ -237,7 +246,16 @@ export function CatalogPanel({ workspaceId }: { workspaceId: string }) {
                 ` · ${t(`catalog.kinds.${kind}.archivedHidden`, { count: archivedCount })}`}
             </Typography>
             {visible.length === 0 ? (
-              <EmptyText>{t(`catalog.kinds.${kind}.noMatch`, { query: query.trim() })}</EmptyText>
+              <EmptyState
+                icon="search"
+                testId="catalog-no-matches"
+                title={t(`catalog.kinds.${kind}.noMatch`, { query: query.trim() })}
+                action={
+                  <Button onClick={() => setQuery('')} data-testid="catalog-clear-search">
+                    {t('common.clearSearch')}
+                  </Button>
+                }
+              />
             ) : kind === 'projects' ? (
               projectGroups.map((group) => (
                 <CatalogGroup

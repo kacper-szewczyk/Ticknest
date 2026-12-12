@@ -9,6 +9,7 @@ import type { SxProps, Theme } from '@mui/material/styles'
 import { keyframes } from '@emotion/react'
 import type { ReactNode } from 'react'
 import { useTranslation } from './i18n'
+import { ICON_PATHS, type IconName } from './iconPaths'
 
 export function SectionCard({
   labelledBy,
@@ -179,11 +180,139 @@ export function LiveStatus({ children }: { children: ReactNode }) {
   )
 }
 
+/**
+ * A one-line note inside a list that has other content, such as an empty day in a week. A whole list or section with
+ * nothing in it gets an `EmptyState` instead.
+ */
 export function EmptyText({ children }: { children: ReactNode }) {
   return (
     <Typography variant="body2" color="text.secondary" sx={{ py: 1.5 }}>
       {children}
     </Typography>
+  )
+}
+
+/**
+ * What a list or section shows when it has nothing in it: what will appear here, and the next step when there is one.
+ *
+ * - `large`, for a section that holds nothing else: a centered dashed card with the icon in a circle.
+ * - `compact`, for a list inside a card that also holds other content: a row with a small icon.
+ *
+ * When filters or a search hide everything, say what didn't match and make `action` the control that clears them.
+ * The title is not a heading, so it never changes the page outline; the icon is decorative.
+ */
+export function EmptyState({
+  icon,
+  title,
+  description,
+  action,
+  size = 'compact',
+  testId,
+  sx,
+}: {
+  icon?: IconName
+  title: ReactNode
+  description?: ReactNode
+  /** A button or link to the next step. */
+  action?: ReactNode
+  size?: 'large' | 'compact'
+  /** Names the empty state for the e2e tests. */
+  testId?: string
+  sx?: SxProps<Theme>
+}) {
+  const isLarge = size === 'large'
+  const iconSize = isLarge ? 52 : 36
+  return (
+    <Box
+      data-testid={testId}
+      data-empty-state={size}
+      sx={[
+        {
+          display: 'flex',
+          gap: isLarge ? 1.5 : 1.75,
+          border: 1,
+          borderStyle: 'dashed',
+          borderColor: 'divider',
+          borderRadius: isLarge ? '14px' : '12px',
+          minWidth: 0,
+        },
+        isLarge
+          ? {
+              flexDirection: 'column',
+              alignItems: 'center',
+              textAlign: 'center',
+              mt: 3,
+              px: { xs: 2.5, sm: 4 },
+              py: { xs: 3.5, sm: 4.5 },
+              bgcolor: 'action.hover',
+            }
+          : {
+              flexDirection: { xs: 'column', sm: 'row' },
+              alignItems: { xs: 'flex-start', sm: 'center' },
+              mt: 1.5,
+              px: 2,
+              py: 1.75,
+            },
+        ...(Array.isArray(sx) ? sx : [sx]),
+      ]}
+    >
+      {icon && (
+        <Box
+          sx={{
+            display: 'grid',
+            placeItems: 'center',
+            flexShrink: 0,
+            width: iconSize,
+            height: iconSize,
+            borderRadius: '50%',
+            color: 'primary.main',
+            bgcolor: isLarge ? 'background.paper' : 'action.hover',
+            border: isLarge ? 1 : 0,
+            borderColor: 'divider',
+          }}
+        >
+          <Box
+            component="svg"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            sx={{
+              width: isLarge ? 26 : 20,
+              height: isLarge ? 26 : 20,
+              fill: 'none',
+              stroke: 'currentColor',
+              strokeWidth: 1.8,
+              strokeLinecap: 'round',
+              strokeLinejoin: 'round',
+            }}
+          >
+            {ICON_PATHS[icon]}
+          </Box>
+        </Box>
+      )}
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography
+          component="p"
+          sx={{
+            fontWeight: 650,
+            lineHeight: 1.35,
+            fontSize: isLarge ? '1.125rem' : '0.9375rem',
+            overflowWrap: 'anywhere',
+          }}
+        >
+          {title}
+        </Typography>
+        {description && (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ mt: 0.5, lineHeight: 1.55, maxWidth: isLarge ? 440 : undefined, mx: isLarge ? 'auto' : 0 }}
+          >
+            {description}
+          </Typography>
+        )}
+      </Box>
+      {action && <Box sx={{ flexShrink: 0, mt: isLarge ? 1 : 0 }}>{action}</Box>}
+    </Box>
   )
 }
 

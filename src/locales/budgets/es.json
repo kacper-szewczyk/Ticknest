@@ -16,8 +16,8 @@
     "all": "Todos"
   },
   "loading": "Cargando presupuestos…",
-  "empty": "Aún no hay presupuestos. Selecciona Nuevo presupuesto para fijar el objetivo de horas de un miembro.",
-  "noMatches": "Ningún presupuesto coincide con estos filtros.",
+  "empty": "Aún no hay presupuestos",
+  "noMatches": "Ningún presupuesto coincide con estos filtros",
   "shownCount_one": "{{shown}} de {{count}} presupuesto",
   "shownCount_many": "{{shown}} de {{count}} presupuestos",
   "shownCount_other": "{{shown}} de {{count}} presupuestos",
@@ -143,10 +143,11 @@
     "manage": "Gestionar presupuestos",
     "intro": "Las horas que se te pide registrar en un proyecto o cliente. Solo cuentan las entradas terminadas, y los días se cuentan en {{timeZone}}.",
     "loading": "Cargando tus presupuestos…",
-    "empty": "No tienes presupuestos activos ni próximos. Los propietarios y gestores los configuran en la <link>página de Presupuestos</link>.",
+    "empty": "Aún no tienes presupuestos",
     "active": "Activos",
     "upcoming": "Próximos",
-    "starts": "Empieza el {{day}}"
+    "starts": "Empieza el {{day}}",
+    "emptyHint": "Cuando un propietario o gestor te fije un objetivo de horas, aparecerá aquí con tu progreso."
   },
   "team": {
     "kicker": "OBJETIVOS DE HORAS DEL EQUIPO",
@@ -164,8 +165,8 @@
     "activeTo": "Activo hasta",
     "windowInvalid": "Elige un día igual o posterior al inicio.",
     "loading": "Cargando el progreso de los presupuestos…",
-    "noMatches": "Ningún presupuesto coincide con estos filtros.",
-    "empty": "Nadie tiene presupuesto todavía. Créalos en la <link>página de Presupuestos</link>.",
+    "noMatches": "Ningún presupuesto coincide con estos filtros",
+    "empty": "Aún no hay presupuestos",
     "range": "Periodo",
     "targetColumn": "Objetivo",
     "expectedToDate": "Esperado hasta hoy",
@@ -179,6 +180,8 @@
     "days": "Días",
     "viewDays": "Ver los días de {{member}} en {{target}}",
     "timeZoneNote": "Los días se cuentan en {{timeZone}}.",
-    "close": "Cerrar"
-  }
+    "close": "Cerrar",
+    "emptyHint": "Los presupuestos fijados en la página de Presupuestos muestran aquí el progreso de todos."
+  },
+  "emptyHint": "Fija cuántas horas debe registrar un miembro en un proyecto o cliente y sigue su progreso."
 }

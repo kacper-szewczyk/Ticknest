@@ -180,7 +180,9 @@
     "untitledEntry": "Wpis bez nazwy",
     "saving": "Zapisywanie…",
     "running": "Trwa",
-    "loading": "Ładowanie…"
+    "loading": "Ładowanie…",
+    "clearFilters": "Wyczyść filtry",
+    "clearSearch": "Wyczyść wyszukiwanie"
   },
   "setup": {
     "kicker": "KONFIGURACJA: {{workspace}}",
@@ -307,13 +309,14 @@
       "request": "Złóż wniosek",
       "balancesLabel": "Saldo na {{year}}",
       "requestsHeading": "Wnioski w {{year}}",
-      "empty": "W tym roku nie złożono jeszcze żadnego wniosku.",
+      "empty": "W tym roku nie złożono jeszcze żadnego wniosku",
       "cancel": "Anuluj wniosek",
       "cancelling": "Anulowanie…",
       "cancelConfirm": "Anulować ten wniosek? Dni wrócą do Twojego salda.",
       "cancelled": "Wniosek anulowany.",
       "submittedPending": "Wniosek wysłany. Czeka na akceptację.",
-      "submittedApproved": "Wniosek zatwierdzony."
+      "submittedApproved": "Wniosek zatwierdzony.",
+      "emptyHint": "Złóż wniosek o dzień wolny lub dłuższą przerwę i śledź tutaj jego status."
     },
     "request": {
       "title": "Wniosek o nieobecność",
@@ -343,7 +346,7 @@
       "kicker": "NIEOBECNOŚCI ZESPOŁU",
       "title": "Akceptacja nieobecności",
       "intro": "Oczekujące wnioski Twojego zespołu. Nikt nie akceptuje własnego wniosku: Twoje trafiają do innego menedżera lub właściciela.",
-      "empty": "Żaden wniosek nie czeka na decyzję.",
+      "empty": "Wszystko załatwione",
       "approve": "Zatwierdź",
       "reject": "Odrzuć",
       "approveTitle": "Zatwierdź nieobecność",
@@ -356,14 +359,16 @@
       "rejected": "Odrzucono wniosek: {{name}}.",
       "cancelConfirm": "Anulować zatwierdzoną nieobecność ({{name}})? Dni wrócą do salda.",
       "cancelled": "Anulowano nieobecność: {{name}}.",
-      "balanceAfterUnlimited": "Ten rodzaj nie ma limitu."
+      "balanceAfterUnlimited": "Ten rodzaj nie ma limitu.",
+      "emptyHint": "Tu pojawią się nowe wnioski urlopowe zespołu do zatwierdzenia lub odrzucenia."
     },
     "approved": {
       "kicker": "ZATWIERDZONE NIEOBECNOŚCI",
       "title": "Zatwierdzone nieobecności w {{year}}",
       "intro": "Zatwierdzone nieobecności w całej przestrzeni roboczej. Członek może anulować swoją nieobecność, dopóki się nie zacznie; potem anuluje ją tutaj osoba akceptująca.",
-      "empty": "W tym roku nie ma zatwierdzonych nieobecności.",
-      "cancel": "Anuluj nieobecność"
+      "empty": "W tym roku nie ma zatwierdzonych nieobecności",
+      "cancel": "Anuluj nieobecność",
+      "emptyHint": "Tu pojawią się zatwierdzone nieobecności, żeby było widać, kogo i kiedy nie ma."
     },
     "balances": {
       "kicker": "LIMITY",
@@ -436,7 +441,7 @@
       "legendLabel": "Legenda",
       "legendHalf": "Pół dnia",
       "legendPending": "Oczekuje",
-      "empty": "Brak zatwierdzonych i oczekujących nieobecności: {{month}}.",
+      "empty": "Brak zatwierdzonych i oczekujących nieobecności: {{month}}",
       "loading": "Wczytywanie nieobecności zespołu…",
       "removed": "{{name}} (usunięty)",
       "pendingButton_one": "{{count}} wniosek do zatwierdzenia",
@@ -638,7 +643,7 @@
     "noProject": "Bez projektu",
     "noTask": "Bez zadania",
     "unknownUser": "Nieznana osoba",
-    "noMatches": "Żaden zakończony wpis nie pasuje do tych filtrów.",
+    "noMatches": "Żaden zakończony wpis nie pasuje do tych filtrów",
     "updatingSummary": "Aktualizowanie podsumowania…",
     "shareOfTotal": "{{percent}}% całości",
     "billableTime": "Płatne {{time}}",
@@ -660,7 +665,7 @@
     "searchResults_many": "{{matches, number}} z {{count, number}} wpisów · od najnowszych",
     "searchResults_other": "{{matches, number}} z {{count, number}} wpisu · od najnowszych",
     "newestFirst": "Od najnowszych",
-    "noSearchMatches": "Żaden wpis nie pasuje do „{{search}}”.",
+    "noSearchMatches": "Żaden wpis nie pasuje do „{{search}}”",
     "showMore": "Pokaż więcej wpisów",
     "columns": {
       "date": "Data",
@@ -713,7 +718,8 @@
       "billableOnly": "Tylko płatne",
       "nonBillableOnly": "Tylko niepłatne"
     },
-    "noAmount": "Brak kwoty"
+    "noAmount": "Brak kwoty",
+    "noMatchesHint": "Wybierz szerszy zakres dat albo mniej filtrów."
   },
   "timer": {
     "region": "Licznik czasu",
@@ -769,7 +775,9 @@
     "addEntry": "Dodaj wpis",
     "noEntries": "Brak wpisów",
     "addTime": "Dodaj czas",
-    "addManualEntry": "Dodaj wpis ręcznie"
+    "addManualEntry": "Dodaj wpis ręcznie",
+    "emptyWeek": "Nic nie zarejestrowano w tym tygodniu",
+    "emptyWeekHint": "Uruchom licznik, gdy zaczynasz pracę, albo dodaj czas, który już przepracowano."
   },
   "dashboard": {
     "kickerTeam": "KARTA CZASU ZESPOŁU",
@@ -829,7 +837,7 @@
     },
     "view": "Pokaż",
     "viewTimesheetFor": "Pokaż kartę czasu: {{name}}",
-    "noMatchingMembers": "Żaden członek nie pasuje do tych filtrów.",
+    "noMatchingMembers": "Żaden członek nie pasuje do tych filtrów",
     "weekNavigation": "Przełączanie tygodni",
     "thisWeek": "Ten tydzień",
     "weekTargetProgress": "{{percent}}% 40-godzinnego tygodnia",
@@ -846,9 +854,9 @@
       "running": "Trwa"
     },
     "timelineHelp": "Wybierz wpis na osi czasu, aby go edytować. Wpisy zbyt krótkie, by je tu wybrać, można edytować na karcie Wpisy.",
-    "weekNotStarted": "Ten tydzień jeszcze się nie zaczął.",
-    "noEntriesDay": "Brak wpisów tego dnia.",
-    "noEntriesWeek": "Brak wpisów w tym tygodniu.",
+    "weekNotStarted": "Ten tydzień jeszcze się nie zaczął",
+    "noEntriesDay": "Brak wpisów tego dnia",
+    "noEntriesWeek": "Brak wpisów w tym tygodniu",
     "showDay": "Pokaż dzień",
     "allWeek": "Cały tydzień",
     "dayTracked": "{{day}}, zarejestrowano {{time}}",
@@ -1029,10 +1037,10 @@
       "members": "Osoby",
       "memberProjects": "Osoby w projektach"
     },
-    "noClients": "Brak aktywnych klientów.",
-    "noProjects": "Brak aktywnych projektów.",
-    "noMembers": "Brak osób.",
-    "noMemberProjects": "Nie ma jeszcze stawek osób w projektach.",
+    "noClients": "Brak aktywnych klientów",
+    "noProjects": "Brak aktywnych projektów",
+    "noMembers": "Brak osób",
+    "noMemberProjects": "Nie ma jeszcze stawek osób w projektach",
     "billedIn": "Rozliczany w {{currency}}",
     "hourlyRate": "Stawka godzinowa",
     "inherit": "Dziedziczona",
@@ -1074,7 +1082,9 @@
       "applied_few": "Zaktualizowano {{count}} wpisy.",
       "applied_many": "Zaktualizowano {{count}} wpisów.",
       "applied_other": "Zaktualizowano {{count}} wpisu."
-    }
+    },
+    "noClientsHint": "Tu pojawią się klienci dodani w sekcji Klienci i projekty.",
+    "noProjectsHint": "Tu pojawią się projekty dodane w sekcji Klienci i projekty."
   },
   "invoices": {
     "kicker": "FAKTUROWANIE",
@@ -1096,7 +1106,7 @@
       "connect": "Połącz",
       "oneAtATime": "Faktury są wystawiane w serwisie {{connector}}. Aby użyć innego serwisu, najpierw odłącz {{connector}}.",
       "unknownConnected": "Połączony jest serwis do fakturowania, którego ta wersja Tickness nie zna.",
-      "none": "Brak dostępnych serwisów do fakturowania.",
+      "none": "Brak dostępnych serwisów do fakturowania",
       "chooseTitle": "Wybierz serwis, w którym mają powstawać faktury",
       "connectTitle": "Połącz z serwisem {{connector}}",
       "back": "Wstecz"
@@ -1170,7 +1180,8 @@
       "summary_one": "{{count}} wpis. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
       "summary_few": "{{count}} wpisy. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
       "summary_many": "{{count}} wpisów. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
-      "summary_other": "{{count}} wpisu. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie."
+      "summary_other": "{{count}} wpisu. Pominięte: {{invoiced}} już zafakturowane, {{noAmount}} bez kwoty, {{otherCurrency}} w innej walucie.",
+      "emptyTitle": "Nie ma czego fakturować"
     },
     "kinds": {
       "vat": "Faktura VAT",
@@ -1197,14 +1208,15 @@
       "kicker": "HISTORIA",
       "title": "Wystawione faktury",
       "description": "Wpisy z tych faktur nie trafiają na nowe. Gdy zafakturowany wpis zostanie zmieniony, jego faktura pokazuje zmianę.",
-      "empty": "Nie ma jeszcze faktur.",
+      "empty": "Nie ma jeszcze faktur",
       "unconfirmed": "Niepotwierdzona",
       "corrects": "koryguje {{number}}",
       "net": "netto",
       "open": "Otwórz",
       "refresh": "Odśwież status",
       "refreshed": "Status faktury został odświeżony z serwisu {{connector}}.",
-      "toolDisconnected": "Serwis {{connector}} nie jest połączony. Połącz go ponownie w Ustawieniach, aby odświeżyć lub skorygować tę fakturę."
+      "toolDisconnected": "Serwis {{connector}} nie jest połączony. Połącz go ponownie w Ustawieniach, aby odświeżyć lub skorygować tę fakturę.",
+      "emptyHint": "Tu pojawią się faktury utworzone z rozliczalnych godzin klienta. Jeśli zafakturowany wpis później się zmieni, faktura to pokaże."
     },
     "changes": {
       "count_one": "{{count}} wpis zmieniony po zafakturowaniu",
@@ -1300,12 +1312,8 @@
         "section": "Wszyscy klienci",
         "searchPlaceholder": "Nazwa klienta",
         "loading": "Wczytywanie klientów…",
-        "empty": "Nie ma jeszcze klientów.",
+        "empty": "Nie ma jeszcze klientów",
         "emptyHint": "Klienci grupują projekty według tego, dla kogo jest praca.",
-        "allArchived_one": "Wszyscy klienci są zarchiwizowani. Włącz Pokaż zarchiwizowane, aby go zobaczyć.",
-        "allArchived_few": "Wszyscy klienci są zarchiwizowani. Włącz Pokaż zarchiwizowane, aby ich zobaczyć.",
-        "allArchived_many": "Wszyscy klienci są zarchiwizowani. Włącz Pokaż zarchiwizowane, aby ich zobaczyć.",
-        "allArchived_other": "Wszyscy klienci są zarchiwizowani. Włącz Pokaż zarchiwizowane, aby ich zobaczyć.",
         "count_one": "{{visible}} z {{count}} klienta",
         "count_few": "{{visible}} z {{count}} klientów",
         "count_many": "{{visible}} z {{count}} klientów",
@@ -1314,7 +1322,7 @@
         "archivedHidden_few": "{{count}} zarchiwizowani ukryci",
         "archivedHidden_many": "{{count}} zarchiwizowanych ukrytych",
         "archivedHidden_other": "{{count}} zarchiwizowanego ukrytego",
-        "noMatch": "Żaden klient nie pasuje do „{{query}}”.",
+        "noMatch": "Żaden klient nie pasuje do „{{query}}”",
         "edit": "Edytuj klienta",
         "archivedChip": "Zarchiwizowany",
         "new": "Nowy klient",
@@ -1322,7 +1330,8 @@
         "discard": "Odrzucić zmiany w tym kliencie?",
         "nameRequired": "Wpisz nazwę klienta.",
         "added": "Dodano klienta.",
-        "updated": "Zaktualizowano klienta."
+        "updated": "Zaktualizowano klienta.",
+        "allArchived": "Wszyscy klienci są zarchiwizowani"
       },
       "projects": {
         "tab": "Projekty",
@@ -1331,12 +1340,8 @@
         "section": "Wszystkie projekty",
         "searchPlaceholder": "Projekt, klient lub opis",
         "loading": "Wczytywanie projektów…",
-        "empty": "Nie ma jeszcze projektów.",
+        "empty": "Nie ma jeszcze projektów",
         "emptyHint": "Projekty to to, co ludzie wybierają, gdy rejestrują czas.",
-        "allArchived_one": "Wszystkie projekty są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby go zobaczyć.",
-        "allArchived_few": "Wszystkie projekty są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
-        "allArchived_many": "Wszystkie projekty są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
-        "allArchived_other": "Wszystkie projekty są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
         "count_one": "{{visible}} z {{count}} projektu",
         "count_few": "{{visible}} z {{count}} projektów",
         "count_many": "{{visible}} z {{count}} projektów",
@@ -1345,7 +1350,7 @@
         "archivedHidden_few": "{{count}} zarchiwizowane ukryte",
         "archivedHidden_many": "{{count}} zarchiwizowanych ukrytych",
         "archivedHidden_other": "{{count}} zarchiwizowanego ukrytego",
-        "noMatch": "Żaden projekt nie pasuje do „{{query}}”.",
+        "noMatch": "Żaden projekt nie pasuje do „{{query}}”",
         "edit": "Edytuj projekt",
         "archivedChip": "Zarchiwizowany",
         "new": "Nowy projekt",
@@ -1357,7 +1362,8 @@
         "groupCount_one": "{{count}} projekt",
         "groupCount_few": "{{count}} projekty",
         "groupCount_many": "{{count}} projektów",
-        "groupCount_other": "{{count}} projektu"
+        "groupCount_other": "{{count}} projektu",
+        "allArchived": "Wszystkie projekty są zarchiwizowane"
       },
       "tasks": {
         "tab": "Zadania",
@@ -1366,12 +1372,8 @@
         "section": "Wszystkie zadania",
         "searchPlaceholder": "Nazwa zadania lub projektu",
         "loading": "Wczytywanie zadań…",
-        "empty": "Nie ma jeszcze zadań.",
+        "empty": "Nie ma jeszcze zadań",
         "emptyHint": "Zadania dzielą projekt na mniejsze części pracy.",
-        "allArchived_one": "Wszystkie zadania są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
-        "allArchived_few": "Wszystkie zadania są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
-        "allArchived_many": "Wszystkie zadania są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
-        "allArchived_other": "Wszystkie zadania są zarchiwizowane. Włącz Pokaż zarchiwizowane, aby je zobaczyć.",
         "count_one": "{{visible}} z {{count}} zadania",
         "count_few": "{{visible}} z {{count}} zadań",
         "count_many": "{{visible}} z {{count}} zadań",
@@ -1380,7 +1382,7 @@
         "archivedHidden_few": "{{count}} zarchiwizowane ukryte",
         "archivedHidden_many": "{{count}} zarchiwizowanych ukrytych",
         "archivedHidden_other": "{{count}} zarchiwizowanego ukrytego",
-        "noMatch": "Żadne zadanie nie pasuje do „{{query}}”.",
+        "noMatch": "Żadne zadanie nie pasuje do „{{query}}”",
         "edit": "Edytuj zadanie",
         "archivedChip": "Zarchiwizowane",
         "new": "Nowe zadanie",
@@ -1392,7 +1394,8 @@
         "groupCount_one": "{{count}} zadanie",
         "groupCount_few": "{{count}} zadania",
         "groupCount_many": "{{count}} zadań",
-        "groupCount_other": "{{count}} zadania"
+        "groupCount_other": "{{count}} zadania",
+        "allArchived": "Wszystkie zadania są zarchiwizowane"
       }
     },
     "editor": {

@@ -25,7 +25,7 @@
     "urlCopied": "MCP server URL copied.",
     "copyManually": "Select the URL and copy it manually.",
     "loading": "Loading connected apps…",
-    "empty": "No apps are connected. Add the URL above as a connector in your AI app and sign in when it asks.",
+    "empty": "No apps connected",
     "connectedOn": "Connected {{date}}",
     "lastUsed": "Last used {{date}}",
     "disconnect": "Disconnect",
@@ -34,6 +34,7 @@
     "disconnectBody": "It stops working with your Tickness data right away. You can connect it again later.",
     "disconnected": "{{name}} was disconnected.",
     "loadFailed": "We couldn’t load your connected apps. Try again later.",
-    "disconnectFailed": "We couldn’t disconnect {{name}}. Try again."
+    "disconnectFailed": "We couldn’t disconnect {{name}}. Try again.",
+    "emptyHint": "Add the URL above as a connector in your AI app and sign in when it asks."
   }
 }

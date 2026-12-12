@@ -178,7 +178,9 @@
     "untitledEntry": "Untitled entry",
     "saving": "Saving…",
     "running": "Running",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "clearFilters": "Clear filters",
+    "clearSearch": "Clear search"
   },
   "setup": {
     "kicker": "SET UP {{workspace}}",
@@ -303,13 +305,14 @@
       "request": "Request time off",
       "balancesLabel": "Balances for {{year}}",
       "requestsHeading": "Requests in {{year}}",
-      "empty": "No time off requested for this year yet.",
+      "empty": "No time off requested for this year yet",
       "cancel": "Cancel request",
       "cancelling": "Cancelling…",
       "cancelConfirm": "Cancel this request? The days go back to your balance.",
       "cancelled": "Request cancelled.",
       "submittedPending": "Request sent. It is pending approval.",
-      "submittedApproved": "Request approved."
+      "submittedApproved": "Request approved.",
+      "emptyHint": "Request a day off or a longer break, and follow its status here."
     },
     "request": {
       "title": "Request time off",
@@ -339,7 +342,7 @@
       "kicker": "TEAM LEAVE",
       "title": "Time-off approvals",
       "intro": "Pending requests from your team. Nobody approves their own request: yours go to another manager or the owner.",
-      "empty": "No requests are waiting for a decision.",
+      "empty": "You’re all caught up",
       "approve": "Approve",
       "reject": "Reject",
       "approveTitle": "Approve time off",
@@ -352,14 +355,16 @@
       "rejected": "Rejected the request from {{name}}.",
       "cancelConfirm": "Cancel this approved leave for {{name}}? The days go back to their balance.",
       "cancelled": "Cancelled the leave for {{name}}.",
-      "balanceAfterUnlimited": "This type has no limit."
+      "balanceAfterUnlimited": "This type has no limit.",
+      "emptyHint": "New time-off requests from your team appear here for you to approve or decline."
     },
     "approved": {
       "kicker": "APPROVED LEAVE",
       "title": "Approved leave in {{year}}",
       "intro": "Approved leave across the workspace. Members can cancel their own leave until it starts; after that, an approver cancels it here.",
-      "empty": "No approved leave this year.",
-      "cancel": "Cancel leave"
+      "empty": "No approved leave this year",
+      "cancel": "Cancel leave",
+      "emptyHint": "Leave you approve shows up here, so you can see who is away and when."
     },
     "balances": {
       "kicker": "ALLOWANCES",
@@ -432,7 +437,7 @@
       "legendLabel": "Legend",
       "legendHalf": "Half day",
       "legendPending": "Pending",
-      "empty": "No approved or pending leave in {{month}}.",
+      "empty": "No approved or pending leave in {{month}}",
       "loading": "Loading team time off…",
       "removed": "{{name}} (removed)",
       "pendingButton_one": "{{count}} request to approve",
@@ -598,7 +603,7 @@
     "noProject": "No project",
     "noTask": "No task",
     "unknownUser": "Unknown user",
-    "noMatches": "No completed entries match these filters.",
+    "noMatches": "No completed entries match these filters",
     "updatingSummary": "Updating summary…",
     "shareOfTotal": "{{percent}}% of total",
     "billableTime": "Billable {{time}}",
@@ -616,7 +621,7 @@
     "searchResults_one": "{{matches, number}} of {{count, number}} entry · newest first",
     "searchResults_other": "{{matches, number}} of {{count, number}} entries · newest first",
     "newestFirst": "Newest first",
-    "noSearchMatches": "No entries match “{{search}}”.",
+    "noSearchMatches": "No entries match “{{search}}”",
     "showMore": "Show more entries",
     "columns": {
       "date": "Date",
@@ -669,7 +674,8 @@
       "billableOnly": "Billable only",
       "nonBillableOnly": "Non-billable only"
     },
-    "noAmount": "No amount"
+    "noAmount": "No amount",
+    "noMatchesHint": "Try a wider date range or fewer filters."
   },
   "timer": {
     "region": "Timer",
@@ -721,7 +727,9 @@
     "addEntry": "Add entry",
     "noEntries": "No entries",
     "addTime": "Add time",
-    "addManualEntry": "Add manual entry"
+    "addManualEntry": "Add manual entry",
+    "emptyWeek": "Nothing tracked this week",
+    "emptyWeekHint": "Start the timer when you begin work, or add time you’ve already worked."
   },
   "dashboard": {
     "kickerTeam": "TEAM TIMESHEET",
@@ -779,7 +787,7 @@
     },
     "view": "View",
     "viewTimesheetFor": "View timesheet for {{name}}",
-    "noMatchingMembers": "No members match these filters.",
+    "noMatchingMembers": "No members match these filters",
     "weekNavigation": "Week navigation",
     "thisWeek": "This week",
     "weekTargetProgress": "{{percent}}% of 40 hour week",
@@ -796,9 +804,9 @@
       "running": "Running"
     },
     "timelineHelp": "Select an entry in the timeline to edit it. Entries too short to select here can be edited from the Entries tab.",
-    "weekNotStarted": "This week hasn’t started yet.",
-    "noEntriesDay": "No entries on this day.",
-    "noEntriesWeek": "No entries this week.",
+    "weekNotStarted": "This week hasn’t started yet",
+    "noEntriesDay": "No entries on this day",
+    "noEntriesWeek": "No entries this week",
     "showDay": "Show day",
     "allWeek": "All week",
     "dayTracked": "{{day}}, {{time}} tracked",
@@ -977,10 +985,10 @@
       "members": "Members",
       "memberProjects": "Members on projects"
     },
-    "noClients": "No active clients.",
-    "noProjects": "No active projects.",
-    "noMembers": "No members.",
-    "noMemberProjects": "No member rates on projects yet.",
+    "noClients": "No active clients",
+    "noProjects": "No active projects",
+    "noMembers": "No members",
+    "noMemberProjects": "No member rates on projects yet",
     "billedIn": "Billed in {{currency}}",
     "hourlyRate": "Hourly rate",
     "inherit": "Inherited",
@@ -1020,12 +1028,14 @@
       "noAmount": "no amount",
       "applied_one": "Updated {{count}} entry.",
       "applied_other": "Updated {{count}} entries."
-    }
+    },
+    "noClientsHint": "Clients you add under Clients & projects appear here.",
+    "noProjectsHint": "Projects you add under Clients & projects appear here."
   },
   "invoices": {
     "kicker": "INVOICING",
     "title": "Invoices",
-    "description": "Create invoices from a client's billable hours in the invoicing service connected in Settings. Tickness never sends invoices to KSeF itself: the service does that according to its own settings.",
+    "description": "Create invoices from a client’s billable hours in the invoicing service connected in Settings. Tickness never sends invoices to KSeF itself: the service does that according to its own settings.",
     "notConnectedTitle": "No invoicing service connected",
     "notConnected": "Connect the service you invoice in, and you can create invoices from your clients' billable hours here.",
     "openSettings": "Connect a service",
@@ -1042,7 +1052,7 @@
       "connect": "Connect",
       "oneAtATime": "Invoices are created in {{connector}}. To use another service, disconnect {{connector}} first.",
       "unknownConnected": "An invoicing service this version of Tickness does not know is connected.",
-      "none": "No invoicing services are available.",
+      "none": "No invoicing services are available",
       "chooseTitle": "Choose the service to create invoices in",
       "connectTitle": "Connect {{connector}}",
       "back": "Back"
@@ -1114,7 +1124,8 @@
       "empty": "There are no billable entries with an amount to invoice for this client and period.",
       "previewTable": "Invoice preview",
       "summary_one": "{{count}} entry. Left out: {{invoiced}} already invoiced, {{noAmount}} without an amount, {{otherCurrency}} in another currency.",
-      "summary_other": "{{count}} entries. Left out: {{invoiced}} already invoiced, {{noAmount}} without an amount, {{otherCurrency}} in another currency."
+      "summary_other": "{{count}} entries. Left out: {{invoiced}} already invoiced, {{noAmount}} without an amount, {{otherCurrency}} in another currency.",
+      "emptyTitle": "Nothing to invoice"
     },
     "kinds": {
       "vat": "VAT invoice",
@@ -1141,14 +1152,15 @@
       "kicker": "HISTORY",
       "title": "Created invoices",
       "description": "Entries on these invoices are left out of new ones. When an invoiced entry is edited, its invoice shows the change.",
-      "empty": "No invoices yet.",
+      "empty": "No invoices yet",
       "unconfirmed": "Not confirmed",
       "corrects": "corrects {{number}}",
       "net": "net",
       "open": "Open",
       "refresh": "Refresh status",
       "refreshed": "The invoice status was refreshed from {{connector}}.",
-      "toolDisconnected": "{{connector}} is not connected. Connect it again in Settings to refresh or correct this invoice."
+      "toolDisconnected": "{{connector}} is not connected. Connect it again in Settings to refresh or correct this invoice.",
+      "emptyHint": "Invoices you create from a client’s billable hours are listed here. If an invoiced entry changes later, its invoice shows it."
     },
     "changes": {
       "count_one": "{{count}} entry changed after invoicing",
@@ -1238,15 +1250,13 @@
         "section": "All clients",
         "searchPlaceholder": "Client name",
         "loading": "Loading clients…",
-        "empty": "No clients yet.",
+        "empty": "No clients yet",
         "emptyHint": "Clients group your projects by who the work is for.",
-        "allArchived_one": "All clients are archived. Turn on Show archived to see it.",
-        "allArchived_other": "All clients are archived. Turn on Show archived to see them.",
         "count_one": "{{visible}} of {{count}} client",
         "count_other": "{{visible}} of {{count}} clients",
         "archivedHidden_one": "{{count}} archived hidden",
         "archivedHidden_other": "{{count}} archived hidden",
-        "noMatch": "No clients match “{{query}}”.",
+        "noMatch": "No clients match “{{query}}”",
         "edit": "Edit client",
         "archivedChip": "Archived",
         "new": "New client",
@@ -1254,7 +1264,8 @@
         "discard": "Discard your changes to this client?",
         "nameRequired": "Enter a name for this client.",
         "added": "Client added.",
-        "updated": "Client updated."
+        "updated": "Client updated.",
+        "allArchived": "All clients are archived"
       },
       "projects": {
         "tab": "Projects",
@@ -1263,15 +1274,13 @@
         "section": "All projects",
         "searchPlaceholder": "Project, client or description",
         "loading": "Loading projects…",
-        "empty": "No projects yet.",
+        "empty": "No projects yet",
         "emptyHint": "Projects are what people pick when they track time.",
-        "allArchived_one": "All projects are archived. Turn on Show archived to see it.",
-        "allArchived_other": "All projects are archived. Turn on Show archived to see them.",
         "count_one": "{{visible}} of {{count}} project",
         "count_other": "{{visible}} of {{count}} projects",
         "archivedHidden_one": "{{count}} archived hidden",
         "archivedHidden_other": "{{count}} archived hidden",
-        "noMatch": "No projects match “{{query}}”.",
+        "noMatch": "No projects match “{{query}}”",
         "edit": "Edit project",
         "archivedChip": "Archived",
         "new": "New project",
@@ -1281,7 +1290,8 @@
         "added": "Project added.",
         "updated": "Project updated.",
         "groupCount_one": "{{count}} project",
-        "groupCount_other": "{{count}} projects"
+        "groupCount_other": "{{count}} projects",
+        "allArchived": "All projects are archived"
       },
       "tasks": {
         "tab": "Tasks",
@@ -1290,15 +1300,13 @@
         "section": "All tasks",
         "searchPlaceholder": "Task or project name",
         "loading": "Loading tasks…",
-        "empty": "No tasks yet.",
+        "empty": "No tasks yet",
         "emptyHint": "Tasks split a project into smaller pieces of work.",
-        "allArchived_one": "All tasks are archived. Turn on Show archived to see it.",
-        "allArchived_other": "All tasks are archived. Turn on Show archived to see them.",
         "count_one": "{{visible}} of {{count}} task",
         "count_other": "{{visible}} of {{count}} tasks",
         "archivedHidden_one": "{{count}} archived hidden",
         "archivedHidden_other": "{{count}} archived hidden",
-        "noMatch": "No tasks match “{{query}}”.",
+        "noMatch": "No tasks match “{{query}}”",
         "edit": "Edit task",
         "archivedChip": "Archived",
         "new": "New task",
@@ -1308,7 +1316,8 @@
         "added": "Task added.",
         "updated": "Task updated.",
         "groupCount_one": "{{count}} task",
-        "groupCount_other": "{{count}} tasks"
+        "groupCount_other": "{{count}} tasks",
+        "allArchived": "All tasks are archived"
       }
     },
     "editor": {

@@ -5,7 +5,6 @@ import Dialog from '@mui/material/Dialog'
 import DialogActions from '@mui/material/DialogActions'
 import DialogContent from '@mui/material/DialogContent'
 import DialogTitle from '@mui/material/DialogTitle'
-import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
@@ -15,7 +14,7 @@ import TableRow from '@mui/material/TableRow'
 import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import { BudgetProgressCard } from './BudgetProgressCard'
-import { Trans, useAppLanguage, useTranslation } from './i18n'
+import { useAppLanguage, useTranslation } from './i18n'
 import { BUDGETS_NAMESPACE } from './i18n/budgetsNamespace'
 import { type Budget, subscribeToBudgets } from './lib/budgets'
 import { budgetTargetKey } from './lib/budgetForm'
@@ -35,7 +34,7 @@ import {
 import { type TimeEntry, loadCompletedEntriesOverlapping } from './lib/timeEntries'
 import { subscribeToLeaveRequests } from './lib/timeOff'
 import { type WorkspaceMember, subscribeToWorkspaceMembers } from './lib/workspaces'
-import { EmptyText, FormMessage, LoadingState, SectionCard, SectionHeading, SelectField } from './ui'
+import { EmptyState, FormMessage, LoadingState, SectionCard, SectionHeading, SelectField } from './ui'
 
 // A symbol next to each status keeps it readable without color.
 const STATUS_STYLES: Record<
@@ -51,6 +50,12 @@ const STATUS_STYLES: Record<
 const CLOCK_TICK_MS = 60_000
 
 type Row = { key: string; group: Budget[]; progress: BudgetProgress; memberName: string; today: string }
+
+/** Everyone and every target, in a window of today. */
+function initialFilters(): TeamBudgetFilters {
+  const today = localDayString(new Date())
+  return { userId: '', targetKey: '', fromDay: today, toDay: today }
+}
 
 function groupKey(group: Budget[]): string {
   return `${group[0].userId}/${budgetTargetKey(group[0].target)}`
@@ -72,13 +77,11 @@ export function TeamBudgetsPanel({
   onManageBudgets: () => void
 }) {
   const { t } = useTranslation(BUDGETS_NAMESPACE)
+  const { t: tCommon } = useTranslation()
   const language = useAppLanguage()
   const [budgets, setBudgets] = useState<Budget[] | undefined>()
   const [members, setMembers] = useState<WorkspaceMember[]>([])
-  const [filters, setFilters] = useState<TeamBudgetFilters>(() => {
-    const today = localDayString(new Date())
-    return { userId: '', targetKey: '', fromDay: today, toDay: today }
-  })
+  const [filters, setFilters] = useState<TeamBudgetFilters>(initialFilters)
   const [entries, setEntries] = useState<{ key: string; byUser: Map<string, TimeEntry[]> } | undefined>()
   const [leave, setLeave] = useState<LeaveRequest[] | undefined>()
   const [reloads, setReloads] = useState(0)
@@ -260,21 +263,26 @@ export function TeamBudgetsPanel({
       {loading && !error ? (
         <LoadingState label={t('team.loading')} sx={{ py: 6 }} />
       ) : groups.length === 0 ? (
-        <EmptyText>
-          {budgets && budgets.some((budget) => !budget.archived) ? (
-            t('team.noMatches')
-          ) : (
-            <Trans
-              t={t}
-              i18nKey="team.empty"
-              components={{
-                link: (
-                  <Link component="button" type="button" onClick={onManageBudgets} sx={{ verticalAlign: 'baseline' }} />
-                ),
-              }}
-            />
-          )}
-        </EmptyText>
+        budgets && budgets.some((budget) => !budget.archived) ? (
+          <EmptyState
+            icon="search"
+            testId="team-budgets-no-matches"
+            title={t('team.noMatches')}
+            action={
+              <Button onClick={() => setFilters(initialFilters())} data-testid="team-budgets-clear-filters">
+                {tCommon('common.clearFilters')}
+              </Button>
+            }
+          />
+        ) : (
+          <EmptyState
+            size="large"
+            icon="teamBudgets"
+            testId="team-budgets-empty"
+            title={t('team.empty')}
+            description={t('team.emptyHint')}
+          />
+        )
       ) : (
         <Box sx={{ overflowX: 'auto', mt: 2 }}>
           <Table size="small" sx={{ minWidth: { xs: 0, md: 900 }, '& td, & th': { borderColor: 'divider' } }}>

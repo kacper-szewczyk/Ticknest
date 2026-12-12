@@ -28,7 +28,7 @@ import { type WorkspaceMember, subscribeToWorkspaceMembers } from './lib/workspa
 import { LeaveRequestRow } from './TimeOffPanel'
 import { LeaveTypeLabel, StepButton } from './TimeOffParts'
 import { leaveTypeName } from './useLeaveFormat'
-import { EmptyText, FormMessage, LoadingState, SectionCard, SectionHeading, SelectField } from './ui'
+import { EmptyState, FormMessage, LoadingState, SectionCard, SectionHeading, SelectField } from './ui'
 
 const NAME_COLUMN_WIDTH = 132
 const DAY_COLUMN_WIDTH = 24
@@ -215,7 +215,13 @@ export function TeamTimeOffPanel({
       ) : (
         <>
           <Legend types={shownTypes} />
-          {calendar.requests.length === 0 && <EmptyText>{t('timeOff.team.empty', { month: monthLabel })}</EmptyText>}
+          {calendar.requests.length === 0 && (
+            <EmptyState
+              icon="teamTimeOff"
+              testId="team-time-off-empty"
+              title={t('timeOff.team.empty', { month: monthLabel })}
+            />
+          )}
 
           <TableContainer
             sx={{

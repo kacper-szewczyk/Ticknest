@@ -120,7 +120,7 @@ describe('CalendarPicker', () => {
 describe('KeywordRulesEditor', () => {
   it('adds a rule with a project', async () => {
     renderWithTheme(<KeywordRulesEditor user={user} workspaceId="w1" preferences={basePreferences} catalog={catalog} />)
-    expect(screen.getByText('No keyword rules yet.')).toBeTruthy()
+    expect(screen.getByText('No keyword rules yet')).toBeTruthy()
     await userEvent.type(screen.getByRole('textbox', { name: 'Keyword' }), '  standup ')
     await userEvent.click(screen.getByRole('button', { name: 'Add rule' }))
     expect(screen.getByText('Choose a project for this keyword.')).toBeTruthy()

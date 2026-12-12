@@ -58,7 +58,7 @@ describe('ConnectedAppsPanel', () => {
   it('explains how to connect when nothing is connected', async () => {
     mcp.listMcpConnections.mockResolvedValue([])
     renderPanel()
-    expect(await screen.findByText(/No apps are connected/)).toBeTruthy()
+    expect(await screen.findByText('No apps connected')).toBeTruthy()
   })
 
   it('disconnects an app after confirmation', async () => {

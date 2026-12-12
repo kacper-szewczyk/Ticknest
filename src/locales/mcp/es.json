@@ -25,7 +25,7 @@
     "urlCopied": "URL del servidor MCP copiada.",
     "copyManually": "Selecciona la URL y cópiala manualmente.",
     "loading": "Cargando apps conectadas…",
-    "empty": "No hay apps conectadas. Añade la URL de arriba como conector en tu app de IA e inicia sesión cuando te lo pida.",
+    "empty": "No hay apps conectadas",
     "connectedOn": "Conectada el {{date}}",
     "lastUsed": "Último uso el {{date}}",
     "disconnect": "Desconectar",
@@ -34,6 +34,7 @@
     "disconnectBody": "Dejará de acceder a tus datos de Tickness de inmediato. Puedes volver a conectarla más tarde.",
     "disconnected": "Se desconectó {{name}}.",
     "loadFailed": "No pudimos cargar tus apps conectadas. Inténtalo de nuevo más tarde.",
-    "disconnectFailed": "No pudimos desconectar {{name}}. Inténtalo de nuevo."
+    "disconnectFailed": "No pudimos desconectar {{name}}. Inténtalo de nuevo.",
+    "emptyHint": "Añade la URL de arriba como conector en tu app de IA e inicia sesión cuando te lo pida."
   }
 }

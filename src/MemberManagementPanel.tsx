@@ -30,7 +30,7 @@ import { i18n, useAppLanguage, useTranslation } from './i18n'
 import { readableError } from './lib/errors'
 import { isFeatureEnabled } from './lib/featureFlags'
 import { invitationUrl } from './lib/inviteLink'
-import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading } from './ui'
+import { FormMessage, LoadingState, ListRow, SectionCard, SectionHeading } from './ui'
 
 const ROLES: readonly WorkspaceRole[] = ['owner', 'manager', 'member']
 
@@ -386,7 +386,7 @@ export function MemberManagementPanel({ workspaceId, currentUserId }: { workspac
             </ListRow>
           )
         })}
-        {activeMembers.length === 0 && <EmptyText>{t('members.loading')}</EmptyText>}
+        {activeMembers.length === 0 && <LoadingState label={t('members.loading')} sx={{ py: 4 }} />}
       </Box>
       {pastMembers.length > 0 && (
         <Box sx={{ mt: 2.75 }}>

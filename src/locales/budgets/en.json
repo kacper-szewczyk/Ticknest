@@ -16,8 +16,8 @@
     "all": "All"
   },
   "loading": "Loading budgets…",
-  "empty": "No budgets yet. Select New budget to set a member’s hour target.",
-  "noMatches": "No budgets match these filters.",
+  "empty": "No budgets yet",
+  "noMatches": "No budgets match these filters",
   "shownCount_one": "{{shown}} of {{count}} budget",
   "shownCount_other": "{{shown}} of {{count}} budgets",
   "count_one": "{{count}} budget",
@@ -139,10 +139,11 @@
     "manage": "Manage budgets",
     "intro": "Hours you’re asked to log on a project or client. Only completed entries count, and days are counted in {{timeZone}}.",
     "loading": "Loading your budgets…",
-    "empty": "You have no active or upcoming budgets. Owners and managers set them from the <link>Budgets page</link>.",
+    "empty": "No budgets for you yet",
     "active": "Active",
     "upcoming": "Upcoming",
-    "starts": "Starts {{day}}"
+    "starts": "Starts {{day}}",
+    "emptyHint": "When an owner or manager sets you an hour target, it appears here with your progress."
   },
   "team": {
     "kicker": "TEAM HOUR TARGETS",
@@ -160,8 +161,8 @@
     "activeTo": "Active to",
     "windowInvalid": "Pick a day on or after the start.",
     "loading": "Loading budget progress…",
-    "noMatches": "No budgets match these filters.",
-    "empty": "No one has a budget yet. Create budgets from the <link>Budgets page</link>.",
+    "noMatches": "No budgets match these filters",
+    "empty": "No budgets yet",
     "range": "Range",
     "targetColumn": "Target",
     "expectedToDate": "Expected to date",
@@ -175,6 +176,8 @@
     "days": "Days",
     "viewDays": "View days of {{member}} on {{target}}",
     "timeZoneNote": "Days are counted in {{timeZone}}.",
-    "close": "Close"
-  }
+    "close": "Close",
+    "emptyHint": "Budgets set on the Budgets page show everyone’s progress here."
+  },
+  "emptyHint": "Set how many hours a member should log on a project or client, then follow their progress."
 }

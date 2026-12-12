@@ -16,7 +16,7 @@ import {
   listInvoicingConnectors,
   subscribeToInvoicingConnection,
 } from './lib/invoicing'
-import { EmptyText, FormMessage, SectionCard, SectionHeading } from './ui'
+import { EmptyState, FormMessage, SectionCard, SectionHeading } from './ui'
 
 /**
  * The owner connects an invoicing tool (the invoicing feature) in steps: choose one of the connectors the Functions
@@ -107,7 +107,7 @@ export function InvoicingConnectionsCard({ workspaceId }: { workspaceId: string 
           ) : chosen ? (
             <CredentialsStep workspaceId={workspaceId} connector={chosen} onBack={back} onConnected={onConnected} />
           ) : connectors.length === 0 ? (
-            <EmptyText>{t('invoices.connection.none')}</EmptyText>
+            <EmptyState icon="plug" title={t('invoices.connection.none')} sx={{ mt: 0 }} />
           ) : (
             <Box component="section" aria-labelledby={CHOOSE_HEADING_ID}>
               <Typography

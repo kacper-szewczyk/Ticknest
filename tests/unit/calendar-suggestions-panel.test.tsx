@@ -266,7 +266,7 @@ describe('CalendarSuggestions', () => {
   it('shows an empty state and a failed request', async () => {
     calendar.events = []
     renderSuggestions()
-    expect(await screen.findByText('No calendar events to suggest for this week.')).toBeTruthy()
+    expect(await screen.findByText('No calendar events to suggest for this week')).toBeTruthy()
     cleanup()
     calendar.events = new CalendarError('request-failed', 'boom')
     renderSuggestions()

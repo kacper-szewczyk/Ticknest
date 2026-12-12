@@ -29,7 +29,16 @@ import {
   type DaySummary,
 } from './lib/timesheetSummary'
 import { useCalendarPreferences } from './useCalendarConnection'
-import { AutoStoppedChip, BillableChip, EmptyText, FormMessage, LiveStatus, SectionCard, SectionHeading } from './ui'
+import {
+  AutoStoppedChip,
+  BillableChip,
+  EmptyState,
+  EmptyText,
+  FormMessage,
+  LiveStatus,
+  SectionCard,
+  SectionHeading,
+} from './ui'
 
 // Loaded only for members who connected a calendar, so everyone else downloads none of it.
 const CalendarSuggestions = lazy(() =>
@@ -295,6 +304,20 @@ export function TimeEntriesPanel({
           />
         </Suspense>
       )}
+      {isLoaded && entries.length === 0 && (
+        <EmptyState
+          icon="timesheet"
+          testId="entries-empty-week"
+          title={t('entries.emptyWeek')}
+          description={t('entries.emptyWeekHint')}
+          action={
+            <Button onClick={() => openEditor(weekDays.includes(today) ? today : weekStart)}>
+              {t('entries.addEntry')}
+            </Button>
+          }
+          sx={{ mt: 2.25 }}
+        />
+      )}
       <Box sx={{ mt: 2.25 }}>
         {weekDays.map((weekDay) => {
           const dayEntries = entriesByDay.get(weekDay) ?? []
@@ -310,6 +333,8 @@ export function TimeEntriesPanel({
               isExpanded={isExpanded}
               onToggle={() => setDayExpanded(weekDay, !isExpanded)}
               onAdd={() => openEditor(weekDay)}
+              // An empty week already says so once, above the days.
+              showEmptyText={entries.length > 0}
             >
               {overlapping &&
                 dayEntries.map((entry) => (
@@ -541,6 +566,7 @@ function DaySection({
   isExpanded,
   onToggle,
   onAdd,
+  showEmptyText,
   children,
 }: {
   day: string
@@ -549,6 +575,8 @@ function DaySection({
   isExpanded: boolean
   onToggle: () => void
   onAdd: () => void
+  /** Whether a day without entries says so. */
+  showEmptyText: boolean
   children: ReactNode
 }) {
   const { t } = useTranslation()
@@ -666,9 +694,11 @@ function DaySection({
           </Box>
         </>
       ) : (
-        <Box sx={{ pl: 3.5 }}>
-          <EmptyText>{t('entries.noEntries')}</EmptyText>
-        </Box>
+        showEmptyText && (
+          <Box sx={{ pl: 3.5 }}>
+            <EmptyText>{t('entries.noEntries')}</EmptyText>
+          </Box>
+        )
       )}
     </Box>
   )

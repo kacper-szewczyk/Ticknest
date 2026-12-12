@@ -41,6 +41,7 @@ import { type WorkspaceView, DEFAULT_VIEW, canOpenView, isWorkspaceView, resolve
 import { AccountMenu } from './AccountMenu'
 import { type SettingsSection, settingsSectionFromHash } from './lib/settingsSections'
 import { AppShell, NavIcon, type NavItem } from './AppShell'
+import { ICON_PATHS } from './iconPaths'
 import { ProfileLanguageMenu } from './ProfileLanguageMenu'
 import { i18n, useAppLanguage, useTranslation } from './i18n'
 import { Brand } from './Brand'
@@ -286,26 +287,46 @@ export function WorkspaceScreen({ user }: { user: User }) {
   )
   const currentView = resolveView(view, viewAccess)
   const allNavItems: NavItem<WorkspaceView>[] = [
-    { value: 'timesheet', label: t('nav.timesheet'), icon: navIcons.timesheet, section: t('nav.sectionTrack') },
+    {
+      value: 'timesheet',
+      label: t('nav.timesheet'),
+      icon: <NavIcon>{ICON_PATHS.timesheet}</NavIcon>,
+      section: t('nav.sectionTrack'),
+    },
     {
       value: 'dashboard',
       label: seesAllEntries ? t('nav.teamDashboard') : t('nav.dashboard'),
-      icon: navIcons.dashboard,
+      icon: <NavIcon>{ICON_PATHS.dashboard}</NavIcon>,
       section: t('nav.sectionAnalyze'),
     },
-    { value: 'reports', label: t('nav.reports'), icon: navIcons.reports, section: t('nav.sectionAnalyze') },
-    { value: 'my-budgets', label: t('nav.myBudgets'), icon: navIcons.myBudgets, section: t('nav.sectionAnalyze') },
+    {
+      value: 'reports',
+      label: t('nav.reports'),
+      icon: <NavIcon>{ICON_PATHS.reports}</NavIcon>,
+      section: t('nav.sectionAnalyze'),
+    },
+    {
+      value: 'my-budgets',
+      label: t('nav.myBudgets'),
+      icon: <NavIcon>{ICON_PATHS.myBudgets}</NavIcon>,
+      section: t('nav.sectionAnalyze'),
+    },
     {
       value: 'team-budgets',
       label: t('nav.budgetProgress'),
-      icon: navIcons.teamBudgets,
+      icon: <NavIcon>{ICON_PATHS.teamBudgets}</NavIcon>,
       section: t('nav.sectionAnalyze'),
     },
-    { value: 'time-off', label: t('nav.timeOff'), icon: navIcons.timeOff, section: t('nav.sectionTrack') },
+    {
+      value: 'time-off',
+      label: t('nav.timeOff'),
+      icon: <NavIcon>{ICON_PATHS.timeOff}</NavIcon>,
+      section: t('nav.sectionTrack'),
+    },
     {
       value: 'time-off-approvals',
       label: t('nav.timeOffApprovals'),
-      icon: navIcons.timeOffApprovals,
+      icon: <NavIcon>{ICON_PATHS.timeOffApprovals}</NavIcon>,
       section: t('nav.sectionManage'),
       badgeLabel: t('nav.pendingCount', { count: pendingLeaveCount }),
       badge: pendingLeaveCount > 0 && (
@@ -332,15 +353,45 @@ export function WorkspaceScreen({ user }: { user: User }) {
     {
       value: 'team-time-off',
       label: t('nav.teamTimeOff'),
-      icon: navIcons.teamTimeOff,
+      icon: <NavIcon>{ICON_PATHS.teamTimeOff}</NavIcon>,
       section: t('nav.sectionManage'),
     },
-    { value: 'budgets', label: t('nav.budgets'), icon: navIcons.budgets, section: t('nav.sectionManage') },
-    { value: 'catalog', label: t('nav.catalog'), icon: navIcons.catalog, section: t('nav.sectionManage') },
-    { value: 'rates', label: t('nav.rates'), icon: navIcons.rates, section: t('nav.sectionManage') },
-    { value: 'invoices', label: t('nav.invoices'), icon: navIcons.invoices, section: t('nav.sectionManage') },
-    { value: 'members', label: t('nav.members'), icon: navIcons.members, section: t('nav.sectionManage') },
-    { value: 'settings', label: t('nav.settings'), icon: navIcons.settings, section: t('nav.sectionAccount') },
+    {
+      value: 'budgets',
+      label: t('nav.budgets'),
+      icon: <NavIcon>{ICON_PATHS.budgets}</NavIcon>,
+      section: t('nav.sectionManage'),
+    },
+    {
+      value: 'catalog',
+      label: t('nav.catalog'),
+      icon: <NavIcon>{ICON_PATHS.catalog}</NavIcon>,
+      section: t('nav.sectionManage'),
+    },
+    {
+      value: 'rates',
+      label: t('nav.rates'),
+      icon: <NavIcon>{ICON_PATHS.rates}</NavIcon>,
+      section: t('nav.sectionManage'),
+    },
+    {
+      value: 'invoices',
+      label: t('nav.invoices'),
+      icon: <NavIcon>{ICON_PATHS.invoices}</NavIcon>,
+      section: t('nav.sectionManage'),
+    },
+    {
+      value: 'members',
+      label: t('nav.members'),
+      icon: <NavIcon>{ICON_PATHS.members}</NavIcon>,
+      section: t('nav.sectionManage'),
+    },
+    {
+      value: 'settings',
+      label: t('nav.settings'),
+      icon: <NavIcon>{ICON_PATHS.settings}</NavIcon>,
+      section: t('nav.sectionAccount'),
+    },
   ]
   const navItems = activeWorkspace ? allNavItems.filter((item) => canOpenView(item.value, viewAccess)) : []
 
@@ -848,97 +899,6 @@ export function WorkspaceScreen({ user }: { user: User }) {
       </Box>
     </AppShell>
   )
-}
-
-const navIcons = {
-  timesheet: (
-    <NavIcon>
-      <rect x="3.5" y="5" width="17" height="15" rx="2" />
-      <path d="M3.5 10h17M8 3v4M16 3v4" />
-    </NavIcon>
-  ),
-  dashboard: (
-    <NavIcon>
-      <rect x="4" y="4" width="7" height="7" rx="1.5" />
-      <rect x="13" y="4" width="7" height="7" rx="1.5" />
-      <rect x="4" y="13" width="7" height="7" rx="1.5" />
-      <rect x="13" y="13" width="7" height="7" rx="1.5" />
-    </NavIcon>
-  ),
-  reports: (
-    <NavIcon>
-      <path d="M5 20V11M12 20V5M19 20v-6M3 20h18" />
-    </NavIcon>
-  ),
-  myBudgets: (
-    <NavIcon>
-      <path d="M12 3.5a8.5 8.5 0 1 1-8.5 8.5" />
-      <path d="M8 12.5l2.5 2.5L16 9.5" />
-    </NavIcon>
-  ),
-  teamBudgets: (
-    <NavIcon>
-      <path d="M4 20V14M10 20V9M16 20v-4" />
-      <path d="M3 20h18M15 5.5l2.5 2.5L21 4.5" />
-    </NavIcon>
-  ),
-  timeOff: (
-    <NavIcon>
-      <path d="M12 3v2M12 19v2M4.6 4.6l1.4 1.4M18 18l1.4 1.4M3 12h2M19 12h2M4.6 19.4L6 18M18 6l1.4-1.4" />
-      <circle cx="12" cy="12" r="4" />
-    </NavIcon>
-  ),
-  timeOffApprovals: (
-    <NavIcon>
-      <circle cx="12" cy="12" r="4" />
-      <path d="M12 3v2M3 12h2M19 12h2M4.6 4.6l1.4 1.4M18 6l1.4-1.4" />
-      <path d="M14 19l2 2 4-4.5" />
-    </NavIcon>
-  ),
-  teamTimeOff: (
-    <NavIcon>
-      <rect x="3.5" y="5" width="17" height="15" rx="2" />
-      <path d="M3.5 9.5h17M8 3v4M16 3v4M7 13.5h4M13 16.5h4" />
-    </NavIcon>
-  ),
-  budgets: (
-    <NavIcon>
-      <circle cx="12" cy="12" r="8.5" />
-      <circle cx="12" cy="12" r="4.5" />
-      <circle cx="12" cy="12" r="0.5" />
-    </NavIcon>
-  ),
-  catalog: (
-    <NavIcon>
-      <path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z" />
-    </NavIcon>
-  ),
-  rates: (
-    <NavIcon>
-      <circle cx="12" cy="12" r="8.5" />
-      <path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5V8M12 16v1.5" />
-    </NavIcon>
-  ),
-  invoices: (
-    <NavIcon>
-      <path d="M6.5 3.5h8l4 4v13h-12z" />
-      <path d="M14.5 3.5v4h4M9.5 12h5M9.5 15.5h5" />
-    </NavIcon>
-  ),
-  members: (
-    <NavIcon>
-      <circle cx="9" cy="8.5" r="3.5" />
-      <path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 5.2a3.5 3.5 0 0 1 0 6.6M18 14.2a6.5 6.5 0 0 1 3.5 5.8" />
-    </NavIcon>
-  ),
-  settings: (
-    <NavIcon>
-      <path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0" />
-      <circle cx="16" cy="6" r="2" />
-      <circle cx="10" cy="12" r="2" />
-      <circle cx="18" cy="18" r="2" />
-    </NavIcon>
-  ),
 }
 
 const EMPTY_CATALOG: Catalog = { clients: [], projects: [], tasks: [] }
