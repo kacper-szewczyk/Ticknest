@@ -27,7 +27,7 @@ import { saveManualTimeEntry, type TimeEntry } from './lib/timeEntries'
 import { subscribeToLeaveRequests } from './lib/timeOff'
 import { formatHoursMinutes } from './lib/timesheetSummary'
 import { buildWorkOptions, type WorkDetails } from './lib/workOptions'
-import { EmptyText, FormMessage } from './ui'
+import { EmptyState, FormMessage, LoadingState } from './ui'
 import { useCalendarToken } from './useCalendarToken'
 
 type AcceptAllResult = { day: string; added: number; skipped: { title: string; reason: string }[] }
@@ -256,11 +256,11 @@ export function CalendarSuggestions({
           </Button>
         </Stack>
       ) : !current ? (
-        <EmptyText>{t('suggestions.loading')}</EmptyText>
+        <LoadingState label={t('suggestions.loading')} sx={{ py: 3 }} />
       ) : current.status === 'failed' ? (
         <FormMessage severity="error">{current.message}</FormMessage>
       ) : suggestions.length === 0 ? (
-        <EmptyText>{t('suggestions.empty')}</EmptyText>
+        <EmptyState icon="timesheet" title={t('suggestions.empty')} />
       ) : (
         <Box sx={{ mt: 1 }}>
           {days.map((day) => {

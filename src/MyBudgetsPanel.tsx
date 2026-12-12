@@ -2,11 +2,10 @@ import { useEffect, useState } from 'react'
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
-import Link from '@mui/material/Link'
 import Stack from '@mui/material/Stack'
 import Typography from '@mui/material/Typography'
 import { BudgetProgressCard } from './BudgetProgressCard'
-import { Trans, useAppLanguage, useTranslation } from './i18n'
+import { useAppLanguage, useTranslation } from './i18n'
 import { BUDGETS_NAMESPACE } from './i18n/budgetsNamespace'
 import { type Budget, subscribeToBudgets } from './lib/budgets'
 import { budgetInstantRange, calculateBudgetProgress, progressTimeZone, zonedDayString } from './lib/budgetProgress'
@@ -16,7 +15,7 @@ import { approvedLeaveDays } from './lib/leaveCalendar'
 import { budgetGroupRange, budgetGroupSchedule, formatBudgetDay, memberBudgetGroups } from './lib/memberBudgets'
 import { type TimeEntry, subscribeToCompletedEntriesOverlapping } from './lib/timeEntries'
 import { subscribeToLeaveRequests } from './lib/timeOff'
-import { EmptyText, FormMessage, ListRow, LoadingState, SectionCard, SectionHeading } from './ui'
+import { EmptyState, FormMessage, ListRow, LoadingState, SectionCard, SectionHeading } from './ui'
 
 // "Today" moves on at midnight in the member's timezone, so the panel re-reads the clock every minute.
 const CLOCK_TICK_MS = 60_000
@@ -118,19 +117,13 @@ export function MyBudgetsPanel({
       {loading && !error ? (
         <LoadingState label={t('mine.loading')} sx={{ py: 6 }} />
       ) : !hasActive && groups.upcoming.length === 0 ? (
-        <EmptyText>
-          <Trans
-            t={t}
-            i18nKey="mine.empty"
-            components={{
-              link: onManageBudgets ? (
-                <Link component="button" type="button" onClick={onManageBudgets} sx={{ verticalAlign: 'baseline' }} />
-              ) : (
-                <span />
-              ),
-            }}
-          />
-        </EmptyText>
+        <EmptyState
+          size="large"
+          icon="myBudgets"
+          testId="my-budgets-empty"
+          title={t('mine.empty')}
+          description={t('mine.emptyHint')}
+        />
       ) : (
         <>
           {groups.active.length > 0 && (

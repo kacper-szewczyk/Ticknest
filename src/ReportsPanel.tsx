@@ -50,6 +50,7 @@ import {
 } from './lib/reportGroups'
 import {
   BillableChip,
+  EmptyState,
   EmptyText,
   FormMessage,
   InvoicedChip,
@@ -127,6 +128,9 @@ export function ReportsPanel({
   const { t } = useTranslation()
   const language = useAppLanguage()
   const [filters, setFilters] = useState<ReportFilters>(initialFilters)
+  const hasNarrowingFilters = Boolean(
+    filters.userId || filters.clientId || filters.projectId || filters.taskId || filters.billable,
+  )
   const [groupBy, setGroupBy] = useState<GroupBy>(() => groupFromHash(canSeeAllEntries))
   const wide = useMediaQuery(useTheme().breakpoints.up('lg'))
   const [members, setMembers] = useState<WorkspaceMember[]>([])
@@ -630,7 +634,31 @@ export function ReportsPanel({
       </Tabs>
       <Box role="tabpanel" id="report-group-panel" aria-labelledby={`report-group-tab-${groupBy}`} sx={{ mt: 0.5 }}>
         {groups.length === 0 && !summaryLoading ? (
-          <EmptyText>{t('reports.noMatches')}</EmptyText>
+          <EmptyState
+            icon="reports"
+            testId="reports-no-matches"
+            title={t('reports.noMatches')}
+            description={t('reports.noMatchesHint')}
+            action={
+              hasNarrowingFilters && (
+                <Button
+                  onClick={() =>
+                    setFilters((current) => ({
+                      ...current,
+                      userId: '',
+                      clientId: '',
+                      projectId: '',
+                      taskId: '',
+                      billable: '',
+                    }))
+                  }
+                  data-testid="reports-clear-filters"
+                >
+                  {t('common.clearFilters')}
+                </Button>
+              )
+            }
+          />
         ) : (
           groups.map((group) =>
             group.children ? (
@@ -735,7 +763,24 @@ export function ReportsPanel({
                   </ListRow>
                 ))}
             {entries.length === 0 && !summaryLoading && !searchPending && (
-              <EmptyText>{search ? t('reports.noSearchMatches', { search }) : t('reports.noMatches')}</EmptyText>
+              <EmptyState
+                icon="search"
+                testId="reports-entries-empty"
+                title={search ? t('reports.noSearchMatches', { search }) : t('reports.noMatches')}
+                action={
+                  search && (
+                    <Button
+                      onClick={() => {
+                        setSearchInput('')
+                        setSearch('')
+                      }}
+                      data-testid="reports-clear-search"
+                    >
+                      {t('common.clearSearch')}
+                    </Button>
+                  )
+                }
+              />
             )}
           </Box>
           {hasMore && (

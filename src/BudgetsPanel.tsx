@@ -27,13 +27,14 @@ import type { Catalog } from './lib/catalog'
 import { readableError } from './lib/errors'
 import { formatBudgetDay, formatBudgetMinutes } from './lib/memberBudgets'
 import { type WorkspaceMember, subscribeToWorkspaceMembers } from './lib/workspaces'
-import { EmptyText, FormMessage, SectionCard, SectionHeading, SelectField } from './ui'
+import { EmptyState, LoadingState, FormMessage, SectionCard, SectionHeading, SelectField } from './ui'
 
 type EditorState = { key: number; open: boolean; budget?: Budget }
 
 // Owners and managers create, edit, archive, and delete hour budgets for workspace members.
 export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; catalog: Catalog }) {
   const { t } = useTranslation(BUDGETS_NAMESPACE)
+  const { t: tCommon } = useTranslation()
   const [budgets, setBudgets] = useState<Budget[] | undefined>()
   const [members, setMembers] = useState<WorkspaceMember[]>([])
   const [filters, setFilters] = useState<BudgetListFilters>({ query: '', phase: 'current' })
@@ -179,11 +180,27 @@ export function BudgetsPanel({ workspaceId, catalog }: { workspaceId: string; ca
           </SelectField>
         </Box>
         {budgets === undefined ? (
-          <EmptyText>{t('loading')}</EmptyText>
+          <LoadingState label={t('loading')} sx={{ py: 6 }} />
         ) : budgets.length === 0 ? (
-          <EmptyText>{t('empty')}</EmptyText>
+          <EmptyState
+            size="large"
+            icon="budgets"
+            testId="budgets-empty"
+            title={t('empty')}
+            description={t('emptyHint')}
+            action={<Button onClick={() => openEditor()}>{t('newBudget')}</Button>}
+          />
         ) : groups.length === 0 ? (
-          <EmptyText>{t('noMatches')}</EmptyText>
+          <EmptyState
+            icon="search"
+            testId="budgets-no-matches"
+            title={t('noMatches')}
+            action={
+              <Button onClick={() => setFilters({ query: '', phase: 'current' })} data-testid="budgets-clear-filters">
+                {tCommon('common.clearFilters')}
+              </Button>
+            }
+          />
         ) : (
           <>
             <Typography variant="caption" color="text.secondary" component="p" role="status" sx={{ mb: 0.5 }}>

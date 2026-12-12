@@ -12,7 +12,7 @@ import { useEffect, useState } from 'react'
 import { useAppLanguage, useTranslation } from './i18n'
 import { MCP_NAMESPACE } from './i18n/mcpNamespace'
 import { listMcpConnections, mcpServerUrl, revokeMcpConnection, type McpConnection } from './lib/mcp'
-import { EmptyText, FormMessage, ListRow, LiveStatus, LoadingState, SectionCard, SectionHeading } from './ui'
+import { EmptyState, FormMessage, ListRow, LiveStatus, LoadingState, SectionCard, SectionHeading } from './ui'
 
 /**
  * Settings → Connected apps: the MCP server URL to add to an AI app, and the apps connected as this user, each of
@@ -104,7 +104,15 @@ export function ConnectedAppsPanel() {
       {loadError && <FormMessage severity="error">{loadError}</FormMessage>}
       <Box sx={{ mt: 2 }}>
         {!connections && !loadError && <LoadingState label={t('connectedApps.loading')} sx={{ py: 3 }} />}
-        {connections?.length === 0 && <EmptyText>{t('connectedApps.empty')}</EmptyText>}
+        {connections?.length === 0 && (
+          <EmptyState
+            icon="link"
+            testId="connected-apps-empty"
+            title={t('connectedApps.empty')}
+            description={t('connectedApps.emptyHint')}
+            sx={{ mt: 0 }}
+          />
+        )}
         {connections?.map((connection) => (
           <ListRow key={connection.id}>
             <Box sx={{ minWidth: 0, flex: 1 }}>

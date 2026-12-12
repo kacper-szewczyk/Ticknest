@@ -25,7 +25,7 @@ import {
 import { LeaveRequestDialog } from './LeaveRequestDialog'
 import { BalanceSummary, LeaveStatusChip, LeaveTypeLabel, OverAllowanceChip, StepButton } from './TimeOffParts'
 import { useFormatDays, useFormatLeaveRange } from './useLeaveFormat'
-import { EmptyText, FormMessage, ListRow, LoadingState, SectionCard, SectionHeading } from './ui'
+import { EmptyState, FormMessage, ListRow, LoadingState, SectionCard, SectionHeading } from './ui'
 
 /** A member's own time off: balances per type for a year, their requests, and the request form. */
 export function TimeOffPanel({
@@ -158,7 +158,17 @@ export function TimeOffPanel({
             {t('timeOff.mine.requestsHeading', { year })}
           </Typography>
           {yearRequests.length === 0 ? (
-            <EmptyText>{t('timeOff.mine.empty')}</EmptyText>
+            <EmptyState
+              icon="timeOff"
+              testId="time-off-mine-empty"
+              title={t('timeOff.mine.empty')}
+              description={t('timeOff.mine.emptyHint')}
+              action={
+                activeTypes.length > 0 && (
+                  <Button onClick={() => setRequesting(true)}>{t('timeOff.mine.request')}</Button>
+                )
+              }
+            />
           ) : (
             yearRequests.map((request) => (
               <LeaveRequestRow

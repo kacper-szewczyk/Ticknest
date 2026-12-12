@@ -179,7 +179,9 @@
     "untitledEntry": "Registro sin título",
     "saving": "Guardando…",
     "running": "En marcha",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "clearFilters": "Borrar filtros",
+    "clearSearch": "Borrar búsqueda"
   },
   "setup": {
     "kicker": "CONFIGURA {{workspace}}",
@@ -305,13 +307,14 @@
       "request": "Solicitar ausencia",
       "balancesLabel": "Saldos de {{year}}",
       "requestsHeading": "Solicitudes de {{year}}",
-      "empty": "Todavía no has solicitado ausencias este año.",
+      "empty": "Todavía no has solicitado ausencias este año",
       "cancel": "Cancelar solicitud",
       "cancelling": "Cancelando…",
       "cancelConfirm": "¿Cancelar esta solicitud? Los días vuelven a tu saldo.",
       "cancelled": "Solicitud cancelada.",
       "submittedPending": "Solicitud enviada. Está pendiente de aprobación.",
-      "submittedApproved": "Solicitud aprobada."
+      "submittedApproved": "Solicitud aprobada.",
+      "emptyHint": "Solicita un día libre o un descanso más largo y sigue aquí su estado."
     },
     "request": {
       "title": "Solicitar ausencia",
@@ -341,7 +344,7 @@
       "kicker": "AUSENCIAS DEL EQUIPO",
       "title": "Aprobación de ausencias",
       "intro": "Solicitudes pendientes de tu equipo. Nadie aprueba su propia solicitud: las tuyas van a otro responsable o al propietario.",
-      "empty": "No hay solicitudes esperando una decisión.",
+      "empty": "Todo al día",
       "approve": "Aprobar",
       "reject": "Rechazar",
       "approveTitle": "Aprobar ausencia",
@@ -354,14 +357,16 @@
       "rejected": "Has rechazado la solicitud de {{name}}.",
       "cancelConfirm": "¿Cancelar esta ausencia aprobada de {{name}}? Los días vuelven a su saldo.",
       "cancelled": "Has cancelado la ausencia de {{name}}.",
-      "balanceAfterUnlimited": "Este tipo no tiene límite."
+      "balanceAfterUnlimited": "Este tipo no tiene límite.",
+      "emptyHint": "Aquí aparecen las nuevas solicitudes de ausencia de tu equipo para que las apruebes o rechaces."
     },
     "approved": {
       "kicker": "AUSENCIAS APROBADAS",
       "title": "Ausencias aprobadas en {{year}}",
       "intro": "Ausencias aprobadas en todo el espacio de trabajo. Cada miembro puede cancelar la suya hasta que empiece; después, la cancela aquí quien aprueba.",
-      "empty": "No hay ausencias aprobadas este año.",
-      "cancel": "Cancelar ausencia"
+      "empty": "No hay ausencias aprobadas este año",
+      "cancel": "Cancelar ausencia",
+      "emptyHint": "Aquí aparecen las ausencias que apruebes, para ver quién falta y cuándo."
     },
     "balances": {
       "kicker": "SALDOS",
@@ -434,7 +439,7 @@
       "legendLabel": "Leyenda",
       "legendHalf": "Medio día",
       "legendPending": "Pendiente",
-      "empty": "No hay ausencias aprobadas ni pendientes en {{month}}.",
+      "empty": "No hay ausencias aprobadas ni pendientes en {{month}}",
       "loading": "Cargando ausencias del equipo…",
       "removed": "{{name}} (eliminado)",
       "pendingButton_one": "{{count}} solicitud por aprobar",
@@ -618,7 +623,7 @@
     "noProject": "Sin proyecto",
     "noTask": "Sin tarea",
     "unknownUser": "Usuario desconocido",
-    "noMatches": "Ningún registro completado coincide con estos filtros.",
+    "noMatches": "Ningún registro completado coincide con estos filtros",
     "updatingSummary": "Actualizando el resumen…",
     "shareOfTotal": "{{percent}} % del total",
     "billableTime": "Facturable {{time}}",
@@ -638,7 +643,7 @@
     "searchResults_many": "{{matches, number}} de {{count, number}} registros · los más recientes primero",
     "searchResults_other": "{{matches, number}} de {{count, number}} registros · los más recientes primero",
     "newestFirst": "Los más recientes primero",
-    "noSearchMatches": "Ningún registro coincide con «{{search}}».",
+    "noSearchMatches": "Ningún registro coincide con «{{search}}»",
     "showMore": "Mostrar más registros",
     "columns": {
       "date": "Fecha",
@@ -691,7 +696,8 @@
       "billableOnly": "Solo facturable",
       "nonBillableOnly": "Solo no facturable"
     },
-    "noAmount": "Sin importe"
+    "noAmount": "Sin importe",
+    "noMatchesHint": "Prueba un rango de fechas más amplio o menos filtros."
   },
   "timer": {
     "region": "Temporizador",
@@ -745,7 +751,9 @@
     "addEntry": "Añadir registro",
     "noEntries": "Sin registros",
     "addTime": "Añadir tiempo",
-    "addManualEntry": "Añadir registro manual"
+    "addManualEntry": "Añadir registro manual",
+    "emptyWeek": "Nada registrado esta semana",
+    "emptyWeekHint": "Inicia el temporizador cuando empieces a trabajar o añade el tiempo que ya has trabajado."
   },
   "dashboard": {
     "kickerTeam": "HOJA DE HORAS DEL EQUIPO",
@@ -804,7 +812,7 @@
     },
     "view": "Ver",
     "viewTimesheetFor": "Ver la hoja de horas de {{name}}",
-    "noMatchingMembers": "Ningún miembro coincide con estos filtros.",
+    "noMatchingMembers": "Ningún miembro coincide con estos filtros",
     "weekNavigation": "Navegación por semanas",
     "thisWeek": "Esta semana",
     "weekTargetProgress": "{{percent}} % de una semana de 40 horas",
@@ -821,9 +829,9 @@
       "running": "En curso"
     },
     "timelineHelp": "Selecciona un registro en la cronología para editarlo. Los registros demasiado cortos para seleccionarlos aquí se pueden editar en la pestaña Registros.",
-    "weekNotStarted": "Esta semana aún no ha empezado.",
-    "noEntriesDay": "No hay registros este día.",
-    "noEntriesWeek": "No hay registros esta semana.",
+    "weekNotStarted": "Esta semana aún no ha empezado",
+    "noEntriesDay": "No hay registros este día",
+    "noEntriesWeek": "No hay registros esta semana",
     "showDay": "Mostrar día",
     "allWeek": "Toda la semana",
     "dayTracked": "{{day}}, {{time}} registrado",
@@ -1003,10 +1011,10 @@
       "members": "Miembros",
       "memberProjects": "Miembros en proyectos"
     },
-    "noClients": "No hay clientes activos.",
-    "noProjects": "No hay proyectos activos.",
-    "noMembers": "No hay miembros.",
-    "noMemberProjects": "Todavía no hay tarifas de miembros en proyectos.",
+    "noClients": "No hay clientes activos",
+    "noProjects": "No hay proyectos activos",
+    "noMembers": "No hay miembros",
+    "noMemberProjects": "Todavía no hay tarifas de miembros en proyectos",
     "billedIn": "Se factura en {{currency}}",
     "hourlyRate": "Tarifa por hora",
     "inherit": "Heredada",
@@ -1047,7 +1055,9 @@
       "applied_one": "Se actualizó {{count}} entrada.",
       "applied_other": "Se actualizaron {{count}} entradas.",
       "applied_many": "Se actualizaron {{count}} entradas."
-    }
+    },
+    "noClientsHint": "Aquí aparecen los clientes que añadas en Clientes y proyectos.",
+    "noProjectsHint": "Aquí aparecen los proyectos que añadas en Clientes y proyectos."
   },
   "invoices": {
     "kicker": "FACTURACIÓN",
@@ -1069,7 +1079,7 @@
       "connect": "Conectar",
       "oneAtATime": "Las facturas se crean en {{connector}}. Para usar otro servicio, desconecta primero {{connector}}.",
       "unknownConnected": "Hay conectado un servicio de facturación que esta versión de Tickness no conoce.",
-      "none": "No hay servicios de facturación disponibles.",
+      "none": "No hay servicios de facturación disponibles",
       "disconnectFirst": "Desconecta {{connector}} para conectar este servicio en su lugar."
     },
     "connectors": {
@@ -1137,7 +1147,8 @@
       "previewTable": "Vista previa de la factura",
       "summary_one": "{{count}} entrada. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda.",
       "summary_other": "{{count}} entradas. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda.",
-      "summary_many": "{{count}} entradas. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda."
+      "summary_many": "{{count}} entradas. Excluidas: {{invoiced}} ya facturadas, {{noAmount}} sin importe, {{otherCurrency}} en otra moneda.",
+      "emptyTitle": "No hay nada que facturar"
     },
     "kinds": {
       "vat": "Factura con IVA",
@@ -1164,14 +1175,15 @@
       "kicker": "HISTORIAL",
       "title": "Facturas creadas",
       "description": "Las entradas de estas facturas no se incluyen en facturas nuevas. Cuando se edita una entrada facturada, su factura muestra el cambio.",
-      "empty": "Todavía no hay facturas.",
+      "empty": "Todavía no hay facturas",
       "unconfirmed": "Sin confirmar",
       "corrects": "rectifica {{number}}",
       "net": "neto",
       "open": "Abrir",
       "refresh": "Actualizar estado",
       "refreshed": "Se actualizó el estado de la factura desde {{connector}}.",
-      "toolDisconnected": "{{connector}} no está conectado. Vuelve a conectarlo en Ajustes para actualizar o rectificar esta factura."
+      "toolDisconnected": "{{connector}} no está conectado. Vuelve a conectarlo en Ajustes para actualizar o rectificar esta factura.",
+      "emptyHint": "Aquí aparecen las facturas que crees a partir de las horas facturables de un cliente. Si una entrada facturada cambia después, su factura lo muestra."
     },
     "changes": {
       "count_one": "{{count}} entrada cambiada después de facturar",
@@ -1264,18 +1276,15 @@
         "section": "Todos los clientes",
         "searchPlaceholder": "Nombre del cliente",
         "loading": "Cargando clientes…",
-        "empty": "Todavía no hay clientes.",
+        "empty": "Todavía no hay clientes",
         "emptyHint": "Los clientes agrupan tus proyectos según para quién es el trabajo.",
-        "allArchived_one": "Todos los clientes están archivados. Activa Mostrar archivados para verlo.",
-        "allArchived_many": "Todos los clientes están archivados. Activa Mostrar archivados para verlos.",
-        "allArchived_other": "Todos los clientes están archivados. Activa Mostrar archivados para verlos.",
         "count_one": "{{visible}} de {{count}} cliente",
         "count_many": "{{visible}} de {{count}} clientes",
         "count_other": "{{visible}} de {{count}} clientes",
         "archivedHidden_one": "{{count}} archivado oculto",
         "archivedHidden_many": "{{count}} archivados ocultos",
         "archivedHidden_other": "{{count}} archivados ocultos",
-        "noMatch": "Ningún cliente coincide con «{{query}}».",
+        "noMatch": "Ningún cliente coincide con «{{query}}»",
         "edit": "Editar cliente",
         "archivedChip": "Archivado",
         "new": "Nuevo cliente",
@@ -1283,7 +1292,8 @@
         "discard": "¿Descartar los cambios en este cliente?",
         "nameRequired": "Escribe un nombre para este cliente.",
         "added": "Cliente añadido.",
-        "updated": "Cliente actualizado."
+        "updated": "Cliente actualizado.",
+        "allArchived": "Todos los clientes están archivados"
       },
       "projects": {
         "tab": "Proyectos",
@@ -1292,18 +1302,15 @@
         "section": "Todos los proyectos",
         "searchPlaceholder": "Proyecto, cliente o descripción",
         "loading": "Cargando proyectos…",
-        "empty": "Todavía no hay proyectos.",
+        "empty": "Todavía no hay proyectos",
         "emptyHint": "Los proyectos son lo que la gente elige al registrar tiempo.",
-        "allArchived_one": "Todos los proyectos están archivados. Activa Mostrar archivados para verlo.",
-        "allArchived_many": "Todos los proyectos están archivados. Activa Mostrar archivados para verlos.",
-        "allArchived_other": "Todos los proyectos están archivados. Activa Mostrar archivados para verlos.",
         "count_one": "{{visible}} de {{count}} proyecto",
         "count_many": "{{visible}} de {{count}} proyectos",
         "count_other": "{{visible}} de {{count}} proyectos",
         "archivedHidden_one": "{{count}} archivado oculto",
         "archivedHidden_many": "{{count}} archivados ocultos",
         "archivedHidden_other": "{{count}} archivados ocultos",
-        "noMatch": "Ningún proyecto coincide con «{{query}}».",
+        "noMatch": "Ningún proyecto coincide con «{{query}}»",
         "edit": "Editar proyecto",
         "archivedChip": "Archivado",
         "new": "Nuevo proyecto",
@@ -1314,7 +1321,8 @@
         "updated": "Proyecto actualizado.",
         "groupCount_one": "{{count}} proyecto",
         "groupCount_many": "{{count}} proyectos",
-        "groupCount_other": "{{count}} proyectos"
+        "groupCount_other": "{{count}} proyectos",
+        "allArchived": "Todos los proyectos están archivados"
       },
       "tasks": {
         "tab": "Tareas",
@@ -1323,18 +1331,15 @@
         "section": "Todas las tareas",
         "searchPlaceholder": "Nombre de la tarea o del proyecto",
         "loading": "Cargando tareas…",
-        "empty": "Todavía no hay tareas.",
+        "empty": "Todavía no hay tareas",
         "emptyHint": "Las tareas dividen un proyecto en partes de trabajo más pequeñas.",
-        "allArchived_one": "Todas las tareas están archivadas. Activa Mostrar archivados para verla.",
-        "allArchived_many": "Todas las tareas están archivadas. Activa Mostrar archivados para verlas.",
-        "allArchived_other": "Todas las tareas están archivadas. Activa Mostrar archivados para verlas.",
         "count_one": "{{visible}} de {{count}} tarea",
         "count_many": "{{visible}} de {{count}} tareas",
         "count_other": "{{visible}} de {{count}} tareas",
         "archivedHidden_one": "{{count}} archivada oculta",
         "archivedHidden_many": "{{count}} archivadas ocultas",
         "archivedHidden_other": "{{count}} archivadas ocultas",
-        "noMatch": "Ninguna tarea coincide con «{{query}}».",
+        "noMatch": "Ninguna tarea coincide con «{{query}}»",
         "edit": "Editar tarea",
         "archivedChip": "Archivada",
         "new": "Nueva tarea",
@@ -1345,7 +1350,8 @@
         "updated": "Tarea actualizada.",
         "groupCount_one": "{{count}} tarea",
         "groupCount_many": "{{count}} tareas",
-        "groupCount_other": "{{count}} tareas"
+        "groupCount_other": "{{count}} tareas",
+        "allArchived": "Todas las tareas están archivadas"
       }
     },
     "editor": {

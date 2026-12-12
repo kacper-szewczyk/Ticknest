@@ -16,8 +16,8 @@
     "all": "Wszystkie"
   },
   "loading": "Wczytywanie budżetów…",
-  "empty": "Nie ma jeszcze budżetów. Wybierz Nowy budżet, aby ustalić cel godzinowy dla osoby z zespołu.",
-  "noMatches": "Żaden budżet nie pasuje do tych filtrów.",
+  "empty": "Nie ma jeszcze budżetów",
+  "noMatches": "Żaden budżet nie pasuje do tych filtrów",
   "shownCount_one": "{{shown}} z {{count}} budżetu",
   "shownCount_few": "{{shown}} z {{count}} budżetów",
   "shownCount_many": "{{shown}} z {{count}} budżetów",
@@ -147,10 +147,11 @@
     "manage": "Zarządzaj budżetami",
     "intro": "Godziny, które masz zarejestrować w projekcie lub u klienta. Liczą się tylko zakończone wpisy, a dni są liczone w strefie {{timeZone}}.",
     "loading": "Wczytywanie Twoich budżetów…",
-    "empty": "Nie masz aktywnych ani nadchodzących budżetów. Właściciele i menedżerowie ustalają je na <link>stronie Budżety</link>.",
+    "empty": "Nie masz jeszcze budżetów",
     "active": "Aktywne",
     "upcoming": "Nadchodzące",
-    "starts": "Od {{day}}"
+    "starts": "Od {{day}}",
+    "emptyHint": "Gdy właściciel lub menedżer ustali Ci cel godzinowy, pojawi się tutaj razem z postępem."
   },
   "team": {
     "kicker": "CELE GODZINOWE ZESPOŁU",
@@ -168,8 +169,8 @@
     "activeTo": "Aktywne do",
     "windowInvalid": "Wybierz dzień nie wcześniejszy niż początek.",
     "loading": "Wczytywanie realizacji budżetów…",
-    "noMatches": "Żaden budżet nie pasuje do tych filtrów.",
-    "empty": "Nikt nie ma jeszcze budżetu. Utwórz budżety na <link>stronie Budżety</link>.",
+    "noMatches": "Żaden budżet nie pasuje do tych filtrów",
+    "empty": "Nie ma jeszcze budżetów",
     "range": "Okres",
     "targetColumn": "Cel",
     "expectedToDate": "Oczekiwano do dziś",
@@ -183,6 +184,8 @@
     "days": "Dni",
     "viewDays": "Pokaż dni: {{member}} – {{target}}",
     "timeZoneNote": "Dni są liczone w strefie {{timeZone}}.",
-    "close": "Zamknij"
-  }
+    "close": "Zamknij",
+    "emptyHint": "Budżety ustalone na stronie Budżety pokażą tutaj postępy całego zespołu."
+  },
+  "emptyHint": "Ustal, ile godzin osoba z zespołu ma zarejestrować w projekcie lub u klienta, i śledź postępy."
 }

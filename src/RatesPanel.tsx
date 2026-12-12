@@ -24,7 +24,7 @@ import {
 import { formatMoney } from './lib/amounts'
 import { subscribeToWorkspaceMembers, type WorkspaceMember } from './lib/workspaces'
 import { parseRateInput, rateDocumentId, rateInputValue } from '../shared/billableRates'
-import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading, SelectField } from './ui'
+import { EmptyState, FormMessage, ListRow, SectionCard, SectionHeading, SelectField } from './ui'
 
 type Props = { workspaceId: string; currentUserId: string; catalog: Catalog }
 type TargetRate = Exclude<RateTarget, { level: 'workspace' }>
@@ -87,7 +87,7 @@ export function RatesPanel({ workspaceId, currentUserId, catalog }: Props) {
           description={t('rates.precedence')}
         />
         {!ready && rates && <FormMessage severity="error">{t('rates.needsCurrency')}</FormMessage>}
-        <RateGroup title={t('rates.groups.clients')} empty={t('rates.noClients')}>
+        <RateGroup title={t('rates.groups.clients')} empty={t('rates.noClients')} emptyHint={t('rates.noClientsHint')}>
           {clients.map((client) => (
             <RateRow
               key={client.id}
@@ -100,7 +100,11 @@ export function RatesPanel({ workspaceId, currentUserId, catalog }: Props) {
             />
           ))}
         </RateGroup>
-        <RateGroup title={t('rates.groups.projects')} empty={t('rates.noProjects')}>
+        <RateGroup
+          title={t('rates.groups.projects')}
+          empty={t('rates.noProjects')}
+          emptyHint={t('rates.noProjectsHint')}
+        >
           {projects.map((project) => (
             <RateRow
               key={project.id}
@@ -261,13 +265,23 @@ function DefaultsForm({
   )
 }
 
-function RateGroup({ title, empty, children }: { title: string; empty: string; children: ReactNode[] }) {
+function RateGroup({
+  title,
+  empty,
+  emptyHint,
+  children,
+}: {
+  title: string
+  empty: string
+  emptyHint?: string
+  children: ReactNode[]
+}) {
   return (
     <Box component="section" sx={{ mt: 3 }}>
       <Typography variant="subtitle1" component="h3" sx={{ fontWeight: 650 }}>
         {title}
       </Typography>
-      {children.length === 0 ? <EmptyText>{empty}</EmptyText> : children}
+      {children.length === 0 ? <EmptyState icon="rates" title={empty} description={emptyHint} /> : children}
     </Box>
   )
 }

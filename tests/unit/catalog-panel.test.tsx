@@ -83,7 +83,11 @@ describe('CatalogPanel', () => {
 
     await user.clear(searchBox())
     await user.type(searchBox(), 'initech')
-    expect(screen.getByText('No clients match “initech”.')).toBeTruthy()
+    expect(screen.getByText('No clients match “initech”')).toBeTruthy()
+
+    await user.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect((searchBox() as HTMLInputElement).value).toBe('')
+    expect(rowTexts()).toHaveLength(2)
   })
 
   it('adds a client in a drawer and keeps the search', async () => {

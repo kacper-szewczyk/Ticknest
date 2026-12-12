@@ -42,3 +42,6 @@ test-results/
 
 # Claude Code worktrees
 .claude/worktrees/
+
+# Local screenshots for posts and docs drafts
+.screenshots/

@@ -25,7 +25,7 @@
     "urlCopied": "Skopiowano adres URL serwera MCP.",
     "copyManually": "Zaznacz adres URL i skopiuj go ręcznie.",
     "loading": "Wczytywanie połączonych aplikacji…",
-    "empty": "Brak połączonych aplikacji. Dodaj powyższy adres URL jako konektor w aplikacji AI i zaloguj się, gdy o to poprosi.",
+    "empty": "Brak połączonych aplikacji",
     "connectedOn": "Połączono {{date}}",
     "lastUsed": "Ostatnio używana {{date}}",
     "disconnect": "Odłącz",
@@ -34,6 +34,7 @@
     "disconnectBody": "Od razu przestanie mieć dostęp do Twoich danych w Tickness. Możesz połączyć ją ponownie później.",
     "disconnected": "Odłączono {{name}}.",
     "loadFailed": "Nie udało się wczytać połączonych aplikacji. Spróbuj ponownie później.",
-    "disconnectFailed": "Nie udało się odłączyć {{name}}. Spróbuj ponownie."
+    "disconnectFailed": "Nie udało się odłączyć {{name}}. Spróbuj ponownie.",
+    "emptyHint": "Dodaj powyższy adres URL jako konektor w aplikacji AI i zaloguj się, gdy o to poprosi."
   }
 }

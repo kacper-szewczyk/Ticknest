@@ -55,7 +55,7 @@ import {
   isInvoiceNumber,
   quantityText,
 } from '../shared/invoicing'
-import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading, SelectField } from './ui'
+import { EmptyState, FormMessage, ListRow, SectionCard, SectionHeading, SelectField } from './ui'
 
 type Props = { workspaceId: string; catalog: Catalog; onOpenSettings: () => void }
 
@@ -71,75 +71,22 @@ function lastMonth(): { startDay: string; endDay: string } {
   }
 }
 
-function PlugIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="26"
-      height="26"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0V8ZM12 17v4" />
-    </svg>
-  )
-}
-
 /** The empty state before the owner connects an invoicing service: says so plainly and leads to Settings. */
 function NotConnectedState({ onOpenSettings }: { onOpenSettings: () => void }) {
   const { t } = useTranslation()
   return (
-    <Stack
-      data-testid="invoices-not-connected"
-      spacing={1.5}
-      sx={{
-        mt: 3,
-        px: { xs: 2.5, sm: 4 },
-        py: { xs: 3.5, sm: 4.5 },
-        alignItems: 'center',
-        textAlign: 'center',
-        border: 1,
-        borderStyle: 'dashed',
-        borderColor: 'divider',
-        borderRadius: '14px',
-        bgcolor: 'action.hover',
-      }}
-    >
-      <Box
-        sx={{
-          display: 'grid',
-          placeItems: 'center',
-          width: 52,
-          height: 52,
-          borderRadius: '50%',
-          bgcolor: 'background.paper',
-          color: 'primary.main',
-          border: 1,
-          borderColor: 'divider',
-        }}
-      >
-        <PlugIcon />
-      </Box>
-      <Typography component="h2" sx={{ fontSize: '1.125rem', fontWeight: 650, lineHeight: 1.3 }}>
-        {t('invoices.notConnectedTitle')}
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ maxWidth: 420 }}>
-        {t('invoices.notConnected')}
-      </Typography>
-      <Button
-        variant="contained"
-        size="large"
-        onClick={onOpenSettings}
-        data-testid="invoices-connect-service"
-        sx={{ mt: 1 }}
-      >
-        {t('invoices.openSettings')}
-      </Button>
-    </Stack>
+    <EmptyState
+      size="large"
+      icon="plug"
+      testId="invoices-not-connected"
+      title={t('invoices.notConnectedTitle')}
+      description={t('invoices.notConnected')}
+      action={
+        <Button variant="contained" size="large" onClick={onOpenSettings} data-testid="invoices-connect-service">
+          {t('invoices.openSettings')}
+        </Button>
+      }
+    />
   )
 }
 
@@ -553,7 +500,12 @@ function CreateInvoiceForm({
           )}
           {!current.currency && <FormMessage severity="error">{t('invoices.errors.noCurrency')}</FormMessage>}
           {current.lines.length === 0 ? (
-            <EmptyText>{t('invoices.create.empty')}</EmptyText>
+            <EmptyState
+              icon="search"
+              testId="invoices-create-empty"
+              title={t('invoices.create.emptyTitle')}
+              description={t('invoices.create.empty')}
+            />
           ) : (
             <Box sx={{ overflowX: 'auto' }}>
               <Table size="small" aria-label={t('invoices.create.previewTable')}>
@@ -763,7 +715,15 @@ function InvoiceList({
       />
       {error && <FormMessage severity="error">{error}</FormMessage>}
       {notice && <FormMessage severity="success">{notice}</FormMessage>}
-      {invoices !== null && invoices.length === 0 && <EmptyText>{t('invoices.list.empty')}</EmptyText>}
+      {invoices !== null && invoices.length === 0 && (
+        <EmptyState
+          size="large"
+          icon="invoices"
+          testId="invoices-list-empty"
+          title={t('invoices.list.empty')}
+          description={t('invoices.list.emptyHint')}
+        />
+      )}
       {invoices?.map((invoice) => {
         const connector = connectors.find((candidate) => candidate.id === invoice.provider)
         const invoiceTool = toolName(invoice.provider)

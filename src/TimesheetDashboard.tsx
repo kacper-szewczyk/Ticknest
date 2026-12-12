@@ -28,7 +28,7 @@ import { readableError } from './lib/errors'
 import { deleteTimeEntry, subscribeToEntriesForRange, type TimeEntry } from './lib/timeEntries'
 import { subscribeToWorkspaceMembers, type WorkspaceMember } from './lib/workspaces'
 import { EntryEditor } from './EntryEditor'
-import { AutoStoppedChip, BillableChip, EmptyText, FormMessage, SelectField } from './ui'
+import { AutoStoppedChip, BillableChip, EmptyState, FormMessage, SelectField } from './ui'
 
 type Props = {
   user: User
@@ -520,8 +520,23 @@ export function TimesheetDashboard({ user, workspaceId, canSeeAllEntries, isOwne
                 </TableBody>
               </Table>
               {!isLoading && visibleStats.length === 0 && (
-                <Box sx={{ px: 2 }}>
-                  <EmptyText>{t('dashboard.noMatchingMembers')}</EmptyText>
+                <Box sx={{ px: 2, pb: 2 }}>
+                  <EmptyState
+                    icon="search"
+                    testId="dashboard-no-matches"
+                    title={t('dashboard.noMatchingMembers')}
+                    action={
+                      <Button
+                        onClick={() => {
+                          setSearch('')
+                          setStatusFilter('')
+                        }}
+                        data-testid="dashboard-clear-filters"
+                      >
+                        {t('common.clearFilters')}
+                      </Button>
+                    }
+                  />
                 </Box>
               )}
             </Box>
@@ -1029,7 +1044,7 @@ function MemberWeekDetail({
             </Stack>
             <Typography sx={visuallyHiddenSx}>{t('dashboard.timelineHelp')}</Typography>
             {timelineDays.length === 0 ? (
-              <EmptyText>{t('dashboard.weekNotStarted')}</EmptyText>
+              <EmptyState icon="timesheet" title={t('dashboard.weekNotStarted')} />
             ) : (
               timelineDays.map((day) => (
                 <DayTimeline
@@ -1475,7 +1490,7 @@ function EntryList({
   onDelete: (entry: TimeEntry) => void
 }) {
   const { t, language, hours: formatHours, clock: formatClock } = useDashboardFormat()
-  if (entries.length === 0) return <EmptyText>{emptyText}</EmptyText>
+  if (entries.length === 0) return <EmptyState icon="timesheet" title={emptyText} />
   const sorted = [...entries].sort((a, b) => b.startAt.toMillis() - a.startAt.toMillis())
   return (
     <Box>

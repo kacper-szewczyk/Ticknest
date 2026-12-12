@@ -15,7 +15,7 @@ import {
   listInvoicingConnectors,
   subscribeToInvoicingConnection,
 } from './lib/invoicing'
-import { EmptyText, FormMessage, ListRow, SectionCard, SectionHeading } from './ui'
+import { EmptyState, FormMessage, ListRow, SectionCard, SectionHeading } from './ui'
 
 /**
  * The owner connects an invoicing tool (the invoicing feature). Every connector the Functions offer is listed, with
@@ -63,7 +63,7 @@ export function InvoicingConnectionsCard({ workspaceId }: { workspaceId: string 
       )}
       {connectors !== null && connection !== undefined && (
         <Box sx={{ mt: 1.5 }}>
-          {connectors.length === 0 && <EmptyText>{t('invoices.connection.none')}</EmptyText>}
+          {connectors.length === 0 && <EmptyState icon="plug" title={t('invoices.connection.none')} sx={{ mt: 0 }} />}
           {connectors.map((connector) => (
             <ConnectorRow
               key={connector.id}

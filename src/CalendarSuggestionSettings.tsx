@@ -28,7 +28,7 @@ import {
   PRIMARY_CALENDAR_ID,
 } from './lib/googleCalendar'
 import { buildWorkOptions, EMPTY_WORK_SELECTION, type WorkDetails, workDetails } from './lib/workOptions'
-import { EmptyText, FormMessage } from './ui'
+import { EmptyState, FormMessage, LoadingState } from './ui'
 import { useCalendarToken } from './useCalendarToken'
 import { WorkPicker } from './WorkPicker'
 
@@ -140,11 +140,11 @@ export function CalendarPicker({ user, workspaceId, preferences }: Props) {
           </Button>
         </Stack>
       ) : !current ? (
-        <EmptyText>{t('settings.calendarsLoading')}</EmptyText>
+        <LoadingState label={t('settings.calendarsLoading')} sx={{ py: 3 }} />
       ) : current.status === 'failed' ? (
         <FormMessage severity="error">{current.message}</FormMessage>
       ) : calendars.length === 0 ? (
-        <EmptyText>{t('settings.calendarsEmpty')}</EmptyText>
+        <EmptyState icon="timesheet" title={t('settings.calendarsEmpty')} />
       ) : (
         <>
           <Box role="group" aria-labelledby="calendar-picker-heading" sx={{ display: 'grid' }}>
@@ -237,7 +237,7 @@ export function KeywordRulesEditor({ user, workspaceId, preferences, catalog }: 
       </Typography>
       {message && <FormMessage severity={message.severity}>{message.text}</FormMessage>}
       {rules.length === 0 ? (
-        <EmptyText>{t('settings.keywordsEmpty')}</EmptyText>
+        <EmptyState icon="search" title={t('settings.keywordsEmpty')} sx={{ mt: 0 }} />
       ) : (
         <Box component="ul" aria-labelledby="keyword-rules-heading" sx={{ listStyle: 'none', m: 0, p: 0 }}>
           {rules.map((rule, index) => {

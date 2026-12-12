@@ -31,7 +31,7 @@ import { type WorkspaceMember, type WorkspaceRole, subscribeToWorkspaceMembers }
 import { LeaveAllowanceDialog } from './LeaveAllowanceDialog'
 import { LeaveRequestRow, YearSwitcher } from './TimeOffPanel'
 import { leaveTypeName, useFormatDays } from './useLeaveFormat'
-import { EmptyText, FormMessage, ListRow, LoadingState, SectionCard, SectionHeading } from './ui'
+import { EmptyState, FormMessage, ListRow, LoadingState, SectionCard, SectionHeading } from './ui'
 
 function displayName(member: WorkspaceMember): string {
   return member.displayName?.trim() || member.email || member.uid
@@ -183,7 +183,13 @@ export function TimeOffApprovalsPanel({
         {loading ? (
           <LoadingState label={t('timeOff.loading')} sx={{ py: 6 }} />
         ) : pending.length === 0 ? (
-          <EmptyText>{t('timeOff.approvals.empty')}</EmptyText>
+          <EmptyState
+            size="large"
+            icon="allDone"
+            testId="time-off-approvals-empty"
+            title={t('timeOff.approvals.empty')}
+            description={t('timeOff.approvals.emptyHint')}
+          />
         ) : (
           <Box sx={{ mt: 1 }}>
             {pending.map((request) => {
@@ -321,7 +327,12 @@ export function TimeOffApprovalsPanel({
         {loading ? (
           <LoadingState label={t('timeOff.loading')} sx={{ py: 6 }} />
         ) : approved.length === 0 ? (
-          <EmptyText>{t('timeOff.approved.empty')}</EmptyText>
+          <EmptyState
+            icon="teamTimeOff"
+            testId="time-off-approved-empty"
+            title={t('timeOff.approved.empty')}
+            description={t('timeOff.approved.emptyHint')}
+          />
         ) : (
           approved.map((request) => (
             <LeaveRequestRow

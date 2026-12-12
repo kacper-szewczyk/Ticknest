@@ -193,14 +193,19 @@ describe('ReportsPanel detailed entries on demand', () => {
     expect(screen.queryByText(/Acme Corp/)).toBeNull()
 
     fireEvent.change(search, { target: { value: 'xyz' } })
-    expect(await screen.findByText('No entries match “xyz”.')).toBeTruthy()
+    expect(await screen.findByText('No entries match “xyz”')).toBeTruthy()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }))
+    expect((search as HTMLInputElement).value).toBe('')
+    expect(await screen.findByText(/Acme Corp/)).toBeTruthy()
+    expect(screen.getByText(/Maple Health Clinic/)).toBeTruthy()
   })
 
   it('does not search by user name for regular members', async () => {
     renderPanel(false, { uid: UID, displayName: 'Ada Lovelace', email: 'ada@example.com' })
     await openEntries()
     fireEvent.change(screen.getByLabelText('Search entries'), { target: { value: 'lovelace' } })
-    expect(await screen.findByText('No entries match “lovelace”.')).toBeTruthy()
+    expect(await screen.findByText('No entries match “lovelace”')).toBeTruthy()
   })
 
   it('shows 25 entries at a time', async () => {

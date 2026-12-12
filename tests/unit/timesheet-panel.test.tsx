@@ -135,6 +135,19 @@ describe('TimeEntriesPanel day sections', () => {
     renderPanel()
     expect(screen.queryByRole('button', { name: /Tuesday/ })).toBeNull()
     expect(screen.getAllByText('No entries')).toHaveLength(5)
+    expect(screen.queryByTestId('entries-empty-week')).toBeNull()
+  })
+
+  it('says once that an empty week has nothing tracked, and adds an entry for today from there', async () => {
+    weeks.set('2026-11-02', [])
+    const user = userEvent.setup()
+    renderPanel()
+    const empty = screen.getByTestId('entries-empty-week')
+    expect(within(empty).getByText('Nothing tracked this week')).toBeTruthy()
+    expect(screen.queryByText('No entries')).toBeNull()
+
+    await user.click(within(empty).getByRole('button', { name: 'Add entry' }))
+    expect(screen.getByRole('button', { name: 'Save entry for 2026-11-04' })).toBeTruthy()
   })
 
   it('expands and collapses a day from its header button and the keyboard', async () => {
