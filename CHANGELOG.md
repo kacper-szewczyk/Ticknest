@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.74.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.73.0...ticknest-v1.74.0) (2026-12-12)
+
+
+### Features
+
+* show empty states with context and a next step ([#435](https://github.com/kacper-szewczyk/Ticknest/issues/435)) ([1072324](https://github.com/kacper-szewczyk/Ticknest/commit/107232401be7d625fba6c0df18b636304974ba4d)), closes [#432](https://github.com/kacper-szewczyk/Ticknest/issues/432)
+
 ## [1.73.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.72.0...ticknest-v1.73.0) (2026-12-12)
 
 
