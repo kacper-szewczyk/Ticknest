@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.71.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.70.0...ticknest-v1.71.0) (2026-12-12)
+
+
+### Features
+
+* show an empty state with a call to action when no invoicing service is connected ([#430](https://github.com/kacper-szewczyk/Ticknest/issues/430)) ([56da294](https://github.com/kacper-szewczyk/Ticknest/commit/56da294e6e473091420ee749357bc52d3731f826))
+
 ## [1.70.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.69.1...ticknest-v1.70.0) (2026-12-11)
 
 
