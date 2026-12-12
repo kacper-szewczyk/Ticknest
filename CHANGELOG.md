@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.72.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.71.0...ticknest-v1.72.0) (2026-12-12)
+
+
+### Features
+
+* show the current language's flag in the language switcher ([#431](https://github.com/kacper-szewczyk/Ticknest/issues/431)) ([85ac649](https://github.com/kacper-szewczyk/Ticknest/commit/85ac6491971586eb8e441f292b9a0766f40c991b)), closes [#428](https://github.com/kacper-szewczyk/Ticknest/issues/428)
+
 ## [1.71.0](https://github.com/kacper-szewczyk/Ticknest/compare/ticknest-v1.70.0...ticknest-v1.71.0) (2026-12-12)
 
 
