@@ -6,29 +6,11 @@ import Tooltip from '@mui/material/Tooltip'
 import type { SxProps, Theme } from '@mui/material/styles'
 import { useState, type MouseEvent } from 'react'
 import { changeAppLanguage, currentLanguage, useAppLanguage, useTranslation } from './i18n'
+import { LanguageFlag } from './LanguageFlag'
 import { LANGUAGE_NAMES, SUPPORTED_LANGUAGES, type AppLanguage } from './i18n/languages'
 
-function GlobeIcon() {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      width="18"
-      height="18"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <circle cx="12" cy="12" r="9" />
-      <path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18" />
-    </svg>
-  )
-}
-
 /**
- * A compact language switcher: a globe button showing the current language, opening a menu of the others. The
+ * A compact language switcher: a button showing the current language's flag and name, opening a menu of the others. The
  * language applies at once and is remembered on this device; `onChange` runs once it has loaded. Kept free of
  * Firebase so the sign-in screen can use it.
  */
@@ -41,7 +23,7 @@ export function LanguageMenu({
 }: {
   onChange?: (language: AppLanguage, previous: AppLanguage) => void
   disabled?: boolean
-  /** Only the globe, with the language in a tooltip; for the collapsed sidebar rail. */
+  /** Only the flag, with the language in a tooltip; for the collapsed sidebar rail. */
   iconOnly?: boolean
   tooltipPlacement?: 'bottom' | 'right'
   sx?: SxProps<Theme>
@@ -84,11 +66,11 @@ export function LanguageMenu({
       {iconOnly ? (
         <Tooltip title={label} placement={tooltipPlacement}>
           <IconButton {...triggerProps}>
-            <GlobeIcon />
+            <LanguageFlag language={language} />
           </IconButton>
         </Tooltip>
       ) : (
-        <Button size="small" color="inherit" startIcon={<GlobeIcon />} {...triggerProps}>
+        <Button size="small" color="inherit" startIcon={<LanguageFlag language={language} />} {...triggerProps}>
           <span lang={language}>{LANGUAGE_NAMES[language]}</span>
         </Button>
       )}
@@ -102,7 +84,9 @@ export function LanguageMenu({
             selected={option === language}
             onClick={() => void choose(option)}
             data-testid={`language-option-${option}`}
+            sx={{ gap: 1.25 }}
           >
+            <LanguageFlag language={option} />
             {LANGUAGE_NAMES[option]}
           </MenuItem>
         ))}
